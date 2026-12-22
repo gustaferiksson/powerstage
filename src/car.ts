@@ -53,9 +53,9 @@ const buildShell = (bucket: Bucket, m: Materials) => {
   const pick = (z: number, row: number) => {
     const segment = segmentStart.filter((start) => row >= start).length - 1;
     const local = row - segmentStart[segment];
-    if (segment === 3 && local >= 1 && local <= 10 && z < 0.72 && z > -1.25 && !(z < -0.42 && z > -0.56)) return 'glass';
+    if (segment === 3 && local >= 1 && local <= 10 && z < 0.72 && z > -1.04 && !(z < -0.42 && z > -0.56)) return 'glass';
     if (segment === 4 && z > 0.32 && z < 0.8 && local >= 1) return 'glass';
-    if (segment === 4 && z > -1.89 && z < -1.62 && local >= 2) return 'glass';
+    if (segment === 4 && z > -1.8 && z < -1.4 && local >= 2) return 'glass';
     return segment >= 3 ? 'upper' : 'lower';
   };
   [1, -1].forEach((side) => {
@@ -64,6 +64,10 @@ const buildShell = (bucket: Bucket, m: Materials) => {
       addFlank({ bucket, paint: m.paint, side, geometry: fromPositions(positions, normals) });
       add(bucket, m.inner, fromPositions(positions, normals));
     });
+    const point = (z: number) => Math.min(1, Math.max(0, (-0.6 - z) / 0.42)) ** 1.6;
+    const zs = range(-1.06, -0.6, 24);
+    const corners = [(z: number) => range(3.9 - point(z) * 0.42, 3.96, 6), (z: number) => range(3.04, 3.08 + point(z) * 0.4, 6)];
+    corners.forEach((ss) => patch({ zs, ss, side, lift: 0.003 }).forEach((q) => addFlank({ bucket, paint: m.paint, side, geometry: fromPositions(q.positions, q.normals) })));
   });
   add(bucket, m.paint.front, project(cap(FRONT, 0.035, 1), 'front'));
   add(bucket, m.paint.rear, project(cap(REAR, 0.03, -1), 'rear'));
@@ -170,7 +174,7 @@ const buildRear = (bucket: Bucket, m: Materials) => {
     [[AXLE - 0.47, 0.84], [-AXLE - 0.46, 0.83]].forEach(([z, x]) => add(bucket, m.black, new BoxGeometry(0.27, 0.4, 0.018).rotateX(0.12).translate(side * x, 0.285, z)));
   });
 
-  add(bucket, m.carbon, sideShape({ points: [[-1.66, 1.305], [-1.82, 1.295], [-1.88, 1.25], [-1.74, 1.245]], x: 0, width: 1.08, bevel: 0.008 }));
+  add(bucket, m.carbon, sideShape({ points: [[-1.34, 1.325], [-1.55, 1.315], [-1.62, 1.27], [-1.48, 1.24]], x: 0, width: 1.08, bevel: 0.008 }));
   const wing = (z: number, y: number, chord: number, span: number) =>
     sideShape({
       points: smooth(([[0.5, 0], [0.42, 0.024], [0.18, 0.03], [-0.15, 0.028], [-0.5, 0.062], [-0.49, 0.048], [-0.15, -0.012], [0.18, -0.03], [0.43, -0.022]] as [number, number][]).map(([u, v]) => [z + u * chord, y + v]), 64),
@@ -208,8 +212,8 @@ const buildDetails = (bucket: Bucket, m: Materials) => {
   add(bucket, m.black, new BoxGeometry(1.2, 0.3, 0.3).translate(0, 0.35, 1.9));
   add(bucket, m.black, new BoxGeometry(1.4, 0.45, 0.25).translate(0, 0.62, -1.78));
 
-  add(bucket, m.paint.top, project(sideShape({ points: rounded([[0.3, 1.34], [0.26, 1.455], [-0.02, 1.45], [-0.45, 1.385]], 0.04), x: 0, width: 0.34, bevel: 0.015 }), 'top'));
-  add(bucket, m.black, new BoxGeometry(0.33, 0.055, 0.02).translate(0, 1.405, 0.292));
+  add(bucket, m.paint.top, project(sideShape({ points: rounded([[0.29, 1.36], [0.25, 1.478], [-0.04, 1.476], [-0.5, 1.42]], 0.04), x: 0, width: 0.34, bevel: 0.015 }), 'top'));
+  add(bucket, m.black, new BoxGeometry(0.33, 0.055, 0.02).translate(0, 1.426, 0.282));
 
   const half = range(0, 1, 10);
   const banner = [-1, 1].flatMap((side) => half.map((k) => ({ side, k })));
