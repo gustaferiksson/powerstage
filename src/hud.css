@@ -401,7 +401,7 @@
   display: grid;
   justify-items: start;
   gap: calc(14 * var(--u));
-  max-width: min(calc(100% - 2 * var(--edge)), calc(700 * var(--u)));
+  max-width: min(calc(100% - 2 * var(--edge)), calc(770 * var(--u)));
   padding: calc(26 * var(--u)) calc(32 * var(--u));
   background: var(--panel);
   border-radius: calc(4 * var(--u));
