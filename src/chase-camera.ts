@@ -61,7 +61,7 @@ export const createChaseCamera = () => {
     if (view === 'bonnet') {
       const sin = Math.sin(state.yaw);
       const cos = Math.cos(state.yaw);
-      const forward = 0.62;
+      const forward = 0.98;
       camera.up.set(-state.roll * cos, 1, state.roll * sin);
       camera.position.set(carX + sin * forward + jitterX, carY + 1.2 - state.pitch * forward + jitterY, carZ + cos * forward);
       camera.lookAt(carX + sin * 12, carY + 0.95 - state.pitch * 12, carZ + cos * 12);

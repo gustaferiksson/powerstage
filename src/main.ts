@@ -96,10 +96,9 @@ document.addEventListener('visibilitychange', () => {
 
 hud.setMode('loading');
 hud.setProgress(0.1);
-const [sky, world] = await Promise.all([createSky(scene), createWorld(6)]);
+const [sky, world, rig] = await Promise.all([createSky(scene), createWorld(6), createCarRig()]);
 hud.setProgress(0.6);
 
-const rig = createCarRig();
 const spray = createSnowSpray();
 const tracks = createTyreTracks();
 scene.add(world.root, rig.root, ...spray.objects, ...tracks.objects);

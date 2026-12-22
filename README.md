@@ -11,4 +11,4 @@ bun run single   # powerstage.html, one file that runs by double-clicking it
 
 W A S D or arrows drive, Space is the handbrake, C changes camera, R puts the car back on the road, M mutes, P pauses. Gamepads work too. `?autopilot` lets the car drive itself.
 
-Sky, snow, bark and foliage textures and the boulders are CC0 from [Poly Haven](https://polyhaven.com). The car, trees and sounds are generated in code. A private fan project, not affiliated with Toyota or the sponsors on the livery.
+Sky, snow, bark and foliage textures and the boulders are CC0 from [Poly Haven](https://polyhaven.com). The car is [Toyota GR Yaris Rally WRC](https://sketchfab.com/3d-models/toyota-gr-yaris-rally-wrc-wwwvecarzcom-1c2ce5ff548f4ab49d72183d1e0f2afe) by [vecarz](https://sketchfab.com/heynic), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), compressed for the web. Trees and sounds are generated in code. A private fan project, not affiliated with Toyota or the sponsors on the livery.

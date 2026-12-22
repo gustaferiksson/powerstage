@@ -17,8 +17,8 @@ const paintContactShadow = () => {
   return new CanvasTexture(canvas);
 };
 
-export const createCarRig = () => {
-  const car = createCar();
+export const createCarRig = async () => {
+  const car = await createCar();
   const root = new Group();
   const shadow = new Mesh(
     new PlaneGeometry(2.7, 5.3).rotateX(-Math.PI / 2),

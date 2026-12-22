@@ -560,3 +560,15 @@
     translate: 0 0;
   }
 }
+
+.hud-credit {
+  display: block;
+  margin-top: 16px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.hud-credit a {
+  color: inherit;
+  pointer-events: auto;
+}

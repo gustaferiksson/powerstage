@@ -62,6 +62,7 @@ const TEMPLATE = `
     <p>Toyota GR Yaris Rally1. One snow stage that never ends.</p>
     <button type="button" class="hud-start" data-ref="start">Start<kbd>Enter</kbd></button>
     <dl class="hud-legend">${LEGEND.map(([key, action]) => `<div><dt>${key}</dt><dd>${action}</dd></div>`).join('')}<div><dd>Gamepad supported</dd></div></dl>
+    <small class="hud-credit">Car model by <a href="https://sketchfab.com/heynic">vecarz</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, compressed</small>
   </div>
   <div class="hud-paused hud-panel"><b>Paused</b><span>Press P to resume</span></div>
   <div class="hud-loading">
