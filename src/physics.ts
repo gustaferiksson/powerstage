@@ -23,6 +23,8 @@ const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
 const IDLE_RPM = 2200;
 const MAX_RPM = 8400;
 const CAR_RADIUS = 0.95;
+const HANDBRAKE_KICK = 3;
+const DRIFT_ANGLE = 0.6;
 
 const LAYOUT = [
   { id: 'fl', left: 0.8, forward: 1.315, isFront: true },
@@ -33,7 +35,7 @@ const LAYOUT = [
 
 export type Controls = { throttle: number; brake: number; steer: number; handbrake: number };
 
-export const createVehicle = (road: Road, surface: StageDefinition['grip']) => {
+export const createVehicle = (road: Road, { grip: surface, steering }: Pick<StageDefinition, 'grip' | 'steering'>) => {
   const wheels = LAYOUT.map((layout) => ({
     ...layout,
     ground: 0,
@@ -75,7 +77,7 @@ export const createVehicle = (road: Road, surface: StageDefinition['grip']) => {
 
     const slipAngle = speed > 3 && forward > 0 ? Math.atan2(lateral, forward) : 0;
     const steerLimit = 0.54 / (1 + (speed / 23) ** 2) + 0.08;
-    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit + slipAngle * 0.72));
+    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (controls.handbrake > 0.5 ? 0.3 : 0.72)));
     state.steerAngle += Math.max(-7 * STEP, Math.min(7 * STEP, targetSteer - state.steerAngle));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
@@ -133,8 +135,8 @@ export const createVehicle = (road: Road, surface: StageDefinition['grip']) => {
       const grip = (away > ROAD_HALF_WIDTH + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const wanted = isLocked
-        ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.8, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.62 }
-        : { along: demand, across: -grip * Math.sin(1.42 * Math.atan(7.5 * slip)) };
+        ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.55, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.45 }
+        : { along: demand, across: -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) };
       const size = Math.hypot(wanted.along, wanted.across);
       const scale = size > grip ? grip / size : 1;
       const along = wanted.along * scale;
@@ -175,6 +177,10 @@ export const createVehicle = (road: Road, surface: StageDefinition['grip']) => {
       totalLeft += endLeft;
       yawTorque += endLeft * end * 0.5;
     }
+
+    const kick = controls.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
+    const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
+    yawTorque += (kick - state.yawRate * Math.min(12, overshoot * 24)) * YAW_INERTIA * traction;
 
     state.velocityX += ((totalForward * sin + totalLeft * cos) / MASS) * STEP;
     state.velocityZ += ((totalForward * cos - totalLeft * sin) / MASS) * STEP;

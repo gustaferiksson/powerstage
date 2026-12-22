@@ -174,7 +174,7 @@ const adaptResolution = (delta: number) => {
 
 const readControls = (delta: number): Controls => {
   const { road, vehicle } = stage;
-  if (session.mode === 'driving' && !options.has('autopilot')) return input.read(delta);
+  if (session.mode === 'driving' && !options.has('autopilot')) return input.read(delta, STAGES[stage.id].steering.speed);
   const controls = driveAlongRoad(road, vehicle.state);
   if (session.mode !== 'finished') return controls;
   const isRolling = vehicle.state.forwardSpeed > 2;

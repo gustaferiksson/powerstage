@@ -15,7 +15,7 @@ export const createInput = (onAction: (key: string) => void) => {
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
 
-  const read = (delta: number): Controls => {
+  const read = (delta: number, steerSpeed: number): Controls => {
     const left = held.has('ArrowLeft') || held.has('KeyA');
     const right = held.has('ArrowRight') || held.has('KeyD');
     const wanted = {
@@ -24,7 +24,7 @@ export const createInput = (onAction: (key: string) => void) => {
       brake: Number(held.has('ArrowDown') || held.has('KeyS')),
     };
     const isReturning = wanted.steer === 0 || Math.sign(wanted.steer) !== Math.sign(smooth.steer);
-    const steerRate = delta * (isReturning ? 11 : 6);
+    const steerRate = delta * (isReturning ? Math.max(11, steerSpeed * 1.4) : steerSpeed);
     smooth.steer += Math.max(-steerRate, Math.min(steerRate, wanted.steer - smooth.steer));
     smooth.throttle += Math.max(-delta * 8, Math.min(delta * 9, wanted.throttle - smooth.throttle));
     smooth.brake += Math.max(-delta * 9, Math.min(delta * 10, wanted.brake - smooth.brake));

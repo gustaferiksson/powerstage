@@ -13,11 +13,11 @@ import { createWorld } from './world';
 const REBASE_DISTANCE = 800;
 
 export const loadStage = async (id: StageId, road: Road) => {
-  const { grip, sky: look, spray: sprayLook, tracks: trackLook } = STAGES[id];
+  const { grip, steering, sky: look, spray: sprayLook, tracks: trackLook } = STAGES[id];
   const [{ sky, followShadows }, world] = await Promise.all([createSky(look), createWorld(road, id)]);
   const scene = new Scene();
   scene.sky = sky;
-  const vehicle = createVehicle(road, grip);
+  const vehicle = createVehicle(road, { grip, steering });
   const spray = createSpray({ sunDirection: sky.sun.direction, spray: sprayLook });
   const tracks = createTyreTracks(road, trackLook);
   const origin = new Vector3();

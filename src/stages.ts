@@ -7,7 +7,8 @@ type Shade = [number, number, number];
 export type StageDefinition = {
   name: string;
   road: RoadPlan;
-  grip: { road: number; loose: number };
+  grip: { road: number; loose: number; frontBite: number; rearBite: number };
+  steering: { speed: number; lock: number };
   sky: {
     url: string;
     sunElevation: number;
@@ -34,7 +35,8 @@ export const STAGES = {
         [-50, 45, 10], [40, 40, 10], [-85, 25, 30], [30, 100, 80], [55, 36, 12], [-60, 30, 12], [65, 34, 25], [-50, 80, 30],
       ],
     },
-    grip: { road: 0.97, loose: 0.6 },
+    grip: { road: 0.97, loose: 0.6, frontBite: 7.5, rearBite: 7.5 },
+    steering: { speed: 6, lock: 1 },
     sky: {
       url: snowSkyUrl,
       sunElevation: 18.4,
@@ -59,7 +61,8 @@ export const STAGES = {
         [-65, 34, 12], [-40, 70, 90], [100, 26, 30], [-45, 60, 40],
       ],
     },
-    grip: { road: 0.9, loose: 0.52 },
+    grip: { road: 1.12, loose: 0.58, frontBite: 12, rearBite: 8.5 },
+    steering: { speed: 11, lock: 1.3 },
     sky: {
       url: sandSkyUrl,
       sunElevation: 46.5,
