@@ -92,7 +92,7 @@ export const createChaseCamera = () => {
     }
 
     camera.fov = fov;
-    if (view === 'orbit') camera.setViewOffset(1, 1, -0.17, 0.1, 1, 1);
+    if (view === 'orbit') camera.setViewOffset(camera.aspect, 1, -0.17 * camera.aspect, 0.1, camera.aspect, 1);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };

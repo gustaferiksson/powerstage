@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, DirectionalLight, Mesh, MeshStandardMaterial, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, Color, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Box3, Vector3, DirectionalLight, Mesh, MeshStandardMaterial, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, Color, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCar } from './car';
 
@@ -37,7 +37,8 @@ scene.add(sun);
 
 const ground = new Mesh(new PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xdfe7ef, roughness: 0.9 }));
 ground.receiveShadow = true;
-scene.add(ground, createCar().root);
+const car = createCar();
+scene.add(ground, car.root);
 
 const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 200);
 camera.position.set(...(views[new URLSearchParams(location.search).get('view') ?? 'rear34'] ?? views.rear34));
@@ -47,5 +48,9 @@ renderer.render(scene, camera);
 requestAnimationFrame(() => {
   renderer.render(scene, camera);
   console.info('calls', renderer.info.render.calls, 'triangles', renderer.info.render.triangles);
-  (window as unknown as { __ready: boolean }).__ready = true;
+  const meshes = car.root.getObjectsByProperty('isMesh', true) as Mesh[];
+  console.info('car meshes', meshes.length, 'triangles', meshes.reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count / 3, 0));
+  const box = new Box3().setFromObject(car.root);
+  console.info('size', box.getSize(new Vector3()).toArray().join(' '), 'min', box.min.toArray().join(' '));
+  Object.assign(window, { __ready: true });
 });

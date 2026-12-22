@@ -1,5 +1,5 @@
 .hud {
-  --u: clamp(0.62px, min(0.0625vw, 0.1111vh), 1.6px);
+  --u: clamp(0.6px, min(0.049vw, 0.087vh), 1.3px);
   --red: #eb0a1e;
   --panel: rgb(9 12 17 / 0.82);
   --muted: #b9c2ce;
@@ -217,9 +217,8 @@
 
 .hud-note:first-child .hud-metres {
   justify-self: stretch;
-  margin: calc(10 * var(--u)) calc(-24 * var(--u)) 0;
-  padding: calc(6 * var(--u));
-  background: var(--red);
+  margin: calc(6 * var(--u)) calc(-24 * var(--u)) 0;
+  padding: 0 calc(6 * var(--u)) calc(10 * var(--u));
   color: #fff;
   font-size: max(14px, calc(30 * var(--u)));
 }

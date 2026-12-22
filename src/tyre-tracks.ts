@@ -4,7 +4,7 @@ import { roadOffset, roadRow, terrainHeight } from './road';
 
 const SEGMENTS = 700;
 const SPACING = 0.3;
-const HALF_WIDTH = 0.12;
+const HALF_WIDTH = 0.105;
 
 const paintTread = () => {
   const canvas = document.createElement('canvas');
@@ -39,7 +39,7 @@ const createRibbon = (material: MeshStandardMaterial) => {
   const indices = new Uint32Array(SEGMENTS * 6);
   for (let segment = 0; segment < SEGMENTS; segment++) {
     const base = segment * 4;
-    indices.set([base, base + 2, base + 1, base + 1, base + 2, base + 3], segment * 6);
+    indices.set([base, base + 1, base + 2, base + 1, base + 3, base + 2], segment * 6);
     uv.setXY(base, 0, 0);
     uv.setXY(base + 1, 1, 0);
     uv.setXY(base + 2, 0, 1.2);
@@ -62,7 +62,7 @@ export const createTyreTracks = () => {
     map: paintTread(),
     color: 0x9fb0c6,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.34,
     depthWrite: false,
     roughness: 0.55,
     polygonOffset: true,

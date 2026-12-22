@@ -25,6 +25,7 @@ renderer.shadowMap.type = PCFShadowMap;
 renderer.toneMapping = NoToneMapping;
 document.body.append(renderer.domElement);
 
+const options = new URLSearchParams(location.search);
 const scene = new Scene();
 const origin = new Vector3();
 const vehicle = createVehicle();
@@ -177,7 +178,6 @@ const step = (delta: number) => {
   });
 };
 
-const options = new URLSearchParams(location.search);
 world.update(state.z, 40);
 hud.setProgress(0.9);
 await renderer.compileAsync(scene, chase.camera);
@@ -197,4 +197,4 @@ renderer.setAnimationLoop((now) => {
   if (loop.frames === 3) Object.assign(window, { __ready: true });
 });
 
-if (import.meta.env.DEV) Object.assign(window, { powerstage: { state, session, vehicle, renderer, loop, scene, start, step } });
+if (options.has('debug')) Object.assign(window, { powerstage: { state, session, vehicle, renderer, loop, scene, start, chase, origin } });

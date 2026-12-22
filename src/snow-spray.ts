@@ -28,6 +28,7 @@ const vertexShader = `
     vOpacity = opacity * smoothstep( 0.4, 1.6, - viewPosition.z );
     vView = transpose( mat3( viewMatrix ) ) * viewPosition.xyz;
     gl_PointSize = min( size * pixelScale / max( 0.1, - viewPosition.z ), 420.0 );
+    viewPosition.z += min( size * 0.55, - viewPosition.z * 0.3 );
     gl_Position = projectionMatrix * viewPosition;
   }`;
 
@@ -43,7 +44,7 @@ const fragmentShader = `
     float alpha = texture2D( puff, turned ).a * vOpacity * smoothstep( 0.5, 0.3, length( centre ) );
     if ( alpha < 0.004 ) discard;
     float backlight = pow( max( dot( normalize( vView ), sunDirection ), 0.0 ), 4.0 );
-    vec3 light = vec3( 0.95, 1.05, 1.22 ) + vec3( 1.0, 0.86, 0.68 ) * ( 0.55 + 2.4 * backlight );
+    vec3 light = vec3( 0.95, 1.05, 1.22 ) + vec3( 1.0, 0.86, 0.68 ) * ( 0.55 + 1.5 * backlight );
     gl_FragColor = vec4( light, alpha );
   }`;
 
@@ -118,7 +119,7 @@ export const createSnowSpray = () => {
         debts[index] -= 1;
         const particle = next;
         next = (next + 1) % SPRAY_COUNT;
-        const isCloud = Math.random() < 0.3;
+        const isCloud = Math.random() < 0.36;
         const outward = Math.sign(wheel.left) * (0.4 + Math.random() * 1.5) * (0.5 + amount);
         const throwBack = 0.12 + Math.random() * 0.5;
         spray.position.setXYZ(
@@ -132,8 +133,8 @@ export const createSnowSpray = () => {
         velocities[particle * 3 + 2] = state.velocityZ * throwBack - Math.sin(state.yaw) * outward;
         ages[particle] = 0;
         lifetimes[particle] = isCloud ? 1.1 + Math.random() * 1.5 : 0.35 + Math.random() * 0.5;
-        startSizes[particle] = isCloud ? 0.7 + Math.random() * 0.8 : 0.035 + Math.random() ** 3 * 0.16;
-        strengths[particle] = (isCloud ? 0.17 : 0.8) * Math.min(1, 0.35 + amount * 0.6);
+        startSizes[particle] = isCloud ? 0.7 + Math.random() * 0.8 : 0.018 + Math.random() ** 2 * 0.05;
+        strengths[particle] = (isCloud ? 0.21 : 0.7) * Math.min(1, 0.35 + amount * 0.6);
       }
     });
   };
@@ -160,7 +161,7 @@ export const createSnowSpray = () => {
         spray.position.getY(particle) + velocities[particle * 3 + 1] * delta,
         spray.position.getZ(particle) + velocities[particle * 3 + 2] * delta,
       );
-      const growth = life > 1 ? 1 + progress * 4.2 : 1 + progress;
+      const growth = life > 1 ? 1 + progress * 4.2 : 1;
       spray.size.setX(particle, startSizes[particle] * growth);
       spray.opacity.setX(particle, strengths[particle] * (1 - progress) ** 1.4);
     }

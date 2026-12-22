@@ -7,6 +7,8 @@ const LOOKAHEAD = 320;
 const LOOKBEHIND = 150;
 const ENTER_CURVATURE = 1 / 170;
 const EXIT_CURVATURE = 1 / 230;
+const CORNER_RADII = [0, 34, 46, 65, 95];
+const FLAT_OUT_RADIUS = 125;
 const CREST_STEP = 6;
 const CREST_ENTER = 0.0055;
 const CREST_EXIT = CREST_ENTER / 2;
@@ -35,9 +37,9 @@ export const createPaceNotes = () => {
 
     if (corner && (size < EXIT_CURVATURE || Math.sign(curvature) !== corner.sign)) {
       const radius = 1 / corner.peak;
-      const severity = radius < 34 ? 2 : radius < 46 ? 3 : radius < 65 ? 4 : radius < 95 ? 5 : 6;
+      const severity = 1 + CORNER_RADII.filter((limit) => radius >= limit).length;
       const kind = corner.sign > 0 ? 'left' : 'right';
-      if (!corner.isPartial) addNote({ z: corner.start, kind, severity, isLong: z - corner.start > 55 });
+      if (!corner.isPartial && radius < FLAT_OUT_RADIUS) addNote({ z: corner.start, kind, severity, isLong: z - corner.start > 55 });
       corner = null;
     }
 

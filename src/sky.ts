@@ -5,13 +5,16 @@ import {
   FogExp2,
   type Scene,
   ShaderChunk,
+  SRGBColorSpace,
+  TextureLoader,
   Vector3,
 } from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import skyUrl from './assets/sky.jpg';
 
 const SUN_ELEVATION = 18.4 * (Math.PI / 180);
 const SUN_AZIMUTH_IN_HDRI = 0.6409;
 const SUN_AZIMUTH = 0.32;
+const PANORAMA_WHITE = 3;
 const SHADOW_RADIUS = 95;
 const SHADOW_MAP_SIZE = 4096;
 
@@ -48,24 +51,15 @@ ShaderChunk.fog_fragment = `
 #endif`;
 
 export const createSky = async (scene: Scene) => {
-  const loader = new HDRLoader();
-  const [background, environment] = await Promise.all([
-    loader.loadAsync('/tex/sky_4k.hdr'),
-    loader.loadAsync('/tex/sky_1k.hdr'),
-  ]);
-  background.mapping = EquirectangularReflectionMapping;
-
-  const HALF_FLOAT_12 = 0x4a00;
-  const softened = environment.image.data;
-  if (!(softened instanceof Uint16Array)) throw new Error('Expected a half float environment map');
-  softened.forEach((value, index) => {
-    if (value > HALF_FLOAT_12) softened[index] = HALF_FLOAT_12;
-  });
-  environment.mapping = EquirectangularReflectionMapping;
+  const panorama = await new TextureLoader().loadAsync(skyUrl);
+  panorama.mapping = EquirectangularReflectionMapping;
+  panorama.colorSpace = SRGBColorSpace;
 
   const rotation = SUN_AZIMUTH_IN_HDRI - SUN_AZIMUTH;
-  scene.background = background;
-  scene.environment = environment;
+  scene.background = panorama;
+  scene.environment = panorama;
+  scene.backgroundIntensity = PANORAMA_WHITE;
+  scene.environmentIntensity = PANORAMA_WHITE;
   scene.backgroundRotation.y = rotation;
   scene.environmentRotation.y = rotation;
   scene.fog = new FogExp2(0xffffff, 0.0021);

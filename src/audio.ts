@@ -160,7 +160,7 @@ export const createAudio = () => {
   let graph: ReturnType<typeof createGraph> | null = null;
   let isMuted = false;
   let boost = 0;
-  let lastThrottle = 0;
+  let isOnPower = false;
   let lastImpact = 0;
   let lastTime = 0;
   let pendingPhrase = '';
@@ -187,7 +187,11 @@ export const createAudio = () => {
     const boostTarget = throttle * bounded((rpm - 2500) / 2500, 1);
     boost += (boostTarget - boost) * (1 - Math.exp(-delta * (boostTarget > boost ? 3.5 : 6)));
 
-    if (lastThrottle > 0.6 && throttle < 0.25 && rpm > 4800) {
+    const isLifting = isOnPower && throttle < 0.25;
+    if (throttle > 0.6) isOnPower = true;
+    if (isLifting) isOnPower = false;
+
+    if (isLifting && rpm > 4800) {
       const { blowOff, crackle } = graph;
       blowOff.gain.cancelScheduledValues(now);
       for (let pulse = 0; pulse < 6; pulse += 1) {
@@ -213,7 +217,6 @@ export const createAudio = () => {
       graph.thudNoise.gain.setTargetAtTime(0, now + 0.03, 0.09);
     }
 
-    lastThrottle = throttle;
     lastImpact = impact;
     lastTime = now;
 

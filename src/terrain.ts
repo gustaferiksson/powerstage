@@ -8,6 +8,8 @@ import {
   type Texture,
   TextureLoader,
 } from 'three';
+import snowColorUrl from './assets/snow-color.webp';
+import snowNormalUrl from './assets/snow-normal.webp';
 import { roadRow, terrainHeight } from './road';
 
 export const CHUNK_LENGTH = 40;
@@ -36,8 +38,8 @@ const sharedIndex = new BufferAttribute(new Uint32Array(indices), 1);
 export const createTerrainMaterial = async (anisotropy: number) => {
   const loader = new TextureLoader();
   const [snowColor, snowNormal] = await Promise.all([
-    loader.loadAsync('/tex/snow_02_diff.jpg'),
-    loader.loadAsync('/tex/snow_02_nor.jpg'),
+    loader.loadAsync(snowColorUrl),
+    loader.loadAsync(snowNormalUrl),
   ]);
   const prepare = (texture: Texture) => {
     texture.wrapS = RepeatWrapping;

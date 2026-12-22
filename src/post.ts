@@ -1,4 +1,4 @@
-import { HalfFloatType, type PerspectiveCamera, RawShaderMaterial, type Scene, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three';
+import { HalfFloatType, type PerspectiveCamera, RawShaderMaterial, type Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -52,12 +52,30 @@ const createFilmMaterial = () =>
       }`,
   });
 
+const createHighlightLimiter = () =>
+  new ShaderMaterial({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+      }`,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      varying vec2 vUv;
+      void main() {
+        gl_FragColor = vec4( clamp( texture2D( tDiffuse, vUv ).rgb, 0.0, 9.0 ), 1.0 );
+      }`,
+  });
+
 export const createPost = (renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) => {
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.16, 0.7, 2.2);
   const film = new ShaderPass(createFilmMaterial());
   composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new ShaderPass(createHighlightLimiter()));
   composer.addPass(bloom);
   composer.addPass(film);
 
@@ -68,7 +86,7 @@ export const createPost = (renderer: WebGLRenderer, scene: Scene, camera: Perspe
   };
 
   const render = (options: { delta: number; speed: number; exposure: number }) => {
-    film.uniforms.speedBlur.value = Math.min(0.09, Math.max(0, options.speed - 12) * 0.0022);
+    film.uniforms.speedBlur.value = Math.min(0.07, Math.max(0, options.speed - 14) * 0.0017);
     film.uniforms.time.value = (film.uniforms.time.value + options.delta * 61) % 100;
     film.uniforms.toneMappingExposure.value = options.exposure;
     composer.render(options.delta);

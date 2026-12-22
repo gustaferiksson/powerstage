@@ -29,7 +29,7 @@ export const createCarRig = () => {
     root.position.set(state.x - origin.x, state.y - origin.y, state.z - origin.z);
     root.rotation.y = state.yaw;
     car.body.rotation.set(state.pitch, 0, state.roll);
-    car.brakeLight.emissiveIntensity = isBraking ? 7 : 1.2;
+    car.brakeLight.emissiveIntensity = isBraking ? 4 : 1.2;
 
     for (const wheel of state.wheels) {
       const { steer, spin } = car.wheels[wheel.id];

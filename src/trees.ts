@@ -17,6 +17,8 @@ import {
   TextureLoader,
   Vector3,
 } from 'three';
+import barkUrl from './assets/bark.jpg';
+import twigUrl from './assets/fir-twig.webp';
 import { noise, roadRow, smoothstep, terrainHeight } from './road';
 import { CHUNK_LENGTH } from './terrain';
 
@@ -162,8 +164,8 @@ const SPECIES = [
 
 export const createForest = async () => {
   const [twigs, bark] = await Promise.all([
-    new ImageLoader().loadAsync('/tex/fir_twig.png'),
-    new TextureLoader().loadAsync('/tex/bark_diff.jpg'),
+    new ImageLoader().loadAsync(twigUrl),
+    new TextureLoader().loadAsync(barkUrl),
   ]);
   bark.colorSpace = SRGBColorSpace;
   bark.wrapS = RepeatWrapping;
