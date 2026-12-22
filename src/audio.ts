@@ -164,7 +164,7 @@ export const createAudio = () => {
   let isOnPower = false;
   let lastImpact = 0;
   let lastTime = 0;
-  const spoken = new Set<number>();
+  let lastCalled = 0;
 
   const start = () => {
     context ??= new AudioContext();
@@ -256,26 +256,16 @@ export const createAudio = () => {
     graph.wind.gain.setTargetAtTime(0.28 * bounded(speed / 55, 1) ** 2, now, 0.15);
   };
 
-  const callNote = (notes: PaceNote[]) => {
+  const callNote = (note: PaceNote | undefined) => {
     const synthesis = window.speechSynthesis;
     if (!context || !graph || !synthesis || isMuted) return;
     const isSpeaking = synthesis.speaking || synthesis.pending;
     graph.output.gain.setTargetAtTime(isSpeaking ? VOLUME * DUCKING : VOLUME, context.currentTime, 0.08);
-    if (isSpeaking) return;
+    if (isSpeaking || !note || note.id === lastCalled) return;
 
-    const calls = notes.filter((note) => !spoken.has(note.id)).slice(0, 2);
-    if (calls.length === 0) return;
-    for (const note of calls) spoken.add(note.id);
-    for (const id of spoken) {
-      if (spoken.size <= 64) break;
-      spoken.delete(id);
-    }
-
-    const phrase = calls.map((note, index) => {
-      const call = note.kind === 'crest' ? 'over crest' : `${note.kind} ${SEVERITY_WORDS[note.severity] ?? ''}${note.isLong ? ' long' : ''}`;
-      if (index === 0) return call;
-      return note.z - calls[index - 1].z < 60 && note.kind !== 'crest' ? `into ${call}` : call;
-    }).join(', ');
+    lastCalled = note.id;
+    const severity = SEVERITY_WORDS[note.severity] ?? '';
+    const phrase = note.kind === 'crest' ? 'over crest' : `${note.kind} ${severity}${note.isLong ? ' long' : ''}`;
     const british = synthesis.getVoices().filter((voice) => voice.lang.replace('_', '-') === 'en-GB');
     const utterance = new SpeechSynthesisUtterance(phrase);
     utterance.lang = 'en-GB';

@@ -177,7 +177,7 @@ const step = (delta: number) => {
   const isOffRoad = Math.abs(state.offset) > ROAD_HALF_WIDTH;
   const upcoming = paceNotes.update(state.z);
   audio.update({ rpm: state.rpm, throttle: controls.throttle, speed, slip, impact: state.impact, isAirborne: state.isAirborne, isOffRoad });
-  audio.callNote(upcoming.filter((note) => note.z - state.z < 60 + speed * 2.6));
+  audio.callNote(upcoming.slice(0, 1).find((note) => note.z - state.z < 60 + speed * 2.6));
   hud.update({
     speedKmh: Math.abs(state.forwardSpeed) * 3.6,
     gear: state.gear,
