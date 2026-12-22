@@ -1,4 +1,4 @@
-import { type BufferGeometry, mergeGeometries } from '../engine/geometry';
+import { type BufferGeometry, creaseNormals, mergeGeometries } from '../engine/geometry';
 import { Vector3 } from '../engine/math';
 import { projectLivery } from './livery';
 import { createGrid, spline } from './shapes';
@@ -62,14 +62,14 @@ const NOSE = {
 const TAIL = {
   heights: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.7, 0.8, 0.85, 0.9, 0.96],
   depths: [
-    [-145, -145, -145, -145, -145, -145, -144, -143, -139],
-    [-150, -150, -150, -150, -150, -150, -149, -145, -139],
-    [-161, -162, -162, -162, -162, -161, -157, -147, -139],
-    [-166, -166, -166, -165, -165, -163, -158, -147, -139],
-    [-164, -164, -164, -163, -163, -163, -157, -147, -139],
-    [-162, -162, -162, -162, -162, -162, -157, -147, -139],
-    [-153, -153, -154, -155, -156, -157, -154, -146, -139],
-    [-145, -145, -145, -145, -146, -145, -142, -140, -138],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -139],
+    [-143, -143, -143, -143, -143, -142, -141, -140, -138],
     [-142, -142, -142, -142, -141, -140, -139, -138, -138],
     [-147, -146, -144, -142, -141, -140, -139, -138, -138],
     [-147, -146, -144, -142, -141, -140, -139, -138, -138],
@@ -138,11 +138,47 @@ const flankOrTop = (quad: number) => {
   return column < FLANK_STEPS + TOP_STEPS ? 'top' : 'right';
 };
 
+const BUMPER_PLAN = [
+  [0.962, -1.3],
+  [0.96, -1.42],
+  [0.935, -1.53],
+  [0.84, -1.615],
+  [0.6, -1.655],
+  [0.3, -1.67],
+  [0, -1.675],
+];
+const BUMPER_STEPS = 10;
+
+const createBumper = () => {
+  const plan = [...BUMPER_PLAN, ...BUMPER_PLAN.slice(0, -1).toReversed().map(([x, z]) => [-x, z])];
+  const steps = (plan.length - 1) * BUMPER_STEPS;
+  const path = Array.from({ length: steps + 1 }, (_, step) => {
+    const [x, z] = [0, 1].map((axis) => spline(plan.map((point) => point[axis]), step / BUMPER_STEPS));
+    return new Vector3(x, 0, z);
+  });
+  const inward = path.map((_, step) => {
+    const along = path[Math.min(steps, step + 1)].clone().sub(path[Math.max(0, step - 1)]).normalize();
+    return new Vector3(along.z, 0, -along.x);
+  });
+  const rows = path.map((point, step) => {
+    const crease = 0.45 + 0.1 * Math.min(1, Math.max(0, (Math.abs(point.x) - 0.45) / 0.45)) ** 1.5;
+    const profile = [[0.012, crease], [0, crease - 0.012], [0.004, 0.32], [0.026, 0.2]];
+    const face = profile.map(([inset, y]) => new Vector3(0, y, 0).add(point).addScaledVector(inward[step], inset));
+    return [new Vector3(point.x * 0.8, crease + 0.035, point.z + 0.24), ...face];
+  });
+  const pick = (quad: number) => {
+    const step = Math.floor(quad / 4);
+    if (Math.abs(inward[step].x) < 0.75) return 'rear';
+    return step < steps / 2 ? 'left' : 'right';
+  };
+  return projectLivery(creaseNormals(createGrid(rows), 0.6), pick);
+};
+
 export const createShell = (): BufferGeometry => {
   const body = projectLivery(createGrid(range(FIRST_Z, LAST_Z, ROWS).map((z) => anglesAcross(z).map((angle) => shellPoint(angle, z, 0)))), flankOrTop);
   const nose = projectLivery(createFace(NOSE, { z: LAST_Z, centre: 0.3 }), () => 'front');
   const tail = projectLivery(createFace(TAIL, { z: FIRST_Z, centre: 0.5 }), () => 'rear');
-  return mergeGeometries([body, nose, tail]);
+  return mergeGeometries([body, nose, tail, createBumper()]);
 };
 
 export const createGlass = () => createGrid(range(-1.35, 1.53, 60).map((z) => range(20, 160, 96).map((angle) => shellPoint(angle, z, 0.008))));

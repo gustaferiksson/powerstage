@@ -71,6 +71,10 @@ const buildCarbon = (): BufferGeometry[] => {
     buildBlade({ front: -1.27, rear: -1.66, y: 1.215, rise: 0.045, span: 0.795, drop: 0.12 }),
     buildBlade({ front: -1.3, rear: -1.6, y: 0.965, rise: 0.075, span: 0.7, drop: 0 }),
     createBox(1.36, 0.095, 0.012).translate(0, 1.218, -1.655),
+    createBox(1.2, 0.012, 0.16).translate(0, 0.432, -1.57),
+    createBox(0.94, 0.012, 0.1).translate(0, 0.232, -1.57),
+    createBox(0.03, 0.2, 0.12).translate(0, 0.33, -1.585),
+    ...SIDES.map((side) => createTube(Array.from({ length: 17 }, (_, step) => [side * 0.17 + Math.cos((step / 8) * Math.PI) * 0.088, 0.332 + Math.sin((step / 8) * Math.PI) * 0.088, -1.56]), 0.008)),
     ...SIDES.flatMap((side) => [
       createSidePanel(endplate, { x: side * 0.79, width: 0.014, bevel: 0.004 }),
       createSidePanel(strut, { x: side * 0.33, width: 0.016, bevel: 0.004 }),
@@ -96,7 +100,7 @@ const buildCabin = (): BufferGeometry[] => {
       ),
     ),
   );
-  const walls = WHEEL_ARCHES.flatMap(({ z }) => SIDES.map((side) => createBox(0.02, 0.62, 0.9).translate(side * 0.5, 0.28, z)));
+  const walls = WHEEL_ARCHES.flatMap(({ z }) => SIDES.map((side) => createBox(0.02, 0.62, 0.82).translate(side * 0.5, 0.28, z)));
   return [
     ...liners,
     ...walls,
@@ -137,9 +141,9 @@ export const createFittings = () => {
     new Mesh(mergeGeometries(buildCage()), cage),
     new Mesh(createPlane({ width: 0.95, height: 0.089 }).rotateY(Math.PI).translate(0, 1.218, -1.663), sign),
     new Mesh(createPlane({ width: 1.12, height: 0.3 }).translate(0, 0.195, 2.34), mesh),
-    new Mesh(createPlane({ width: 1.1, height: 0.3 }).rotateY(Math.PI).translate(0, 0.35, -1.52), mesh),
+    new Mesh(createPlane({ width: 1.2, height: 0.24 }).rotateY(Math.PI).translate(0, 0.33, -1.53), mesh),
     new Mesh(mergeGeometries([badge]).translate(0, 0.47, 2.375), chrome),
-    new Mesh(mergeGeometries([badge]).rotateY(Math.PI).translate(0, 0.865, -1.478), chrome),
+    new Mesh(mergeGeometries([badge]).rotateY(Math.PI).translate(0, 0.795, -1.478), chrome),
     new Mesh(createCylinder({ top: 0.045, bottom: 0.045, height: 0.2, sides: 24, isOpen: true }).rotateX(Math.PI / 2).translate(-0.52, 0.17, -1.58), chrome),
   ];
 };
