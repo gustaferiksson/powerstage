@@ -4,7 +4,8 @@ export type Projection = 'left' | 'right' | 'top' | 'front' | 'rear';
 
 type Draw = CanvasRenderingContext2D;
 
-const PAINT = '#17191c';
+const PAINT = '#66625d';
+const TRIM = '#0d0e10';
 const RED = '#d8141c';
 const WHITE = '#e9ebed';
 
@@ -189,10 +190,8 @@ const frontTexture = () =>
     const text = (x: number, y: number, rest: Omit<Label, 'u' | 'v'>) => label({ ...rest, u: ((x + 1) / 2) * 1024, v: (1 - y / 1.5) * 768 });
     g.fillStyle = PAINT;
     g.fillRect(0, 0, 1024, 768);
-    text(-0.34, 0.535, { text: 'CCi', height: 0.11 });
-    text(0.34, 0.535, { text: 'CCi', height: 0.11 });
-    text(-0.575, 0.53, { text: 'HANKOOK', height: 0.04, colour: '#111', box: WHITE, font: 'italic 900' });
-    text(0.575, 0.53, { text: 'HANKOOK', height: 0.04, colour: '#111', box: WHITE, font: 'italic 900' });
+    text(-0.43, 0.575, { text: 'CCi', height: 0.095 });
+    text(0.43, 0.575, { text: 'CCi', height: 0.095 });
     spray(g, 1024, 768, 560, 0.3);
   });
 
@@ -203,6 +202,8 @@ const rearTexture = () =>
     const text = (x: number, y: number, rest: Omit<Label, 'u' | 'v'>) => label({ ...rest, u: at(x, y)[0], v: at(x, y)[1] });
     g.fillStyle = PAINT;
     g.fillRect(0, 0, 2048, 1536);
+    poly(g, TRIM, [[-0.53, 1.05], [-0.53, 0.83], [-0.46, 0.84], [-0.34, 0.897], [0.34, 0.897], [0.46, 0.84], [0.53, 0.83], [0.53, 1.05]], at);
+    poly(g, TRIM, [[-1, 0.36], [1, 0.36], [1, 0], [-1, 0]], at);
     text(0.6, 0.71, { text: 'CCi', height: 0.12 });
     text(-0.6, 0.71, { text: 'CCi', height: 0.12 });
     text(0, 0.735, { text: 'NISULA', height: 0.065 });
