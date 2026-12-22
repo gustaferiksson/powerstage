@@ -87,7 +87,7 @@ const resize = () => {
   chase.camera.aspect = innerWidth / innerHeight;
   post.resize(innerWidth, innerHeight);
 };
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 resize();
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
@@ -140,8 +140,8 @@ const trackProgress = (delta: number) => {
 };
 
 const adaptResolution = (delta: number) => {
-  session.slowFrames = Math.max(0, session.slowFrames + (delta > 0.021 ? 1 : -0.5));
-  if (session.slowFrames < 90 || renderer.getPixelRatio() <= 0.7) return;
+  session.slowFrames = Math.max(0, session.slowFrames + (delta > 0.021 ? 1 : -0.08));
+  if (session.slowFrames < 30 || renderer.getPixelRatio() <= 0.7) return;
   session.slowFrames = 0;
   renderer.setPixelRatio(renderer.getPixelRatio() * 0.85);
   resize();
