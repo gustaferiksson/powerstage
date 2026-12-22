@@ -28,9 +28,10 @@ const TWIGS = [
   { x: 1330, y: 65, width: 595, height: 695, stemX: 1656, stemY: 752 },
 ];
 const NEAR_TREES = 230;
-const FAR_TREES = 300;
+const FAR_TREES = 240;
 const NEAR_DISTANCE = 62;
-const DETAIL_DISTANCE = 100;
+const DETAIL_DISTANCE = 80;
+const SPARSE_DISTANCE = 230;
 
 export type TreeCollider = { x: number; z: number; radius: number };
 export type Forest = Awaited<ReturnType<typeof createForest>>;
@@ -198,8 +199,9 @@ export const createForest = async () => {
   trunk.translate(0, 0.47, 0);
 
   const species = SPECIES.map(({ seed, slenderness }) => ({
-    detailed: buildBoughs({ seed, slenderness, whorls: 32, boughsPerWhorl: 7, rows: 2, widen: 1 }),
+    detailed: buildBoughs({ seed, slenderness, whorls: 30, boughsPerWhorl: 6, rows: 2, widen: 1 }),
     simple: buildBoughs({ seed, slenderness, whorls: 19, boughsPerWhorl: 5, rows: 1, widen: 1.45 }),
+    sparse: buildBoughs({ seed, slenderness, whorls: 12, boughsPerWhorl: 4, rows: 1, widen: 2 }),
   }));
 
   const createForestChunk = (index: number) => {
@@ -255,13 +257,14 @@ export const createForest = async () => {
 
     const nearBoughs = near.map((matrices, kind) => plant(matrices, species[kind].simple, needles));
     const nearTrunks = near.map((matrices) => plant(matrices, trunk, trunkMaterial));
-    far.forEach((matrices, kind) => plant(matrices, species[kind].simple, needles));
+    far.forEach((matrices, kind) => plant(matrices, species[kind].sparse, needles));
 
     const setDistance = (distance: number) => {
       const isDetailed = distance < DETAIL_DISTANCE;
+      const coarse = distance < SPARSE_DISTANCE ? 'simple' : 'sparse';
       nearBoughs.forEach((mesh, kind) => {
-        mesh.geometry = isDetailed ? species[kind].detailed : species[kind].simple;
-        mesh.castShadow = distance < 200;
+        mesh.geometry = species[kind][isDetailed ? 'detailed' : coarse];
+        mesh.castShadow = distance < 150;
       });
       nearTrunks.forEach((mesh) => {
         mesh.visible = isDetailed;

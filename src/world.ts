@@ -5,7 +5,8 @@ import { CHUNK_LENGTH, createTerrainChunk, createTerrainMaterial } from './terra
 import { createForest, type TreeCollider } from './trees';
 
 const CHUNKS_AHEAD = 17;
-const CHUNKS_BEHIND = 4;
+const CHUNKS_BEHIND = 3;
+const BOULDER_DISTANCE = 170;
 
 export const createWorld = async (anisotropy: number) => {
   const [terrainMaterial, forest, scenery] = await Promise.all([createTerrainMaterial(anisotropy), createForest(), createScenery()]);
@@ -25,7 +26,12 @@ export const createWorld = async (anisotropy: number) => {
       roadside.dispose();
       sights.dispose();
     };
-    return { colliders: [...trees.colliders, ...sights.colliders], setDistance: trees.setDistance, dispose };
+    const boulders = sights.group.getObjectByName('boulders');
+    const setDistance = (distance: number) => {
+      trees.setDistance(distance);
+      if (boulders) boulders.visible = distance < BOULDER_DISTANCE;
+    };
+    return { colliders: [...trees.colliders, ...sights.colliders], setDistance, dispose };
   };
   const chunks = new Map<number, ReturnType<typeof buildChunk>>();
 

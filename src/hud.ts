@@ -209,6 +209,7 @@ export const createHud = (options: { onStart: () => void }) => {
         slot.severity.textContent = note.kind === 'crest' ? 'Crest' : String(note.severity);
         slot.severity.classList.toggle('is-word', note.kind === 'crest');
         slot.long.hidden = !note.isLong;
+        slot.element.dataset.severity = String(note.severity);
       });
       if (!entry) return;
       write(slot.metres, `${Math.max(Math.round(entry.metres / 10) * 10, 0)} m`);

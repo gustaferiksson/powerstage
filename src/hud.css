@@ -123,6 +123,35 @@
   min-width: calc(108 * var(--u));
 }
 
+.hud-note[data-severity='1'],
+.hud-note[data-severity='2'] {
+  --muted: #fff;
+  background: #d4101f;
+}
+
+.hud-note[data-severity='3'] {
+  --muted: #1c0d00;
+  background: #ff7a14;
+  color: #1c0d00;
+}
+
+.hud-note[data-severity='4'] {
+  --muted: #1a1500;
+  background: #ffcf1a;
+  color: #1a1500;
+}
+
+.hud-note[data-severity='5'] {
+  --muted: #0e1a00;
+  background: #9ed62b;
+  color: #0e1a00;
+}
+
+.hud-note[data-severity='6'] {
+  --muted: #fff;
+  background: #11803f;
+}
+
 .hud-icon {
   grid-area: icon;
   width: calc(46 * var(--u));
@@ -141,13 +170,13 @@
 
 .hud-stroke {
   fill: none;
-  stroke: #fff;
+  stroke: currentColor;
   stroke-width: 12;
   stroke-linejoin: round;
 }
 
 .hud-head {
-  fill: #fff;
+  fill: currentColor;
 }
 
 .hud-severity {
@@ -219,7 +248,7 @@
   justify-self: stretch;
   margin: calc(6 * var(--u)) calc(-24 * var(--u)) 0;
   padding: 0 calc(6 * var(--u)) calc(10 * var(--u));
-  color: #fff;
+  color: inherit;
   font-size: max(14px, calc(30 * var(--u)));
 }
 

@@ -96,7 +96,7 @@ document.addEventListener('visibilitychange', () => {
 
 hud.setMode('loading');
 hud.setProgress(0.1);
-const [sky, world] = await Promise.all([createSky(scene), createWorld(renderer.capabilities.getMaxAnisotropy())]);
+const [sky, world] = await Promise.all([createSky(scene), createWorld(6)]);
 hud.setProgress(0.6);
 
 const rig = createCarRig();

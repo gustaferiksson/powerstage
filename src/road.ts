@@ -24,7 +24,7 @@ export const smoothstep = (from: number, to: number, value: number) => {
 };
 
 export const roadX = (z: number) =>
-  95 * noise(z / 340, 0.5) + 32 * noise(z / 128, 7.5) + 8 * noise(z / 60, 13.5);
+  95 * noise(z / 340, 0.5) + 37 * noise(z / 121, 7.5) + 12 * noise(z / 58, 13.5);
 
 const roadElevation = (z: number) =>
   15 * noise(z / 270, 21.5) + 4 * noise(z / 95, 29.5) + 1.5 * noise(z / 41, 37.5);
