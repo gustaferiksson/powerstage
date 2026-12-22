@@ -97,7 +97,6 @@ const sideTexture = (side: 'left' | 'right') =>
 
     poly(g, RED, [[-0.55, 0.62], [-0.95, 0.62], [-1.62, 1.12], [-1.28, 1.17], [-0.9, 0.98], [-0.62, 1.05]], at);
     poly(g, '#8e0f16', [[-0.75, 0.45], [-1.0, 0.45], [-1.2, 0.72], [-0.92, 0.72]], at);
-    poly(g, RED, [[-1.5, 0.86], [-2.1, 0.98], [-2.1, 0.9], [-1.62, 0.8]], at);
     const [gu, gv] = at(-0.4, 0.62);
     g.save();
     g.translate(gu, gv);
@@ -206,19 +205,14 @@ const rearTexture = () =>
     g.fillRect(0, 0, 2048, 1536);
     text(0.6, 0.71, { text: 'CCi', height: 0.12 });
     text(-0.6, 0.71, { text: 'CCi', height: 0.12 });
-    text(0, 0.765, { text: 'Mobil 1', height: 0.085, font: '900' });
-    text(0, 0.675, { text: 'NISULA', height: 0.06 });
-    text(0, 0.63, { text: 'FOREST.COM', height: 0.034, colour: RED });
+    text(0, 0.735, { text: 'NISULA', height: 0.065 });
+    text(0, 0.688, { text: 'FOREST.COM', height: 0.034, colour: RED });
     text(0.3, 0.7, { text: 'TGR-WRT', height: 0.038, font: 'italic 700' });
     text(-0.3, 0.7, { text: 'GR YARIS', height: 0.044, font: 'italic 900' });
     text(0.77, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
     text(-0.77, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
-    poly(g, RED, [[0.43, 0.44], [0.4, 0.47], [0.37, 0.43], [0.35, 0.45], [0.34, 0.38], [0.41, 0.385], [0.39, 0.405]], at);
-    g.strokeStyle = 'rgba(0,0,0,0.9)';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.roundRect(at(0.5, 0.87)[0], at(0.5, 0.87)[1], 1024, 280, 40);
-    g.stroke();
+    poly(g, RED, [[0.76, 0.395], [0.74, 0.42], [0.705, 0.385], [0.69, 0.4], [0.68, 0.34], [0.745, 0.345], [0.725, 0.365]], at);
+    line(g, 10, [[0.53, 0.98], [0.53, 0.8], [0.46, 0.67], [0.4, 0.648], [-0.4, 0.648], [-0.46, 0.67], [-0.53, 0.8], [-0.53, 0.98]], at);
     spray(g, 2048, 1536, at(0, 0.85)[1], 0.42);
   });
 
@@ -278,8 +272,8 @@ export const createRelief = (): Record<Projection, CanvasTexture> => ({
   ]),
   front: relief(1024, 768, (x, y) => bounds.front(x, y, 0), [[[-0.66, 0.5], [0.66, 0.5]]]),
   rear: relief(2048, 1536, (x, y) => bounds.rear(x, y, 0), [
-    [[-0.5, 0.8], [-0.5, 0.64], [0.5, 0.64], [0.5, 0.8]],
-    [[-0.78, 0.6], [0.78, 0.6]],
+    [[0.53, 0.98], [0.53, 0.8], [0.46, 0.67], [0.4, 0.648]],
+    [[-0.53, 0.98], [-0.53, 0.8], [-0.46, 0.67], [-0.4, 0.648]],
   ]),
 });
 

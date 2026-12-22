@@ -2,6 +2,9 @@ import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Vect
 import { createCar } from './car';
 import { type VehicleState, WHEEL_RADIUS } from './physics';
 
+const MAX_BUMP = 0.07;
+const MAX_DROOP = 0.11;
+
 const paintContactShadow = () => {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -34,7 +37,8 @@ export const createCarRig = () => {
     for (const wheel of state.wheels) {
       const { steer, spin } = car.wheels[wheel.id];
       const mount = wheel.left * state.roll - wheel.forward * state.pitch;
-      steer.position.y = WHEEL_RADIUS + mount + wheel.compression - state.restCompression;
+      const travel = Math.min(Math.max(mount + wheel.compression - state.restCompression, -MAX_DROOP), MAX_BUMP);
+      steer.position.y += (WHEEL_RADIUS + travel - steer.position.y) * 0.4;
       steer.rotation.y = wheel.isFront ? state.steerAngle : 0;
       spin.rotation.x = wheel.spin % (Math.PI * 2);
     }

@@ -4,7 +4,7 @@ import type { TreeCollider } from './trees';
 export const WHEEL_RADIUS = 0.325;
 const GRAVITY = 9.81;
 const MASS = 1360;
-const YAW_INERTIA = 1850;
+const YAW_INERTIA = 1500;
 const PITCH_INERTIA = 1900;
 const ROLL_INERTIA = 620;
 const CENTRE_OF_MASS = 0.42;
@@ -15,7 +15,7 @@ const DROOP = 0.13;
 const PEAK_POWER = 330000;
 const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 15500;
-const ROAD_GRIP = 0.92;
+const ROAD_GRIP = 0.97;
 const DEEP_SNOW_GRIP = 0.6;
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
@@ -73,9 +73,9 @@ export const createVehicle = () => {
     state.lateralSpeed = lateral;
 
     const slipAngle = speed > 3 && forward > 0 ? Math.atan2(lateral, forward) : 0;
-    const steerLimit = 0.5 / (1 + (speed / 21) ** 2) + 0.07;
+    const steerLimit = 0.54 / (1 + (speed / 23) ** 2) + 0.08;
     const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit + slipAngle * 0.72));
-    state.steerAngle += Math.max(-4.5 * STEP, Math.min(4.5 * STEP, targetSteer - state.steerAngle));
+    state.steerAngle += Math.max(-7 * STEP, Math.min(7 * STEP, targetSteer - state.steerAngle));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
     const available = Math.min(PEAK_DRIVE, PEAK_POWER / Math.max(Math.abs(forward), 5));

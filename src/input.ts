@@ -24,10 +24,10 @@ export const createInput = (onAction: (key: string) => void) => {
       brake: Number(held.has('ArrowDown') || held.has('KeyS')),
     };
     const isReturning = wanted.steer === 0 || Math.sign(wanted.steer) !== Math.sign(smooth.steer);
-    const steerRate = delta * (isReturning ? 7 : 3.6);
+    const steerRate = delta * (isReturning ? 11 : 6);
     smooth.steer += Math.max(-steerRate, Math.min(steerRate, wanted.steer - smooth.steer));
-    smooth.throttle += Math.max(-delta * 8, Math.min(delta * 5, wanted.throttle - smooth.throttle));
-    smooth.brake += Math.max(-delta * 9, Math.min(delta * 6, wanted.brake - smooth.brake));
+    smooth.throttle += Math.max(-delta * 8, Math.min(delta * 9, wanted.throttle - smooth.throttle));
+    smooth.brake += Math.max(-delta * 9, Math.min(delta * 10, wanted.brake - smooth.brake));
 
     const pad = navigator.getGamepads().find((candidate) => candidate?.connected && candidate.mapping === 'standard');
     const stick = pad?.axes[0] ?? 0;

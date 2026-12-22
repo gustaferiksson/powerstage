@@ -1,4 +1,4 @@
-import { BackSide, BoxGeometry, CylinderGeometry, DoubleSide, Group, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { BackSide, BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { add, addFlank, faceShape, flush, fromPositions, planShape, project, rounded, sideShape, smooth, sweep, tube, type Bucket } from './car/kit';
 import { cap, patch, range, ring, stations, FRONT, REAR, AXLE, ARCH } from './car/shell';
@@ -33,7 +33,7 @@ const createMaterials = () => {
     lens: new MeshPhysicalMaterial({ color: 0x9fb2c4, roughness: 0.03, metalness: 0.6, transparent: true, opacity: 0.4 }),
     led: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xeaf4ff, emissiveIntensity: 2.2 }),
     brake: new MeshStandardMaterial({ color: 0x1c0002, emissive: 0x8c0006, emissiveIntensity: 0.9, roughness: 0.3 }),
-    tail: new MeshPhysicalMaterial({ color: 0x2c0306, roughness: 0.1, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }),
+    tail: new MeshPhysicalMaterial({ color: 0xa8050e, emissive: 0x6a0006, roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.1 }),
     gloss: new MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: 0.14, metalness: 0.4, clearcoat: 1 }),
     banner: new MeshStandardMaterial({ map: wordTexture({ word: 'GR  TOYOTA GAZOO Racing', width: 1024, height: 96, background: '#08090b', font: 'italic 700' }), roughness: 0.5, side: DoubleSide }),
     decal: new MeshStandardMaterial({ color: 0xd8141c, roughness: 0.5 }),
@@ -97,9 +97,18 @@ const buildFront = (bucket: Bucket, m: Materials) => {
     range(1.06, 1.39, 3).forEach((z) => patch({ zs: [z - 0.028, z, z + 0.028], ss: () => range(3.32, 4.02, 6), side, lift: 0.022 }).forEach((q) => add(bucket, m.black, fromPositions(q.positions, q.normals))));
     const sweepX = side > 0 ? 0 : -0.59;
     add(bucket, m.black, tube([[sweepX + 0.04, 1.035, 0.81], [sweepX + 0.3, 1.11, 0.7], [sweepX + 0.55, 1.135, 0.64]], 0.012));
-    add(bucket, m.carbon, tube([[side * 0.78, 0.99, 0.62], [side * 1.0, 1.04, 0.58]], 0.022));
-    add(bucket, m.carbon, new RoundedBoxGeometry(0.085, 0.17, 0.11, 4, 0.04).translate(side * 1.02, 1.09, 0.58));
-    add(bucket, m.chrome, new PlaneGeometry(0.065, 0.14).rotateY(Math.PI).translate(side * 1.02, 1.09, 0.522));
+    add(bucket, m.carbon, planShape({ points: [[side * 0.7, 0.72], [side * 0.8, 0.7], [side * 1.045, 0.63], [side * 1.045, 0.578], [side * 0.8, 0.57], [side * 0.7, 0.55]], y: 0.998, height: 0.02 }));
+    const [shell, mirror] = [new SphereGeometry(1, 40, 24, 0, Math.PI).scale(1, 1, 0.075), new CircleGeometry(0.9, 48).rotateY(Math.PI)];
+    [shell, mirror].forEach((geometry) => {
+      const position = geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        const [x, y] = [position.getX(i), position.getY(i)].map((v) => Math.sign(v) * Math.abs(v) ** 0.68);
+        position.setXY(i, side * 1.03 + x * (0.05 + y * 0.007) + side * y * 0.008, 1.095 + y * 0.088);
+      }
+      geometry.computeVertexNormals();
+    });
+    add(bucket, m.carbon, shell.translate(0, 0, 0.565));
+    add(bucket, m.chrome, mirror.translate(0, 0, 0.568));
   });
   [[0.076, 0.046], [0.027, 0.044], [0.062, 0.02]].forEach(([rx, ry], i) => {
     const oval = new TorusGeometry(1, 0.11, 8, 48).scale(rx, ry, 0.045);
@@ -107,6 +116,13 @@ const buildFront = (bucket: Bucket, m: Materials) => {
   });
   add(bucket, m.gloss, new SphereGeometry(1, 32, 16).scale(0.086, 0.055, 0.016).translate(0, 0.66, 2.093));
   add(bucket, m.decal, faceShape({ points: [[-0.53, 0.31], [-0.49, 0.31], [-0.49, 0.26], [-0.46, 0.26], [-0.51, 0.215], [-0.56, 0.26], [-0.53, 0.26]], z: 2.106, depth: 0.004, bevel: 0.002 }));
+};
+
+const seat = (geometry: BufferGeometry) => {
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) position.setZ(i, position.getZ(i) + 0.03 * Math.min(1, (Math.abs(position.getX(i)) / 0.74) ** 4));
+  geometry.computeVertexNormals();
+  return geometry;
 };
 
 const buildRear = (bucket: Bucket, m: Materials) => {
@@ -122,19 +138,29 @@ const buildRear = (bucket: Bucket, m: Materials) => {
   add(bucket, m.chrome, new CylinderGeometry(0.056, 0.056, 0.18, 32, 1, true).rotateX(Math.PI / 2).translate(-0.62, 0.285, -2.02));
   add(bucket, m.black, new CylinderGeometry(0.047, 0.047, 0.16, 32).rotateX(Math.PI / 2).translate(-0.62, 0.285, -2.005));
 
-  add(bucket, m.gloss, faceShape({ points: rounded([[-0.72, 0.945], [-0.68, 0.82], [0.68, 0.82], [0.72, 0.945], [0.44, 0.928], [-0.44, 0.928]], 0.03), z: -2.0, depth: 0.02 }));
-  add(bucket, m.brake, tube([[-0.46, 0.902, -2.02], [-0.22, 0.893, -2.024], [0, 0.892, -2.025], [0.22, 0.893, -2.024], [0.46, 0.902, -2.02]], 0.0065, 64));
-  add(bucket, m.carbon, sideShape({ points: [[-1.66, 1.305], [-1.82, 1.295], [-1.88, 1.25], [-1.74, 1.245]], x: 0, width: 1.08, bevel: 0.008 }));
+  const line = range(-0.525, 0.525, 60).map((x) => {
+    const rise = 1 - Math.min(1, Math.max(0, (Math.abs(x) - 0.33) / 0.15));
+    const eased = rise * rise * (3 - 2 * rise);
+    return { x, y: 0.83 + eased * 0.068, half: 0.018 - eased * 0.012 };
+  });
+  const strip = [...line.map(({ x, y, half }): [number, number] => [x, y + half]), ...line.toReversed().map(({ x, y, half }): [number, number] => [x, y - half])];
+  add(bucket, m.decal, seat(faceShape({ points: strip, z: -2.012, depth: 0.003, bevel: 0.001 })));
+  add(bucket, m.gloss, new SphereGeometry(1, 32, 16).scale(0.05, 0.034, 0.008).translate(0, 0.898, -2.016));
   [1, -1].forEach((side) => {
     const mirrored = (points: [number, number][]) => points.map(([x, y]): [number, number] => [side * x, y]);
     const ordered = (points: [number, number][]) => (side > 0 ? mirrored(points) : mirrored(points).reverse());
-    add(bucket, m.tail, faceShape({ points: ordered(rounded([[0.43, 0.925], [0.72, 0.945], [0.735, 0.9], [0.69, 0.828], [0.54, 0.825], [0.56, 0.87], [0.62, 0.89], [0.45, 0.9]], 0.018)), z: -2.012, depth: 0.014, bevel: 0.012 }));
-    add(bucket, m.brake, tube([[side * 0.47, 0.912, -2.033], [side * 0.69, 0.928, -2.033], [side * 0.71, 0.9, -2.033], [side * 0.675, 0.846, -2.033], [side * 0.57, 0.844, -2.033]], 0.0055, 64));
+    add(bucket, m.gloss, seat(faceShape({ points: ordered(rounded([[0.535, 0.968], [0.668, 0.966], [0.702, 0.94], [0.742, 0.87], [0.742, 0.83], [0.705, 0.806], [0.535, 0.802]], 0.03)), z: -2.012, depth: 0.012, bevel: 0.004 })));
+    add(bucket, m.tail, seat(faceShape({ points: ordered(rounded([[0.54, 0.963], [0.666, 0.961], [0.697, 0.938], [0.737, 0.868], [0.736, 0.834], [0.7, 0.812], [0.54, 0.808], [0.54, 0.846], [0.645, 0.852], [0.668, 0.872], [0.648, 0.918], [0.625, 0.93], [0.54, 0.932]], 0.018)), z: -2.021, depth: 0.004, bevel: 0.004 })));
+    add(bucket, m.brake, seat(tube([[side * 0.55, 0.949, -2.027], [side * 0.655, 0.947, -2.027], [side * 0.68, 0.928, -2.027], [side * 0.709, 0.872, -2.027], [side * 0.7, 0.838, -2.027], [side * 0.675, 0.829, -2.027], [side * 0.55, 0.825, -2.027]], 0.0045, 72)));
+    [[0.897, 0.918], [0.868, 0.889]].forEach(([low, high]) => add(bucket, m.cage, seat(faceShape({ points: ordered(rounded([[0.555, low], [0.632, low], [0.622, high], [0.555, high]], 0.005)), z: -2.018, depth: 0.003, bevel: 0.002 }))));
+    add(bucket, m.decal, seat(faceShape({ points: ordered([[0.525, 0.962], [0.4, 0.962], [0.385, 0.936], [0.525, 0.936]]), z: -2.012, depth: 0.003, bevel: 0.001 })));
     add(bucket, m.black, faceShape({ points: ordered(rounded([[0.58, 0.385], [0.625, 0.385], [0.65, 0.54], [0.605, 0.54]], 0.018)), z: -2.084, depth: 0.012, bevel: 0.004 }));
-    patch({ zs: range(-1.975, -1.68, 12), ss: (z) => range(2.6 - (z + 1.975) * 0.1, 3.0 - (z + 1.975) * 0.9, 6), side, lift: 0.01 }).forEach((q) => add(bucket, m.tail, fromPositions(q.positions, q.normals)));
+    const back = (z: number) => (z + 1.98) / 0.2;
+    patch({ zs: range(-1.98, -1.78, 16), ss: (z) => range(2.25 + back(z) * 0.3, 2.97 - back(z) * 0.38, 8), side, lift: 0.006 }).forEach((q) => add(bucket, m.tail, fromPositions(q.positions, q.normals)));
     [[AXLE - 0.47, 0.84], [-AXLE - 0.46, 0.83]].forEach(([z, x]) => add(bucket, m.black, new BoxGeometry(0.27, 0.4, 0.018).rotateX(0.12).translate(side * x, 0.285, z)));
   });
 
+  add(bucket, m.carbon, sideShape({ points: [[-1.66, 1.305], [-1.82, 1.295], [-1.88, 1.25], [-1.74, 1.245]], x: 0, width: 1.08, bevel: 0.008 }));
   const wing = (z: number, y: number, chord: number, span: number) =>
     sideShape({
       points: smooth(([[0.5, 0], [0.42, 0.024], [0.18, 0.03], [-0.15, 0.028], [-0.5, 0.062], [-0.49, 0.048], [-0.15, -0.012], [0.18, -0.03], [0.43, -0.022]] as [number, number][]).map(([u, v]) => [z + u * chord, y + v]), 64),
@@ -152,7 +178,7 @@ const buildRear = (bucket: Bucket, m: Materials) => {
     add(bucket, m.endplate, new PlaneGeometry(0.24, 0.08).rotateY((side * Math.PI) / 2).translate(side * 0.803, 1.43, -1.92));
   });
   [[0.046, 0.03], [0.017, 0.029], [0.039, 0.013]].forEach(([rx, ry], i) => {
-    add(bucket, m.chrome, new TorusGeometry(1, 0.11, 8, 36).scale(rx, ry, 0.035).translate(0, 0.985 + (i === 2 ? 0.009 : 0), -2.014));
+    add(bucket, m.chrome, new TorusGeometry(1, 0.11, 8, 36).scale(rx, ry, 0.035).translate(0, 0.898 + (i === 2 ? 0.009 : 0), -2.026));
   });
   add(bucket, m.black, tube([[0, 1.39, -0.85], [0, 1.64, -0.95]], 0.006));
 };

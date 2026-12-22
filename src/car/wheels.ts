@@ -1,5 +1,5 @@
-import { BoxGeometry, CylinderGeometry, Group, LatheGeometry, MeshPhysicalMaterial, MeshStandardMaterial, RingGeometry, TorusGeometry, Vector2 } from 'three';
-import { add, flush, type Bucket } from './kit';
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, MeshPhysicalMaterial, MeshStandardMaterial, Path, RingGeometry, Shape, TorusGeometry, Vector2 } from 'three';
+import { add, flush, smooth, type Bucket } from './kit';
 import { sidewallTexture } from './textures';
 
 export const createWheelFactory = () => {
@@ -28,48 +28,54 @@ export const createWheelFactory = () => {
       return turned(g);
     };
 
-    const profile = [[0.228, -0.09], [0.25, -0.1], [0.29, -0.104], [0.308, -0.095], [0.314, -0.075], [0.314, 0.075], [0.308, 0.095], [0.29, 0.104], [0.25, 0.1], [0.228, 0.09]];
-    add(spinning, rubber, axle(new LatheGeometry(profile.map(([r, a]) => new Vector2(r, a)), 64)));
-    for (let i = 0; i < 44; i++)
-      for (let row = 0; row < 4; row++) {
-        const angle = ((i + row * 0.45) / 44) * Math.PI * 2;
-        const block = new BoxGeometry(0.038, 0.016, 0.031);
+    const profile = smooth([[0.226, -0.088], [0.245, -0.104], [0.275, -0.109], [0.3, -0.102], [0.314, -0.086], [0.3195, -0.06], [0.321, 0], [0.3195, 0.06], [0.314, 0.086], [0.3, 0.102], [0.275, 0.109], [0.245, 0.104], [0.226, 0.088], [0.215, 0]], 112);
+    add(spinning, rubber, axle(new LatheGeometry(profile.map(([r, a]) => new Vector2(r, a)), 96)));
+    for (let i = 0; i < 64; i++)
+      for (let row = 0; row < 5; row++) {
+        const angle = ((i + (row % 2) * 0.5) / 64) * Math.PI * 2;
+        const isShoulder = row === 0 || row === 4;
+        const block = new BoxGeometry(0.031, 0.01, 0.022);
         block.rotateY((row < 2 ? 1 : -1) * 0.35);
-        block.translate((row - 1.5) * 0.044, 0.317, 0);
+        if (isShoulder) block.rotateZ(row === 0 ? 0.42 : -0.42);
+        block.translate((row - 2) * 0.039, isShoulder ? 0.314 : 0.3205, 0);
         block.rotateX(angle);
         add(spinning, rubber, block);
-        const pin = new BoxGeometry(0.007, 0.008, 0.007);
-        pin.translate((row - 1.5) * 0.044, 0.3255, 0);
+        if (isShoulder || (i + row) % 2) continue;
+        const pin = new CylinderGeometry(0.0022, 0.003, 0.004, 6);
+        pin.translate((row - 2) * 0.039, 0.327, 0);
         pin.rotateX(angle);
         add(spinning, stud, pin);
       }
 
     const dish = [[0.232, -0.09], [0.214, -0.08], [0.214, 0.055], [0.222, 0.082], [0.236, 0.094], [0.232, 0.1], [0.212, 0.093], [0.2, 0.07]];
     add(spinning, rim, axle(new LatheGeometry(dish.map(([r, a]) => new Vector2(r, a)), 48)));
-    for (let i = 0; i < 12; i++) {
-      const spoke = new BoxGeometry(0.02, 0.158, 0.028);
-      spoke.rotateZ(-Math.atan(0.058 / 0.142));
-      spoke.translate(0.062, 0.14, 0);
-      spoke.rotateX((i / 12) * Math.PI * 2);
-      add(spinning, rim, turned(spoke));
-    }
-    const lip = new TorusGeometry(0.212, 0.01, 8, 56);
+    const face = new Shape().absarc(0, 0, 0.207, 0, Math.PI * 2);
+    const holes = Array.from({ length: 12 }, (_, i) => {
+      const turn = (i / 12) * Math.PI * 2;
+      return new Path().absellipse(Math.cos(turn) * 0.153, Math.sin(turn) * 0.153, 0.036, 0.024, 0, Math.PI * 2, false, turn);
+    });
+    face.holes.push(...holes);
+    const plate = new ExtrudeGeometry(face, { depth: 0.02, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 4, curveSegments: 32 });
+    plate.rotateY(Math.PI / 2);
+    plate.translate(0.05, 0, 0);
+    add(spinning, rim, turned(plate));
+    const lip = new TorusGeometry(0.214, 0.009, 12, 96);
     lip.rotateY(Math.PI / 2);
     lip.translate(0.094, 0, 0);
     add(spinning, rim, turned(lip));
-    add(spinning, rim, axle(new CylinderGeometry(0.07, 0.082, 0.05, 32).translate(0, 0.022, 0)));
-    add(spinning, disc, axle(new CylinderGeometry(0.032, 0.042, 0.04, 6).translate(0, 0.056, 0)));
+    add(spinning, rim, axle(new CylinderGeometry(0.072, 0.094, 0.014, 48).translate(0, 0.084, 0)));
+    add(spinning, disc, axle(new CylinderGeometry(0.026, 0.028, 0.02, 32).translate(0, 0.094, 0)));
     for (let i = 0; i < 5; i++) {
       const nut = new CylinderGeometry(0.011, 0.011, 0.02, 8);
       nut.rotateZ(Math.PI / 2);
-      nut.translate(0.05, 0.056, 0);
+      nut.translate(0.088, 0.05, 0);
       nut.rotateX((i / 5) * Math.PI * 2);
       add(spinning, disc, turned(nut));
     }
     add(spinning, disc, axle(new CylinderGeometry(0.184, 0.184, 0.026, 56).translate(0, -0.012, 0)));
     const wall = new RingGeometry(0.238, 0.303, 64);
     wall.rotateY(Math.PI / 2);
-    wall.translate(0.1075, 0, 0);
+    wall.translate(0.1105, 0, 0);
     add(spinning, label, turned(wall));
     add(fixed, caliper, new BoxGeometry(0.075, 0.16, 0.085).translate(out * 0.015, 0.07, -0.155));
 

@@ -74,7 +74,7 @@ export const createChaseCamera = () => {
         const row = roadRow(state.z + 65);
         const side = Math.floor(state.z / 65) % 2 === 0 ? 1 : -1;
         const offset = side * 6.3;
-        trackside.set(row.x + offset / row.cos, terrainHeight(row, offset, 1) + 2, row.z);
+        trackside.set(row.x + offset / row.cos, terrainHeight(row, offset, 1) + 3.6, row.z);
       }
       camera.position.copy(trackside).sub(origin);
       camera.lookAt(carX, carY + 0.6, carZ);
