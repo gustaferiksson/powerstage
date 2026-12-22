@@ -143,7 +143,7 @@ export const createFittings = () => {
     new Mesh(createPlane({ width: 0.95, height: 0.089 }).rotateY(Math.PI).translate(0, 1.218, -1.663), sign),
     new Mesh(createPlane({ width: 1.12, height: 0.27 }).translate(0, 0.15, 2.34), mesh),
     new Mesh(createPlane({ width: 1.2, height: 0.24 }).rotateY(Math.PI).translate(0, 0.33, -1.53), mesh),
-    new Mesh(mergeGeometries([badge]).translate(0, 0.415, 2.412), chrome),
+    new Mesh(mergeGeometries([badge]).rotateX(-0.42).translate(0, 0.415, 2.395), chrome),
     new Mesh(mergeGeometries([badge]).rotateY(Math.PI).translate(0, 0.795, -1.478), chrome),
     new Mesh(createCylinder({ top: 0.045, bottom: 0.045, height: 0.2, sides: 24, isOpen: true }).rotateX(Math.PI / 2).translate(-0.52, 0.17, -1.58), chrome),
   ];
