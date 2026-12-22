@@ -35,7 +35,10 @@ const DETAIL_DISTANCE = 100;
 export type TreeCollider = { x: number; z: number; radius: number };
 export type Forest = Awaited<ReturnType<typeof createForest>>;
 
-const randomFrom = (seed: number) => {
+export const forestDensityAt = (x: number, z: number) =>
+  noise(x / 85 + 40, z / 85) + 0.45 * noise(x / 24, z / 24) + 0.42;
+
+export const randomFrom = (seed: number) => {
   let state = seed | 0;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -220,8 +223,7 @@ export const createForest = async () => {
       const spin = random() * Math.PI * 2;
       const row = roadRow(z);
       const x = row.x + offset / row.cos;
-      const density = noise(x / 85 + 40, z / 85) + 0.45 * noise(x / 24, z / 24) + 0.42;
-      if (density < random() * 0.6) continue;
+      if (forestDensityAt(x, z) < random() * 0.6) continue;
 
       const edge = smoothstep(7, 20, Math.abs(offset));
       const height = (3.2 + size * size * 5) * (1 - edge) + (8.5 + size * 11) * edge;

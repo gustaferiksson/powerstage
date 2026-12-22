@@ -55,6 +55,19 @@ const start = () => {
 
 const hud = createHud({ onStart: start });
 
+const pause = () => {
+  if (session.mode !== 'driving') return;
+  session.mode = 'paused';
+  audio.pause();
+  hud.setMode('paused');
+};
+
+const resume = () => {
+  session.mode = 'driving';
+  audio.start();
+  hud.setMode('driving');
+};
+
 const handleKey = (code: string) => {
   if (code === 'Enter') start();
   if (code === 'KeyM') hud.showMessage(audio.toggleMute() ? 'Sound off' : 'Sound on');
@@ -63,10 +76,9 @@ const handleKey = (code: string) => {
     session.view = CAMERA_VIEWS[(current + 1) % CAMERA_VIEWS.length];
   }
   if (code === 'KeyR' && session.mode === 'driving') vehicle.placeOnRoad(state.z);
-  if ((code === 'KeyP' || code === 'Escape') && (session.mode === 'driving' || session.mode === 'paused')) {
-    session.mode = session.mode === 'driving' ? 'paused' : 'driving';
-    hud.setMode(session.mode);
-  }
+  if (code !== 'KeyP' && code !== 'Escape') return;
+  if (session.mode === 'driving') pause();
+  else if (session.mode === 'paused') resume();
 };
 const input = createInput(handleKey);
 
@@ -78,6 +90,9 @@ const resize = () => {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 resize();
 addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
+});
 
 hud.setMode('loading');
 hud.setProgress(0.1);
@@ -185,7 +200,7 @@ session.mode = 'title';
 hud.setMode('title');
 
 const loop = { last: performance.now(), frames: 0 };
-renderer.setAnimationLoop((now) => {
+const renderFrame = (now: number) => {
   const delta = Math.min(0.05, Math.max(0.001, (now - loop.last) / 1000));
   loop.last = now;
   if (session.mode === 'paused') return;
@@ -195,6 +210,7 @@ renderer.setAnimationLoop((now) => {
   adaptResolution(delta);
   loop.frames += 1;
   if (loop.frames === 3) Object.assign(window, { __ready: true });
-});
+};
+renderer.setAnimationLoop(renderFrame);
 
-if (options.has('debug')) Object.assign(window, { powerstage: { state, session, vehicle, renderer, loop, scene, start, chase, origin } });
+if (options.has('debug')) Object.assign(window, { powerstage: { state, session, vehicle, renderer, loop, scene, start, chase, origin, renderFrame } });

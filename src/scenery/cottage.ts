@@ -11,8 +11,8 @@ import {
 } from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noise, roadRow } from '../road';
-import type { TreeCollider } from '../trees';
-import { paintTexture, projectMetreUvs, randomFrom, type Site } from './shared';
+import { randomFrom, type TreeCollider } from '../trees';
+import { paintTexture, projectMetreUvs, type Site } from './shared';
 
 const WIDTH = 8.2;
 const DEPTH = 5.6;
@@ -27,7 +27,7 @@ const paintBoards = (context: CanvasRenderingContext2D) => {
   for (let column = 0; column < 12; column++) {
     const x = column * board;
     const tone = 0.86 + random() * 0.2;
-    context.fillStyle = `rgb(${134 * tone},${44 * tone},${32 * tone})`;
+    context.fillStyle = `rgb(${112 * tone},${39 * tone},${29 * tone})`;
     context.fillRect(x, 0, board, 1024);
     for (let fibre = 0; fibre < 90; fibre++) {
       const isDark = random() < 0.6;
@@ -59,7 +59,6 @@ const paintPane = (context: CanvasRenderingContext2D) => {
   glow.addColorStop(1, '#2a1a10');
   context.fillStyle = glow;
   context.fillRect(0, 0, 256, 256);
-  context.fillStyle = 'rgba(236,222,200,0.75)';
   for (const side of [0, 1]) {
     for (let fold = 0; fold < 6; fold++) {
       const x = side * 256 + (1 - side * 2) * fold * 9;
@@ -67,12 +66,19 @@ const paintPane = (context: CanvasRenderingContext2D) => {
       context.fillRect(x - side * 9, 0, 9, 256);
     }
   }
-  context.fillStyle = '#2b1c12';
-  context.fillRect(108, 196, 40, 60);
-  context.fillStyle = '#37482c';
-  context.beginPath();
-  context.arc(128, 178, 32, 0, Math.PI * 2);
-  context.fill();
+  context.fillStyle = '#3a2413';
+  context.fillRect(70, 226, 116, 14);
+  for (let candle = -3; candle <= 3; candle++) {
+    const x = 128 + candle * 16;
+    const y = 168 + Math.abs(candle) * 13;
+    context.fillStyle = '#efe6d2';
+    context.fillRect(x - 3, y, 6, 226 - y);
+    const flame = context.createRadialGradient(x, y - 5, 1, x, y - 5, 11);
+    flame.addColorStop(0, '#fffbe6');
+    flame.addColorStop(1, 'rgba(255,214,130,0)');
+    context.fillStyle = flame;
+    context.fillRect(x - 12, y - 17, 24, 24);
+  }
 };
 
 const paintMasonry = (context: CanvasRenderingContext2D) => {
@@ -177,8 +183,8 @@ export const createCottages = (grain: Texture) => {
   gable.closePath();
 
   const roof = [-1, 1].map((side) => {
-    const slope = (DEPTH / 2 + EAVE) / Math.cos(PITCH);
-    const slab = new BoxGeometry(WIDTH + 0.78, 0.1, slope).toNonIndexed();
+    const slope = (DEPTH / 2 + EAVE - 0.14) / Math.cos(PITCH);
+    const slab = new BoxGeometry(WIDTH + 0.7, 0.1, slope).toNonIndexed();
     slab.translate(0, 0, (side * slope) / 2);
     slab.rotateX(side * PITCH);
     slab.translate(0, WALL + RISE + 0.02, 0);
@@ -238,23 +244,27 @@ export const createCottages = (grain: Texture) => {
     },
     {
       geometry: merge([drapeSnow(), chimneySnow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
-      material: new MeshStandardMaterial({ color: 0xeef1f6, roughness: 0.9, bumpMap: grain, bumpScale: 2 }),
+      material: new MeshStandardMaterial({ color: 0xe2e7ee, roughness: 0.9, bumpMap: grain, bumpScale: 1.2 }),
     },
     { geometry: merge(roof), material: new MeshStandardMaterial({ color: 0x2c2723, roughness: 0.9 }) },
     { geometry: merge(door), material: new MeshStandardMaterial({ color: 0x25402f, roughness: 0.6 }) },
     {
-      geometry: merge([box(WIDTH + 0.06, 1.6, DEPTH + 0.06, 0, -0.72, 0), box(0.62, 2.4, 0.62, 1.7, WALL + RISE - 0.1, -0.5)]),
+      geometry: merge([box(0.62, 2.4, 0.62, 1.7, WALL + RISE - 0.1, -0.5)]),
       material: new MeshStandardMaterial({ map: masonry, bumpMap: masonry, bumpScale: 2, roughness: 0.95 }),
     },
     {
+      geometry: merge([box(WIDTH + 0.06, 1.8, DEPTH + 0.06, 0, -0.84, 0)]),
+      material: new MeshStandardMaterial({ color: 0x77777a, bumpMap: grain, bumpScale: 2, roughness: 0.95 }),
+    },
+    {
       geometry: panes,
-      material: new MeshStandardMaterial({ map: paneTexture, emissiveMap: paneTexture, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.08 }),
+      material: new MeshStandardMaterial({ map: paneTexture, emissiveMap: paneTexture, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.08 }),
     },
   ];
 
   const findPlot = (site: Site) => {
     const random = randomFrom(site.index * 6007 + 101);
-    if (random() > 0.32) return null;
+    if (random() > 0.22) return null;
     for (let attempt = 0; attempt < 14; attempt++) {
       const side = random() < 0.5 ? -1 : 1;
       const offset = side * (22 + random() * 21);
@@ -275,7 +285,7 @@ export const createCottages = (grain: Texture) => {
     cottage.name = 'cottage';
     const { heading } = roadRow(plot.z);
     cottage.position.copy(site.placeAt(plot.z, plot.offset));
-    cottage.position.y = plot.floor + 0.12;
+    cottage.position.y = plot.floor + 0.05;
     cottage.rotation.y = heading - (plot.side * Math.PI) / 2 + 0.3 * Math.sin(site.index * 7.3);
     for (const { geometry, material } of parts) cottage.add(new Mesh(geometry, material));
     for (const along of [-2.4, 0, 2.4]) {

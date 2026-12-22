@@ -15,8 +15,8 @@ import {
   Vector3,
 } from 'three';
 import { noise, roadCurvature } from '../road';
-import type { TreeCollider } from '../trees';
-import { paintTexture, randomFrom, type Site } from './shared';
+import { randomFrom, type TreeCollider } from '../trees';
+import { paintTexture, type Site } from './shared';
 
 const CELL = 0.021;
 const GRID = { x: 60, y: 104, z: 38 };
@@ -50,7 +50,7 @@ const taperedCapsule = (point: Point, from: Point, to: Point, radii: [number, nu
 const measureFigure = (point: Point, pose: (typeof POSES)[number]) => {
   const [x, y, z] = point;
   const side = x < 0 ? -1 : 1;
-  const folds = 0.012 * noise(x * 13 + 5, y * 17 + z * 9);
+  const folds = 0.008 * noise(x * 13 + 5, y * 17 + z * 9);
 
   const thigh = taperedCapsule(point, [side * 0.085, 0.9, 0], [side * 0.105, 0.5, 0.025], [0.1, 0.078]);
   const shin = taperedCapsule(point, [side * 0.105, 0.5, 0.025], [side * 0.12, 0.13, -0.01], [0.078, 0.078]);
@@ -61,11 +61,11 @@ const measureFigure = (point: Point, pose: (typeof POSES)[number]) => {
   const quilting = 0.006 * Math.abs(Math.sin(y * 34));
   const torso = taperedCapsule(flattened, [0, 0.93, 0], [0, 1.34, 0], [0.165, 0.18]);
   const shoulders = taperedCapsule(point, [-0.15, 1.39, -0.01], [0.15, 1.39, -0.01], [0.085, 0.085]);
-  const collar = taperedCapsule(point, [0, 1.44, 0], [0, 1.52, 0.005], [0.09, 0.082]);
+  const collar = taperedCapsule(point, [0, 1.44, 0], [0, 1.555, 0.004], [0.088, 0.079]);
   const arm = x < 0 ? pose.left : pose.right;
   const upperArm = taperedCapsule(point, [side * 0.19, 1.39, -0.01], arm.elbow, [0.075, 0.066]);
   const forearm = taperedCapsule(point, arm.elbow, arm.hand, [0.066, 0.052]);
-  const body = smoothUnion(smoothUnion(torso, shoulders, 0.09), collar, 0.04);
+  const body = Math.max(smoothUnion(smoothUnion(torso, shoulders, 0.09), collar, 0.04), 0.83 - y);
   const jacket = smoothUnion(body, smoothUnion(upperArm, forearm, 0.025), 0.035) + folds - quilting;
   const reach: Point = [arm.hand[0] + (arm.hand[0] - arm.elbow[0]) * 0.28, arm.hand[1] + (arm.hand[1] - arm.elbow[1]) * 0.28, arm.hand[2] + (arm.hand[2] - arm.elbow[2]) * 0.28];
   const mittens = taperedCapsule(point, arm.hand, reach, [0.042, 0.046]);
@@ -75,7 +75,7 @@ const measureFigure = (point: Point, pose: (typeof POSES)[number]) => {
   const skin = smoothUnion(face, nose, 0.018);
   const dome = (Math.hypot(x / 0.094, (y - 1.69) / 0.115, z / 0.106) - 1) * 0.095;
   const pompom = Math.hypot(x, y - 1.825, z + 0.01) - 0.036 - 0.006 * noise(x * 90, y * 90 + z * 70);
-  const hat = Math.min(Math.max(dome, 1.672 - y + z * 0.12), pompom);
+  const hat = Math.min(Math.max(dome, 1.655 - y + z * 0.4), pompom);
 
   return { jacket, trousers, hat, skin, dark: Math.min(boots, mittens) };
 };
@@ -133,16 +133,10 @@ const sculptFigure = (pose: (typeof POSES)[number]) => {
           distanceToFigure([point[0], point[1], point[2] + step], pose) - distanceToFigure([point[0], point[1], point[2] - step], pose),
         ).normalize();
         const parts = measureFigure(point, pose);
-        const closest = Math.min(parts.jacket, parts.trousers, parts.hat, parts.skin, parts.dark);
         vertexOf[cell] = positions.length / 3;
         positions.push(...point);
         normals.push(gradient.x, gradient.y, gradient.z);
-        garments.push(
-          Number(parts.jacket === closest),
-          Number(parts.trousers === closest),
-          Number(parts.hat === closest),
-          Number(parts.skin === closest),
-        );
+        garments.push(parts.jacket - parts.dark, parts.trousers - parts.dark, parts.hat - parts.dark, parts.skin - parts.dark);
       }
     }
   }
@@ -190,11 +184,13 @@ const createClothing = () => {
         varying vec3 vFigure;
         varying vec3 vOutfit;`)
       .replace('#include <color_fragment>', `
-        vec4 worn = smoothstep( 0.35, 0.65, vGarment );
+        float closest = min( min( min( vGarment.x, vGarment.y ), min( vGarment.z, vGarment.w ) ), 0.0 );
+        vec4 worn = 1.0 - smoothstep( 0.0, 0.004, vGarment - closest );
+        worn /= max( 1.0, dot( worn, vec4( 1.0 ) ) );
         vec3 trousers = mix( vec3( 0.018, 0.02, 0.026 ), vec3( 0.05, 0.065, 0.1 ), vOutfit.x );
         vec3 wool = 0.5 + 0.5 * cos( 6.283 * ( vOutfit.y + vec3( 0.0, 0.35, 0.62 ) ) );
         float band = step( 0.5, fract( vFigure.y * 26.0 ) ) * step( 0.5, vOutfit.z );
-        vec3 beanie = mix( mix( wool * wool * 0.45, vec3( 0.04 ), 0.35 ), vec3( 0.7 ), band * 0.8 );
+        vec3 beanie = mix( mix( wool * wool * 0.3, vec3( 0.05 ), 0.5 ), vec3( 0.7 ), band * 0.8 );
         vec3 skin = mix( vec3( 0.62, 0.36, 0.26 ), vec3( 0.5, 0.27, 0.18 ), vOutfit.z );
         skin = mix( skin, vec3( 0.66, 0.25, 0.2 ), 0.45 * smoothstep( 0.035, 0.0, length( vec2( abs( vFigure.x ) - 0.042, vFigure.y - 1.62 ) ) ) );
         float eye = smoothstep( 1.0, 0.6, length( vec2( ( abs( vFigure.x ) - 0.03 ) / 0.014, ( vFigure.y - 1.655 ) / 0.007 ) ) );
@@ -318,7 +314,7 @@ export const createSpectators = (grain: Texture) => {
       const z = corner.z + (person - (crowd - 1) / 2) * 0.75 + (random() - 0.5) * 0.4;
       const position = site.placeAt(z, side * (TAPE_OFFSET + 0.5 + (person % 2) * 0.7 + random() * 0.4));
       const size = 0.93 + random() * 0.13;
-      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-side * Math.PI) / 2 + side * 0.7 + (random() - 0.5) * 0.7);
+      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-side * Math.PI) / 2 - side * 0.65 + (random() - 0.5) * 0.7);
       position.y -= 0.07;
       const matrix = new Matrix4().compose(position, turn, new Vector3(size * (0.96 + random() * 0.14), size, size));
       const pose = Math.floor(random() * POSES.length);
@@ -334,7 +330,7 @@ export const createSpectators = (grain: Texture) => {
       cloth.rotation.y = random() * 0.8;
       flag.add(pole, cloth);
       flag.position.set(0.43, 1.86, 0.15).applyMatrix4(matrix);
-      flag.rotation.set(0.12, random() * 0.8 - 0.4, side * 0.15);
+      flag.rotation.set(0.12, -side * (0.5 + random() * 0.5), side * 0.15);
       flags.push(flag);
     }
 

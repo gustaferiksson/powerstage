@@ -30,11 +30,10 @@ const paintArch = (context: CanvasRenderingContext2D) => {
     context.fillText(text, 0, 0);
     context.restore();
   };
-  write('POWERSTAGE', { x: width / 2, y: height / 4, size: 215, angle: Math.PI });
-  write('POWERSTAGE', { x: width / 2, y: (height * 3) / 4, size: 215, angle: 0 });
-  for (const x of [0.22, 0.78]) {
-    write('START', { x: width * x, y: height / 4, size: 190, angle: Math.PI });
-    write('START', { x: width * x, y: (height * 3) / 4, size: 190, angle: 0 });
+  for (const [y, angle] of [[0, 0], [height / 2, Math.PI], [height, 0]]) {
+    write('POWERSTAGE', { x: width / 2, y, size: 218, angle });
+    write('START', { x: width * 0.215, y, size: 200, angle });
+    write('START', { x: width * 0.785, y, size: 200, angle });
   }
 };
 

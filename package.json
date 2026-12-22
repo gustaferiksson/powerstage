@@ -3,16 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "dev": "bun ./index.html",
+    "build": "tsc && bun build ./index.html --outdir dist --minify",
+    "single": "bun build --compile --target=browser ./index.html --outfile powerstage.html --minify"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "typescript": "^7.1.2"
   }
 }

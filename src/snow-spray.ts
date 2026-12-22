@@ -18,33 +18,42 @@ const FLAKE_BOX = 36;
 const vertexShader = `
   attribute float size;
   attribute float opacity;
+  attribute float ground;
   uniform float pixelScale;
   varying float vOpacity;
   varying vec3 vView;
   varying float vSpin;
+  varying float vLift;
+  varying float vSize;
   void main() {
+    vLift = position.y - ground;
+    vSize = size;
     vSpin = float( gl_VertexID ) * 2.4;
     vec4 viewPosition = modelViewMatrix * vec4( position, 1.0 );
     vOpacity = opacity * smoothstep( 0.4, 1.6, - viewPosition.z );
     vView = transpose( mat3( viewMatrix ) ) * viewPosition.xyz;
     gl_PointSize = min( size * pixelScale / max( 0.1, - viewPosition.z ), 420.0 );
-    viewPosition.z += min( size * 0.55, - viewPosition.z * 0.3 );
     gl_Position = projectionMatrix * viewPosition;
+    vec4 nearer = projectionMatrix * vec4( viewPosition.xy, viewPosition.z + min( size * 0.4, - viewPosition.z * 0.2 ), 1.0 );
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   }`;
 
 const fragmentShader = `
   uniform vec3 sunDirection;
   uniform sampler2D puff;
   varying float vSpin;
+  varying float vLift;
+  varying float vSize;
   varying float vOpacity;
   varying vec3 vView;
   void main() {
     vec2 centre = gl_PointCoord - 0.5;
     vec2 turned = mat2( cos( vSpin ), sin( vSpin ), - sin( vSpin ), cos( vSpin ) ) * centre + 0.5;
     float alpha = texture2D( puff, turned ).a * vOpacity * smoothstep( 0.5, 0.3, length( centre ) );
+    alpha *= smoothstep( - 0.05, 0.12 + vSize * 0.3, vLift - centre.y * vSize );
     if ( alpha < 0.004 ) discard;
     float backlight = pow( max( dot( normalize( vView ), sunDirection ), 0.0 ), 4.0 );
-    vec3 light = vec3( 0.95, 1.05, 1.22 ) + vec3( 1.0, 0.86, 0.68 ) * ( 0.55 + 1.5 * backlight );
+    vec3 light = vec3( 0.72, 0.84, 1.04 ) + vec3( 1.0, 0.86, 0.68 ) * ( 0.5 + 1.5 * backlight );
     gl_FragColor = vec4( light, alpha );
   }`;
 
@@ -75,6 +84,8 @@ const createParticles = (count: number) => {
   const position = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
   const size = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
   const opacity = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
+  const ground = new BufferAttribute(new Float32Array(count).fill(-1e6), 1).setUsage(DynamicDrawUsage);
+  geometry.setAttribute('ground', ground);
   geometry.setAttribute('position', position);
   geometry.setAttribute('size', size);
   geometry.setAttribute('opacity', opacity);
@@ -88,7 +99,7 @@ const createParticles = (count: number) => {
   });
   const points = new Points(geometry, material);
   points.frustumCulled = false;
-  return { points, position, size, opacity, material };
+  return { points, position, ground, size, opacity, material };
 };
 
 export const createSnowSpray = () => {
@@ -128,6 +139,7 @@ export const createSnowSpray = () => {
           wheel.ground - origin.y + 0.06,
           wheel.z - origin.z + (Math.random() - 0.5) * 0.3,
         );
+        spray.ground.setX(particle, wheel.ground - origin.y);
         velocities[particle * 3] = state.velocityX * throwBack + Math.cos(state.yaw) * outward;
         velocities[particle * 3 + 1] = (0.5 + Math.random() * (isCloud ? 1.9 : 3.6)) * (0.45 + amount * 0.75);
         velocities[particle * 3 + 2] = state.velocityZ * throwBack - Math.sin(state.yaw) * outward;
@@ -179,6 +191,7 @@ export const createSnowSpray = () => {
       );
     }
 
+    spray.ground.needsUpdate = true;
     for (const { position, size, opacity, material } of [spray, flakes]) {
       position.needsUpdate = true;
       size.needsUpdate = true;
@@ -189,6 +202,7 @@ export const createSnowSpray = () => {
 
   const shift = (offset: Vector3) => {
     spray.points.geometry.translate(offset.x, offset.y, offset.z);
+    for (let particle = 0; particle < SPRAY_COUNT; particle++) spray.ground.setX(particle, spray.ground.getX(particle) + offset.y);
     flakes.points.geometry.translate(offset.x, offset.y, offset.z);
   };
 

@@ -5,7 +5,7 @@ import { sidewallTexture } from './textures';
 export const createWheelFactory = () => {
   const rubber = new MeshStandardMaterial({ color: 0x101113, roughness: 0.92 });
   const rim = new MeshPhysicalMaterial({ color: 0x6a6e73, metalness: 0.8, roughness: 0.45 });
-  const disc = new MeshStandardMaterial({ color: 0x55585c, metalness: 0.9, roughness: 0.45 });
+  const disc = new MeshStandardMaterial({ color: 0xa9a49c, metalness: 0.9, roughness: 0.34 });
   const stud = new MeshStandardMaterial({ color: 0xc9d2da, metalness: 0.7, roughness: 0.4 });
   const caliper = new MeshStandardMaterial({ color: 0xc0141c, roughness: 0.4, metalness: 0.3 });
   const label = new MeshStandardMaterial({ map: sidewallTexture(), transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -47,25 +47,26 @@ export const createWheelFactory = () => {
     const dish = [[0.232, -0.09], [0.214, -0.08], [0.214, 0.055], [0.222, 0.082], [0.236, 0.094], [0.232, 0.1], [0.212, 0.093], [0.2, 0.07]];
     add(spinning, rim, axle(new LatheGeometry(dish.map(([r, a]) => new Vector2(r, a)), 48)));
     for (let i = 0; i < 12; i++) {
-      const spoke = new BoxGeometry(0.022, 0.14, 0.036);
-      spoke.translate(0.066, 0.138, 0);
+      const spoke = new BoxGeometry(0.02, 0.158, 0.028);
+      spoke.rotateZ(-Math.atan(0.058 / 0.142));
+      spoke.translate(0.062, 0.14, 0);
       spoke.rotateX((i / 12) * Math.PI * 2);
       add(spinning, rim, turned(spoke));
     }
-    const ringSpoke = new TorusGeometry(0.205, 0.012, 8, 48);
-    ringSpoke.rotateY(Math.PI / 2);
-    ringSpoke.translate(0.072, 0, 0);
-    add(spinning, rim, turned(ringSpoke));
-    add(spinning, rim, axle(new CylinderGeometry(0.078, 0.085, 0.04, 24).translate(0, 0.064, 0)));
-    add(spinning, disc, axle(new CylinderGeometry(0.038, 0.046, 0.04, 6).translate(0, 0.09, 0)));
+    const lip = new TorusGeometry(0.212, 0.01, 8, 56);
+    lip.rotateY(Math.PI / 2);
+    lip.translate(0.094, 0, 0);
+    add(spinning, rim, turned(lip));
+    add(spinning, rim, axle(new CylinderGeometry(0.07, 0.082, 0.05, 32).translate(0, 0.022, 0)));
+    add(spinning, disc, axle(new CylinderGeometry(0.032, 0.042, 0.04, 6).translate(0, 0.056, 0)));
     for (let i = 0; i < 5; i++) {
       const nut = new CylinderGeometry(0.011, 0.011, 0.02, 8);
       nut.rotateZ(Math.PI / 2);
-      nut.translate(0.09, 0.056, 0);
+      nut.translate(0.05, 0.056, 0);
       nut.rotateX((i / 5) * Math.PI * 2);
       add(spinning, disc, turned(nut));
     }
-    add(spinning, disc, axle(new CylinderGeometry(0.182, 0.182, 0.028, 48).translate(0, -0.005, 0)));
+    add(spinning, disc, axle(new CylinderGeometry(0.184, 0.184, 0.026, 56).translate(0, -0.012, 0)));
     const wall = new RingGeometry(0.238, 0.303, 64);
     wall.rotateY(Math.PI / 2);
     wall.translate(0.1075, 0, 0);

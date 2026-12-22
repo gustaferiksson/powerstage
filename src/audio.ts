@@ -172,6 +172,12 @@ export const createAudio = () => {
     void context.resume();
   };
 
+  const pause = () => {
+    pendingPhrase = '';
+    window.speechSynthesis?.cancel();
+    void context?.suspend();
+  };
+
   const update = (frame: AudioFrame) => {
     if (!context || !graph) return;
     const now = context.currentTime;
@@ -292,5 +298,5 @@ export const createAudio = () => {
     return isMuted;
   };
 
-  return { start, update, callNote, toggleMute };
+  return { start, pause, update, callNote, toggleMute };
 };

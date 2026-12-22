@@ -1,18 +1,9 @@
 import { BufferAttribute, type BufferGeometry, CanvasTexture, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import { noise, roadRow, terrainHeight } from '../road';
 import { CHUNK_LENGTH } from '../terrain';
+import { forestDensityAt, randomFrom } from '../trees';
 
 export type Site = ReturnType<typeof createSite>;
-
-export const randomFrom = (seed: number) => {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    const a = Math.imul(state ^ (state >>> 15), 1 | state);
-    const b = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
-    return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
-  };
-};
 
 export const createSite = (index: number) => {
   const startZ = index * CHUNK_LENGTH;
@@ -26,7 +17,7 @@ export const createSite = (index: number) => {
   const forestDensity = (z: number, offset: number) => {
     const row = roadRow(z);
     const x = row.x + offset / row.cos;
-    return noise(x / 85 + 40, z / 85) + 0.45 * noise(x / 24, z / 24) + 0.42;
+    return forestDensityAt(x, z);
   };
 
   return { index, startZ, originX, placeAt, forestDensity };
@@ -76,7 +67,7 @@ export const projectMetreUvs = (geometry: BufferGeometry) => {
   const uvs = new Float32Array(position.count * 2);
   for (let vertex = 0; vertex < position.count; vertex++) {
     const facesSide = Math.abs(normal.getX(vertex)) > 0.7;
-    const facesUp = Math.abs(normal.getY(vertex)) > 0.7;
+    const facesUp = Math.abs(normal.getY(vertex)) > 0.35;
     uvs[vertex * 2] = facesSide ? position.getZ(vertex) : position.getX(vertex);
     uvs[vertex * 2 + 1] = facesUp ? position.getZ(vertex) : position.getY(vertex);
   }

@@ -8,9 +8,7 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "types": [
-      "vite/client"
-    ],
+    "types": [],
     "strict": true,
     "noEmit": true,
     "noUnusedLocals": true,

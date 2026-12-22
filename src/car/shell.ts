@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { fromPositions } from './kit';
+import { fromGrid } from './kit';
 
 type Table = [number, number][];
 
@@ -23,19 +23,19 @@ const lerpTable = (table: Table, z: number) => {
   return v0 * (2 * t ** 3 - 3 * t ** 2 + 1) + m0 * (t ** 3 - 2 * t ** 2 + t) + v1 * (3 * t ** 2 - 2 * t ** 3) + m1 * (t ** 3 - t ** 2);
 };
 
-export const REAR = -1.95;
-export const FRONT = 2.13;
+export const REAR = -1.98;
+export const FRONT = 2.06;
 export const AXLE = 1.315;
 export const ARCH = 0.405;
 const HUB = 0.325;
 
-const width: Table = [[-1.95, 0.87], [-1.82, 0.93], [-1.65, 0.955], [-0.98, 0.955], [-0.8, 0.855], [-0.3, 0.84], [0.45, 0.84], [0.76, 0.858], [0.92, 0.955], [1.7, 0.955], [1.92, 0.915], [2.05, 0.84], [2.13, 0.72]];
-const cabin: Table = [[-1.95, 0.72], [-1.6, 0.76], [-1.0, 0.8], [-0.2, 0.825], [0.8, 0.815], [1.4, 0.76], [1.9, 0.69], [2.13, 0.58]];
-const shoulder: Table = [[-1.95, 0.76], [-1.65, 0.84], [-1.3, 0.855], [-0.9, 0.78], [-0.45, 0.63], [0.45, 0.63], [0.9, 0.8], [1.3, 0.83], [1.7, 0.75], [2.0, 0.64], [2.13, 0.57]];
-const belt: Table = [[-1.95, 0.9], [-1.6, 0.98], [-1.0, 1.0], [0, 0.965], [0.8, 0.925], [1.2, 0.91], [1.7, 0.835], [2.0, 0.73], [2.13, 0.65]];
-const top: Table = [[-1.95, 0.96], [-1.84, 1.06], [-1.6, 1.25], [-1.3, 1.36], [-0.7, 1.415], [0.05, 1.41], [0.42, 1.34], [0.93, 1.005], [1.3, 0.94], [1.7, 0.865], [2.0, 0.775], [2.13, 0.705]];
-const roof: Table = [[-1.95, 0.64], [-1.45, 0.57], [-0.5, 0.6], [0.42, 0.59], [0.95, 0.7], [1.4, 0.6], [1.9, 0.52], [2.13, 0.44]];
-const floor: Table = [[-1.95, 0.34], [-1.7, 0.27], [-1.0, 0.22], [1.0, 0.21], [1.75, 0.18], [2.13, 0.17]];
+const width: Table = [[-1.98, 0.83], [-1.85, 0.9], [-1.66, 0.935], [-0.98, 0.935], [-0.78, 0.838], [-0.3, 0.82], [0.45, 0.82], [0.74, 0.838], [0.95, 0.935], [1.7, 0.935], [1.9, 0.905], [2.0, 0.85], [2.06, 0.775]];
+const cabin: Table = [[-1.98, 0.7], [-1.6, 0.75], [-1.0, 0.78], [-0.2, 0.805], [0.8, 0.8], [1.4, 0.765], [1.9, 0.7], [2.06, 0.62]];
+const shoulder: Table = [[-1.98, 0.77], [-1.65, 0.855], [-1.3, 0.875], [-0.92, 0.8], [-0.45, 0.63], [0.45, 0.63], [0.9, 0.82], [1.3, 0.855], [1.7, 0.78], [2.0, 0.66], [2.06, 0.61]];
+const belt: Table = [[-1.98, 0.95], [-1.7, 1.06], [-1.34, 1.125], [-0.92, 1.015], [0, 0.97], [0.8, 0.965], [1.3, 0.915], [1.7, 0.85], [2.06, 0.69]];
+const top: Table = [[-1.98, 1.02], [-1.89, 1.14], [-1.76, 1.265], [-1.55, 1.33], [-1.1, 1.37], [-0.5, 1.4], [-0.05, 1.4], [0.3, 1.35], [0.82, 1.015], [1.15, 0.985], [1.45, 0.945], [1.75, 0.885], [1.94, 0.815], [2.06, 0.73]];
+const roof: Table = [[-1.98, 0.6], [-1.5, 0.56], [-0.5, 0.585], [0.3, 0.575], [0.82, 0.69], [1.4, 0.6], [1.9, 0.52], [2.06, 0.46]];
+const floor: Table = [[-1.98, 0.34], [-1.7, 0.27], [-1.0, 0.22], [1.0, 0.21], [1.75, 0.18], [2.06, 0.17]];
 
 const sill = (z: number) => {
   const d = Math.min(Math.abs(z - AXLE), Math.abs(z + AXLE));
@@ -53,8 +53,8 @@ export const ring = (z: number, s: number, side = 1): Vector3 => {
   const mid = low + (sh - low) * 0.55;
   const curves: [number, number][][] = [
     [[W - 0.018, low], [W + 0.006, low + (mid - low) * 0.5], [W, mid]],
-    [[W, mid], [W - 0.002, mid + (sh - mid) * 0.7], [W - 0.028, sh]],
-    [[W - 0.028, sh], [(W + w) / 2 - 0.035, sh + 0.055], [w - 0.012, b]],
+    [[W, mid], [W + 0.008, sh - 0.032], [W - 0.03, sh]],
+    [[W - 0.03, sh], [W - 0.068, sh + 0.032], [w - 0.012, b]],
     [[w - 0.012, b], [(w + r) / 2 + 0.035, (b + t - 0.05) / 2 + 0.02], [r, t - 0.05]],
     [[r, t - 0.05], [r * 0.7, t + 0.004], [0, t]],
   ];
@@ -66,15 +66,15 @@ export const ring = (z: number, s: number, side = 1): Vector3 => {
   return new Vector3(x * side, y, z);
 };
 
-export const stations = (() => {
-  const base = Array.from({ length: 121 }, (_, i) => REAR + ((FRONT - REAR) * i) / 120);
-  const edges = [-AXLE, AXLE].flatMap((a) => [-1, 1].flatMap((k) => [a + k * ARCH - 0.0005, a + k * ARCH + 0.0005, a + k * ARCH * 0.985, a + k * ARCH * 0.95]));
-  return [...base, ...edges].sort((a, b) => a - b);
-})();
+const base = Array.from({ length: 121 }, (_, i) => REAR + ((FRONT - REAR) * i) / 120);
+const edges = [-AXLE, AXLE].flatMap((a) => [-1, 1].flatMap((k) => [a + k * ARCH - 0.0005, a + k * ARCH + 0.0005, a + k * ARCH * 0.985, a + k * ARCH * 0.95]));
+export const stations = [...base, ...edges].sort((a, b) => a - b);
 
 export type Quad = { positions: number[]; normals: number[] };
 
-export const patch = (zs: number[], ss: (z: number) => number[], side: number, lift: number, pick: (z: number, row: number) => string): Map<string, Quad> => {
+type Patch = { zs: number[]; ss: (z: number) => number[]; side: number; lift: number; pick?: (z: number, row: number) => string };
+
+export const patch = ({ zs, ss, side, lift, pick = () => 'a' }: Patch): Map<string, Quad> => {
   const eps = 0.002;
   const grid = zs.map((z) =>
     ss(z).map((s) => {
@@ -108,20 +108,19 @@ export const patch = (zs: number[], ss: (z: number) => number[], side: number, l
 export const range = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
 
 export const cap = (z: number, bulge: number, forward: number) => {
-  const half = range(0, 5, 40).map((s) => ring(z, s));
-  const columns = 16;
-  const point = (row: number, column: number) => {
-    const k = (column / columns) * 2 - 1;
-    return new Vector3(half[row].x * k, half[row].y, z + forward * bulge * (1 - k * k));
-  };
-  const positions: number[] = [];
+  const half = range(0, 5, 60).map((s) => ring(z, s));
+  const columns = 40;
+  const positions = half.flatMap((edge, row) =>
+    range(-1, 1, columns).flatMap((k) => [edge.x * k, edge.y, z + forward * bulge * (1 - k ** 4) * Math.min(1, (half.length - 1 - row) / 8)]),
+  );
+  const indices: number[] = [];
   for (let i = 0; i < half.length - 1; i++)
     for (let j = 0; j < columns; j++) {
-      const a = point(i, j);
-      const b = point(i, j + 1);
-      const c = point(i + 1, j + 1);
-      const d = point(i + 1, j);
-      (forward > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]).forEach((p) => positions.push(p.x, p.y, p.z));
+      const a = i * (columns + 1) + j;
+      const b = a + 1;
+      const d = a + columns + 1;
+      const e = d + 1;
+      indices.push(...(forward > 0 ? [a, b, e, a, e, d] : [a, e, b, a, d, e]));
     }
-  return fromPositions(positions);
+  return fromGrid(positions, indices);
 };

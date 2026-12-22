@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { createRoadsideChunk } from './roadside';
+import { createScenery } from './scenery';
 import { CHUNK_LENGTH, createTerrainChunk, createTerrainMaterial } from './terrain';
 import { createForest, type TreeCollider } from './trees';
 
@@ -7,22 +8,24 @@ const CHUNKS_AHEAD = 17;
 const CHUNKS_BEHIND = 4;
 
 export const createWorld = async (anisotropy: number) => {
-  const [terrainMaterial, forest] = await Promise.all([createTerrainMaterial(anisotropy), createForest()]);
+  const [terrainMaterial, forest, scenery] = await Promise.all([createTerrainMaterial(anisotropy), createForest(), createScenery()]);
   const root = new Group();
 
   const buildChunk = (index: number) => {
     const terrain = createTerrainChunk(index, terrainMaterial);
     const trees = forest.createForestChunk(index);
     const roadside = createRoadsideChunk(index);
-    root.add(terrain, trees.group, roadside.group);
+    const sights = scenery.createSceneryChunk(index);
+    root.add(terrain, trees.group, roadside.group, sights.group);
     const dispose = () => {
-      root.remove(terrain, trees.group, roadside.group);
+      root.remove(terrain, trees.group, roadside.group, sights.group);
       terrain.geometry.setIndex(null);
       terrain.geometry.dispose();
       trees.dispose();
       roadside.dispose();
+      sights.dispose();
     };
-    return { colliders: trees.colliders, setDistance: trees.setDistance, dispose };
+    return { colliders: [...trees.colliders, ...sights.colliders], setDistance: trees.setDistance, dispose };
   };
   const chunks = new Map<number, ReturnType<typeof buildChunk>>();
 

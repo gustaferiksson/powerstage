@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three';
 
 export type Projection = 'left' | 'right' | 'top' | 'front' | 'rear';
 
@@ -118,11 +118,9 @@ const sideTexture = (side: 'left' | 'right') =>
     g.strokeText('R', -full / 2 + gw, 0);
     g.restore();
 
-    line(g, 4, [[0.83, 0.27], [0.83, 0.72], [0.8, 0.95], [0.4, 1.3], [-0.45, 1.34], [-0.55, 0.98], [-0.52, 0.27], [0.83, 0.27]], at);
-    line(g, 3, [[-0.95, 0.99], [-1.55, 1.04], [-1.9, 0.9], [-1.95, 0.55]], at);
-    line(g, 3, [[1.72, 0.3], [1.82, 0.62], [2.05, 0.66]], at);
+    flankSeams.forEach((seam) => line(g, 3, seam, at));
 
-    const [hx, hy] = at(-0.93, 0.99);
+    const [hx, hy] = at(-0.95, 0.96);
     g.save();
     g.beginPath();
     g.ellipse(hx, hy, 55, 30, side === 'left' ? 0.25 : -0.25, 0, 7);
@@ -138,16 +136,26 @@ const sideTexture = (side: 'left' | 'right') =>
     });
     g.restore();
 
-    text(0.5, 0.82, { text: 'WRC  HY', height: 0.11, box: '#0a0a0c', font: 'italic 900' });
-    text(0.5, 0.715, { text: 'FIA World Rally Championship', height: 0.042, box: RED });
+    poly(g, '#f4f5f6', [[0.7, 0.72], [0.18, 0.72], [0.18, 0.92], [0.7, 0.92]], at);
+    g.shadowColor = '#000';
+    g.shadowBlur = 8;
+    text(side === 'left' ? 0.54 : 0.34, 0.82, { text: '33', height: 0.17, colour: '#f6c400', font: '900' });
+    g.shadowBlur = 0;
+    text(side === 'left' ? 0.3 : 0.58, 0.82, { text: 'WRC', height: 0.06, colour: '#111', font: 'italic 900' });
+    text(0.44, 0.695, { text: 'FIA World Rally Championship', height: 0.036, box: RED });
+    const [dx, dy] = at(-0.3, 0.86);
+    g.fillStyle = '#030304';
+    g.beginPath();
+    g.roundRect(dx - 34, dy - 16, 68, 32, 14);
+    g.fill();
     text(0.45, 0.56, { text: 'CCi', height: 0.14, colour: RED });
     text(0.42, 0.41, { text: '[ FIT-EASY ]', height: 0.085, font: '900' });
     text(0.05, 0.27, { text: 'GR TOYOTA GAZOO Racing', height: 0.06, font: 'italic 700' });
-    text(-1.3, 1.13, { text: 'NISULA', height: 0.06 });
-    text(-1.3, 1.2, { text: 'IBC', height: 0.06 });
-    text(-1.3, 1.06, { text: 'Microsoft', height: 0.052 });
+    text(-1.52, 1.1, { text: 'NISULA', height: 0.06 });
+    text(-1.52, 1.18, { text: 'IBC', height: 0.06 });
+    text(-1.5, 1.02, { text: 'Microsoft', height: 0.052 });
     text(-1.68, 0.64, { text: 'ENDLESS', height: 0.065, font: 'italic 900' });
-    text(1.02, 0.84, { text: 'PIAA', height: 0.05, font: '900' });
+    text(0.99, 0.79, { text: 'PIAA', height: 0.05, font: '900' });
     text(1.93, 0.45, { text: 'OMP', height: 0.07, box: '#000' });
     text(1.8, 0.58, { text: 'PIRELLI', height: 0.06, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
     text(-1.78, 0.52, { text: 'PIRELLI', height: 0.06, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
@@ -167,8 +175,8 @@ const topTexture = () =>
     poly(g, WHITE, [[-0.62, 1.28], [-0.28, 1.0], [-0.02, 0.98], [-0.3, 1.1], [-0.5, 1.3]], at);
     text(0, 1.45, { text: 'DENSO', height: 0.17, colour: RED, font: 'italic 900' });
     text(0, 1.66, { text: '[ FIT-EASY ]', height: 0.1, font: '900' });
-    text(-0.895, 1.3, { text: 'Panasonic', height: 0.1, turn: Math.PI / 2 });
-    text(0.895, 1.3, { text: 'Panasonic', height: 0.1, turn: -Math.PI / 2 });
+    text(-0.858, 1.33, { text: 'Panasonic', height: 0.125, turn: Math.PI / 2 });
+    text(0.858, 1.33, { text: 'Panasonic', height: 0.125, turn: -Math.PI / 2 });
     text(0, -0.55, { text: '33', height: 0.4, font: '900', turn: Math.PI });
     poly(g, RED, [[-0.62, -0.9], [-0.3, -0.9], [-0.05, -1.3], [-0.45, -1.3]], at);
     line(g, 3, [[-0.66, 0.9], [-0.62, 1.55], [-0.45, 2.0], [0.45, 2.0], [0.62, 1.55], [0.66, 0.9]], at);
@@ -186,8 +194,6 @@ const frontTexture = () =>
     text(0.34, 0.535, { text: 'CCi', height: 0.11 });
     text(-0.575, 0.53, { text: 'HANKOOK', height: 0.04, colour: '#111', box: WHITE, font: 'italic 900' });
     text(0.575, 0.53, { text: 'HANKOOK', height: 0.04, colour: '#111', box: WHITE, font: 'italic 900' });
-    text(-0.72, 0.34, { text: 'OMP', height: 0.06, box: '#000' });
-    text(0.72, 0.34, { text: 'OMP', height: 0.06, box: '#000' });
     spray(g, 1024, 768, 560, 0.3);
   });
 
@@ -205,8 +211,8 @@ const rearTexture = () =>
     text(0, 0.63, { text: 'FOREST.COM', height: 0.034, colour: RED });
     text(0.3, 0.7, { text: 'TGR-WRT', height: 0.038, font: 'italic 700' });
     text(-0.3, 0.7, { text: 'GR YARIS', height: 0.044, font: 'italic 900' });
-    text(0.73, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
-    text(-0.73, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
+    text(0.77, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
+    text(-0.77, 0.5, { text: 'PIRELLI', height: 0.065, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
     poly(g, RED, [[0.43, 0.44], [0.4, 0.47], [0.37, 0.43], [0.35, 0.45], [0.34, 0.38], [0.41, 0.385], [0.39, 0.405]], at);
     g.strokeStyle = 'rgba(0,0,0,0.9)';
     g.lineWidth = 6;
@@ -222,6 +228,59 @@ export const createLivery = (): Record<Projection, CanvasTexture> => ({
   top: topTexture(),
   front: frontTexture(),
   rear: rearTexture(),
+});
+
+const relief = (width: number, height: number, toUv: (a: number, b: number) => [number, number], seams: [number, number][][]) => {
+  const result = texture(width, height, (g) => {
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, width, height);
+    const at = ([a, b]: [number, number]): [number, number] => {
+      const [u, v] = toUv(a, b);
+      return [u * width, (1 - v) * height];
+    };
+    g.lineJoin = g.lineCap = 'round';
+    seams.forEach((seam) => {
+      g.strokeStyle = '#202020';
+      g.lineWidth = 4;
+      g.beginPath();
+      seam.forEach((point, i) => (i ? g.lineTo(...at(point)) : g.moveTo(...at(point))));
+      g.stroke();
+      seam.slice(1).forEach(([a, b], i) => {
+        const [pa, pb] = seam[i];
+        const count = Math.floor(Math.hypot(a - pa, b - pb) / 0.13);
+        Array.from({ length: count }, (_, n) => {
+          const [x, y] = at([pa + ((a - pa) * (n + 0.5)) / count, pb + ((b - pb) * (n + 0.5)) / count]);
+          g.fillStyle = '#f0f0f0';
+          g.beginPath();
+          g.arc(x, y + 11, 3.5, 0, 7);
+          g.fill();
+        });
+      });
+    });
+  });
+  result.colorSpace = NoColorSpace;
+  return result;
+};
+
+const flankSeams: [number, number][][] = [
+  [[0.78, 0.28], [0.78, 0.74], [0.74, 0.95], [0.3, 1.29], [-0.45, 1.31], [-0.55, 0.98], [-0.52, 0.28], [0.78, 0.28]],
+  [[0.86, 0.3], [0.86, 0.72], [1.02, 0.86], [1.6, 0.86], [1.9, 0.66], [2.0, 0.3]],
+  [[-0.82, 0.3], [-0.84, 0.72], [-1.02, 0.9], [-1.55, 0.92], [-1.95, 0.75]],
+];
+
+export const createRelief = (): Record<Projection, CanvasTexture> => ({
+  left: relief(2048, 1024, (z, y) => bounds.left(0, y, z), flankSeams),
+  right: relief(2048, 1024, (z, y) => bounds.right(0, y, z), flankSeams),
+  top: relief(1024, 2048, (x, z) => bounds.top(x, 0, z), [
+    [[-0.66, 0.9], [-0.62, 1.55], [-0.45, 1.98], [0.45, 1.98], [0.62, 1.55], [0.66, 0.9]],
+    [[-0.55, -1.55], [0.55, -1.55]],
+    [[-0.55, 0.22], [0.55, 0.22]],
+  ]),
+  front: relief(1024, 768, (x, y) => bounds.front(x, y, 0), [[[-0.66, 0.5], [0.66, 0.5]]]),
+  rear: relief(2048, 1536, (x, y) => bounds.rear(x, y, 0), [
+    [[-0.5, 0.8], [-0.5, 0.64], [0.5, 0.64], [0.5, 0.8]],
+    [[-0.78, 0.6], [0.78, 0.6]],
+  ]),
 });
 
 export const carbonTexture = () => {
@@ -263,11 +322,13 @@ export const meshTexture = () => {
   return result;
 };
 
-export const wordTexture = (word: string, width: number, height: number, background: string, colour: string, font: string) =>
+type Word = { word: string; width: number; height: number; background: string; font: string };
+
+export const wordTexture = ({ word, width, height, background, font }: Word) =>
   texture(width, height, (g) => {
     g.fillStyle = background;
     g.fillRect(0, 0, width, height);
-    g.fillStyle = colour;
+    g.fillStyle = WHITE;
     g.font = font + ' ' + height * 0.66 + 'px Arial, Helvetica, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';

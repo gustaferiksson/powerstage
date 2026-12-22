@@ -8,13 +8,11 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import type { TreeCollider } from '../trees';
-import { paintTexture, randomFrom, type Site } from './shared';
+import { randomFrom, type TreeCollider } from '../trees';
+import { paintTexture, type Site } from './shared';
 
 const VARIANTS = [{ seed: 5 }, { seed: 19 }, { seed: 42 }];
 const UP = new Vector3(0, 1, 0);
-
-type Random = ReturnType<typeof randomFrom>;
 
 const paintBark = (context: CanvasRenderingContext2D) => {
   const random = randomFrom(9);
@@ -61,23 +59,23 @@ const paintTwigs = (context: CanvasRenderingContext2D) => {
       const nextY = y - Math.cos(angle) * step;
       const width = twig.width * (1 - (segment / steps) * 0.55);
       context.lineWidth = width;
-      context.strokeStyle = twig.depth === 0 ? '#4a3932' : '#54403a';
+      context.strokeStyle = twig.depth === 0 ? '#2e211c' : '#38292a';
       context.beginPath();
       context.moveTo(x, y);
       context.lineTo(nextX, nextY);
       context.stroke();
       context.lineWidth = width * 0.45;
-      context.strokeStyle = 'rgba(226,233,243,0.75)';
+      context.strokeStyle = 'rgba(214,224,238,0.3)';
       context.beginPath();
       context.moveTo(x - width * 0.3, y - width * 0.2);
       context.lineTo(nextX - width * 0.3, nextY - width * 0.2);
       context.stroke();
       x = nextX;
       y = nextY;
-      if (twig.depth === 3 || segment === 0) continue;
+      if (twig.depth === 2 || segment === 0) continue;
       const side = segment % 2 === 0 ? 1 : -1;
       const reach = twig.length * (0.62 - segment * 0.045) * (0.7 + random() * 0.5);
-      grow({ x, y, angle: angle + side * (0.4 + random() * 0.4), length: reach, width: Math.max(2.6, width * 0.62), depth: twig.depth + 1 });
+      grow({ x, y, angle: angle + side * (0.4 + random() * 0.4), length: reach, width: Math.max(3.6, width * 0.62), depth: twig.depth + 1 });
     }
   };
   context.lineCap = 'round';
@@ -85,7 +83,7 @@ const paintTwigs = (context: CanvasRenderingContext2D) => {
 };
 
 const growBirch = (seed: number) => {
-  const random: Random = randomFrom(seed);
+  const random = randomFrom(seed);
   const bark = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], colors: [] as number[], indices: [] as number[] };
   const twigs = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], indices: [] as number[] };
 
@@ -150,7 +148,7 @@ const growBirch = (seed: number) => {
     points: trunk,
     radii: trunk.map((_, step) => trunkRadius(step / 14)),
     sides: 9,
-    tone: (step) => (step === 0 ? 0.45 : Math.max(0.4, 1 - Math.max(0, step - 9) * 0.12)),
+    tone: (step) => (step === 0 ? 0.35 : Math.max(0.4, 1 - Math.max(0, step - 9) * 0.12)),
   });
 
   const limbs = 20;
@@ -172,8 +170,8 @@ const growBirch = (seed: number) => {
     const thickness = trunkRadius(along) * 0.42;
     sweep({ points, radii: points.map((_, step) => Math.max(0.006, thickness * (1 - step / 5.6))), sides: 4, tone: (step) => 0.5 - step * 0.05 });
 
-    for (let spray = 0; spray < 11; spray++) {
-      const position = 0.9 + (spray / 10) * 4.1;
+    for (let spray = 0; spray < 14; spray++) {
+      const position = 0.9 + (spray / 13) * 4.1;
       const joint = Math.min(4, Math.floor(position));
       const start = points[joint].clone().lerp(points[joint + 1], position - joint);
       const direction = outward
@@ -215,7 +213,7 @@ export const createBirches = () => {
       vec2 texels = vMapUv * 1024.0;
       float mip = max( 0.0, 0.5 * log2( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ) ) );
       diffuseColor.rgb *= twig.rgb / max( twig.a, 0.06 );
-      diffuseColor.a = min( 1.0, twig.a * ( 1.0 + mip * 0.4 ) );
+      diffuseColor.a = min( 1.0, twig.a * ( 1.0 + mip * 0.36 ) );
     `);
   };
   const variants = VARIANTS.map(({ seed }) => growBirch(seed));
