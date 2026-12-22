@@ -1,45 +1,66 @@
+import { createFittings } from './car/fittings';
+import { paintLivery } from './car/livery';
+import { createGlass, createShell } from './car/shell';
+import { createWheels } from './car/wheels';
+import { createMaterial } from './engine/material';
 import { Color } from './engine/math';
-import { Group } from './engine/scene';
-import carUrl from './assets/yaris-rally1.glb' with { type: 'file' };
-import { loadModel } from './load-model';
+import { Group, Mesh } from './engine/scene';
 import { WHEEL_RADIUS } from './physics';
 
 const HUB_HEIGHT = 0.16;
 const WHEELBASE_CENTRE = 0.29;
+const FRONT_AXLE = 1.563;
+const REAR_AXLE = -0.982;
+const HALF_TRACK = 0.79;
 
 export type CarWheel = { steer: Group; spin: Group };
 
-export const createCar = async () => {
-  const model = await loadModel(carUrl);
+export const createCar = () => {
+  const { map, glow } = paintLivery();
+  const paint = createMaterial({
+    map,
+    roughness: 0.42,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.1,
+    alphaTest: 0.5,
+    hasAlphaToCoverage: true,
+    isDoubleSided: true,
+    emissive: new Color(0xff1408),
+    emissiveMap: glow,
+    hooks: { tint: 'if ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( 0.006 );' },
+  });
+  const glass = createMaterial({ color: new Color(0x07090b), opacity: 0.62, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0, isTransparent: true, writesDepth: false });
+
+  const shell = new Mesh(createShell(), paint);
+  shell.castShadow = true;
+  const shellParts = [shell, new Mesh(createGlass(), glass), ...createFittings()];
+  for (const mesh of shellParts) mesh.receiveShadow = true;
+
   const root = new Group();
   const body = new Group();
+  const chassis = new Group();
+  chassis.position.set(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
+  chassis.add(...shellParts);
+  body.add(chassis);
   root.add(body);
-  for (const mesh of model.flatMap(({ meshes }) => meshes)) {
-    mesh.receiveShadow = true;
-    mesh.castShadow = !mesh.material.isTransparent;
-  }
 
-  const mountWheel = (name: string): CarWheel => {
-    const hub = model.find(({ group }) => group.name === name);
-    if (!hub) throw new Error('Car model is missing a wheel');
+  const buildWheel = createWheels();
+  const mountWheel = (side: 1 | -1, axle: number): CarWheel => {
     const steer = new Group();
     const spin = new Group();
-    const { x, y, z } = hub.group.position;
-    steer.position.set(x, y + WHEEL_RADIUS - HUB_HEIGHT, z - WHEELBASE_CENTRE);
-    spin.add(...hub.meshes);
-    steer.add(spin);
+    const { spinning, fixed } = buildWheel(side);
+    steer.position.set(side * HALF_TRACK, WHEEL_RADIUS, axle - WHEELBASE_CENTRE);
+    spin.add(...spinning);
+    steer.add(spin, ...fixed);
     root.add(steer);
     return { steer, spin };
   };
-  const wheels = { fl: mountWheel('wheel_fl'), fr: mountWheel('wheel_fr'), rl: mountWheel('wheel_rl'), rr: mountWheel('wheel_rr') };
+  const wheels = {
+    fl: mountWheel(1, FRONT_AXLE),
+    fr: mountWheel(-1, FRONT_AXLE),
+    rl: mountWheel(1, REAR_AXLE),
+    rr: mountWheel(-1, REAR_AXLE),
+  };
 
-  const shell = model.find(({ group }) => group.name === 'body');
-  const brakeLight = shell?.meshes.find(({ material }) => material.name === 'yaris_rally1_23_external')?.material;
-  if (!shell || !brakeLight) throw new Error('Car model is missing its tail lights');
-  shell.group.position.set(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
-  body.add(shell.group);
-  brakeLight.emissive = new Color(0xff1408);
-  brakeLight.emissiveMap = brakeLight.map;
-
-  return { root, body, wheels, brakeLight };
+  return { root, body, wheels, brakeLight: paint };
 };
