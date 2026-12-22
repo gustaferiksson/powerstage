@@ -4,6 +4,7 @@ export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: n
 
 const SEVERITY_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 const VOLUME = 0.6;
+const DUCKING = 0.5;
 
 const bounded = (value: number, max: number) => {
   if (!Number.isFinite(value)) return 0;
@@ -163,7 +164,6 @@ export const createAudio = () => {
   let isOnPower = false;
   let lastImpact = 0;
   let lastTime = 0;
-  let pendingPhrase = '';
   const spoken = new Set<number>();
 
   const start = () => {
@@ -173,7 +173,6 @@ export const createAudio = () => {
   };
 
   const pause = () => {
-    pendingPhrase = '';
     window.speechSynthesis?.cancel();
     void context?.suspend();
   };
@@ -257,44 +256,38 @@ export const createAudio = () => {
     graph.wind.gain.setTargetAtTime(0.28 * bounded(speed / 55, 1) ** 2, now, 0.15);
   };
 
-  const flushSpeech = () => {
-    const synthesis = window.speechSynthesis;
-    if (!pendingPhrase || !synthesis || synthesis.speaking || synthesis.pending) return;
-    const utterance = new SpeechSynthesisUtterance(pendingPhrase);
-    utterance.lang = 'en-GB';
-    utterance.voice = synthesis.getVoices().find((voice) => voice.lang.replace('_', '-') === 'en-GB') ?? null;
-    utterance.rate = 1.35;
-    pendingPhrase = '';
-    synthesis.speak(utterance);
-  };
-
   const callNote = (notes: PaceNote[]) => {
-    const fresh = notes.filter((note) => !spoken.has(note.id));
+    const synthesis = window.speechSynthesis;
+    if (!context || !graph || !synthesis || isMuted) return;
+    const isSpeaking = synthesis.speaking || synthesis.pending;
+    graph.output.gain.setTargetAtTime(isSpeaking ? VOLUME * DUCKING : VOLUME, context.currentTime, 0.08);
+    if (isSpeaking) return;
 
-    if (fresh.length > 0) {
-      for (const note of fresh) spoken.add(note.id);
-      for (const id of spoken) {
-        if (spoken.size <= 64) break;
-        spoken.delete(id);
-      }
-      const phrase = fresh.slice(0, 3).map((note, index) => {
-        const call = note.kind === 'crest' ? 'over crest' : `${note.kind} ${SEVERITY_WORDS[note.severity] ?? ''}${note.isLong ? ' long' : ''}`;
-        if (index === 0) return call;
-        return note.z - fresh[index - 1].z < 60 && note.kind !== 'crest' ? `into ${call}` : call;
-      }).join(', ');
-      pendingPhrase = isMuted ? '' : phrase;
+    const calls = notes.filter((note) => !spoken.has(note.id)).slice(0, 2);
+    if (calls.length === 0) return;
+    for (const note of calls) spoken.add(note.id);
+    for (const id of spoken) {
+      if (spoken.size <= 64) break;
+      spoken.delete(id);
     }
 
-    flushSpeech();
+    const phrase = calls.map((note, index) => {
+      const call = note.kind === 'crest' ? 'over crest' : `${note.kind} ${SEVERITY_WORDS[note.severity] ?? ''}${note.isLong ? ' long' : ''}`;
+      if (index === 0) return call;
+      return note.z - calls[index - 1].z < 60 && note.kind !== 'crest' ? `into ${call}` : call;
+    }).join(', ');
+    const british = synthesis.getVoices().filter((voice) => voice.lang.replace('_', '-') === 'en-GB');
+    const utterance = new SpeechSynthesisUtterance(phrase);
+    utterance.lang = 'en-GB';
+    utterance.voice = british.find((voice) => /Daniel|UK English Male/.test(voice.name)) ?? british[0] ?? null;
+    utterance.rate = 1.35;
+    synthesis.speak(utterance);
   };
 
   const toggleMute = () => {
     isMuted = !isMuted;
     graph?.output.gain.setTargetAtTime(isMuted ? 0 : VOLUME, context?.currentTime ?? 0, 0.03);
-    if (isMuted) {
-      pendingPhrase = '';
-      window.speechSynthesis?.cancel();
-    }
+    if (isMuted) window.speechSynthesis?.cancel();
     return isMuted;
   };
 
