@@ -1,28 +1,29 @@
 import { BufferAttribute, type BufferGeometry } from '../engine/geometry';
 import { Vector3 } from '../engine/math';
 import { Texture } from '../engine/texture';
-import { noise, roadRow, terrainHeight } from '../road';
+import { noise, type Road } from '../road';
 import { CHUNK_LENGTH } from '../terrain';
 import { forestDensityAt, randomFrom } from '../trees';
 
 export type Site = ReturnType<typeof createSite>;
 
-export const createSite = (index: number) => {
+export const createSite = (road: Road, index: number) => {
   const startZ = index * CHUNK_LENGTH;
-  const originX = roadRow(startZ).x;
+  const originX = road.at(startZ).x;
 
   const placeAt = (z: number, offset: number) => {
-    const row = roadRow(z);
-    return new Vector3(row.x + offset / row.cos - originX, terrainHeight(row, offset, 1), z - startZ);
+    const { x, z: placedZ } = road.place(road.at(z).arc, offset);
+    return new Vector3(x - originX, road.heightAt(x, placedZ), placedZ - startZ);
   };
+
+  const clearance = ({ x, z }: Vector3) => road.locate(x + originX, z + startZ).distance;
 
   const forestDensity = (z: number, offset: number) => {
-    const row = roadRow(z);
-    const x = row.x + offset / row.cos;
-    return forestDensityAt(x, z);
+    const place = road.place(road.at(z).arc, offset);
+    return forestDensityAt(place.x, place.z);
   };
 
-  return { index, startZ, originX, placeAt, forestDensity };
+  return { road, index, startZ, originX, placeAt, clearance, forestDensity };
 };
 
 export const paintTexture = (options: {

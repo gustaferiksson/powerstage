@@ -1,5 +1,6 @@
 import './hud.css';
 import type { PaceNote } from './pacenotes';
+import type { StageId } from './stages';
 
 export type HudFrame = {
   speedKmh: number;
@@ -14,13 +15,13 @@ export type HudFrame = {
   isOffRoad: boolean;
 };
 
-export type HudMode = 'loading' | 'title' | 'driving' | 'paused';
+export type HudMode = 'loading' | 'title' | 'driving' | 'paused' | 'finished';
 
 const RPM_SEGMENTS = 30;
 const NOTE_SLOTS = 3;
 const SPLIT_MS = 4000;
 const MESSAGE_MS = 1800;
-const BEND_DEGREES: Record<number, number> = { 2: 135, 3: 105, 4: 75, 5: 50, 6: 28 };
+const BEND_DEGREES: Record<number, number> = { 1: 160, 2: 135, 3: 105, 4: 75, 5: 50, 6: 28 };
 const LEGEND = [
   ['WASD / Arrows', 'Drive'],
   ['Space', 'Handbrake'],
@@ -59,12 +60,22 @@ const TEMPLATE = `
   </div>
   <div class="hud-title">
     <h1>POWERSTAGE</h1>
-    <p>Toyota GR Yaris Rally1. One snow stage that never ends.</p>
-    <button type="button" class="hud-start" data-ref="start">Start<kbd>Enter</kbd></button>
+    <p>Toyota GR Yaris Rally1. Pick a stage.</p>
+    <div class="hud-stages" data-ref="stages"></div>
+    <button type="button" class="hud-button is-main" data-ref="start">Start<kbd>Enter</kbd></button>
     <dl class="hud-legend">${LEGEND.map(([key, action]) => `<div><dt>${key}</dt><dd>${action}</dd></div>`).join('')}<div><dd>Gamepad supported</dd></div></dl>
     <small class="hud-credit">Car measured from a model by <a href="https://sketchfab.com/heynic">vecarz</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
   </div>
-  <div class="hud-paused hud-panel"><b>Paused</b><span>Press P to resume</span></div>
+  <div class="hud-paused hud-panel"><b>Paused</b><span>P to resume, T to leave the stage</span></div>
+  <div class="hud-finish">
+    <span class="hud-label" data-ref="finishName"></span>
+    <div class="hud-result"><b data-ref="finishTime"></b><span class="hud-delta" data-ref="finishDelta"></span></div>
+    <p data-ref="finishBest"></p>
+    <div class="hud-actions">
+      <button type="button" class="hud-button is-main" data-ref="again">Run again<kbd>Enter</kbd></button>
+      <button type="button" class="hud-button" data-ref="leave">Change stage<kbd>T</kbd></button>
+    </div>
+  </div>
   <div class="hud-loading">
     <div class="hud-loading-name">POWERSTAGE</div>
     <div class="hud-progress" data-ref="progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
@@ -106,7 +117,17 @@ const noteIcon = ({ kind, severity }: PaceNote) => {
   return `<svg${mirror} viewBox="${viewX} ${viewY} ${size} ${size}" aria-label="${kind}"><path class="hud-stroke" d="M0 0 V${-stem} A${radius} ${radius} 0 0 1 ${arcX} ${arcY} L${endX} ${endY}"/><path class="hud-head" d="${head}"/></svg>`;
 };
 
-export const createHud = (options: { onStart: () => void }) => {
+type StageCard = { id: StageId; name: string; kilometres: number };
+
+const showDelta = (element: HTMLElement, delta: number | null) => {
+  element.dataset.trend = 'none';
+  element.textContent = 'First run';
+  if (delta === null) return;
+  element.dataset.trend = delta > 0 ? 'slower' : 'faster';
+  element.textContent = `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(2)}`;
+};
+
+export const createHud = (options: { stages: StageCard[]; onStart: () => void; onSelect: (id: StageId) => void; onLeave: () => void }) => {
   const root = document.createElement('div');
   root.className = 'hud';
   root.dataset.mode = 'loading';
@@ -135,6 +156,13 @@ export const createHud = (options: { onStart: () => void }) => {
     message: find('[data-ref="message"]'),
     progress: find('[data-ref="progress"]'),
     start: find('[data-ref="start"]'),
+    stages: find('[data-ref="stages"]'),
+    finishName: find('[data-ref="finishName"]'),
+    finishTime: find('[data-ref="finishTime"]'),
+    finishDelta: find('[data-ref="finishDelta"]'),
+    finishBest: find('[data-ref="finishBest"]'),
+    again: find('[data-ref="again"]'),
+    leave: find('[data-ref="leave"]'),
   };
   const segments = [...elements.rpm.children];
   const slots = [...root.querySelectorAll<HTMLElement>('.hud-note')].map((element) => ({
@@ -160,17 +188,44 @@ export const createHud = (options: { onStart: () => void }) => {
     timers[key] = window.setTimeout(() => element.classList.remove('is-shown'), duration);
   };
 
-  elements.start.addEventListener('click', () => options.onStart());
-  window.addEventListener('keydown', (event) => {
-    if (root.dataset.mode !== 'title' || event.repeat) return;
-    if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
-    event.preventDefault();
-    options.onStart();
+  const cards = options.stages.map(({ id, name, kilometres }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hud-card';
+    button.dataset.stage = id;
+    button.innerHTML = `<b>${name}</b><span>${kilometres.toFixed(1)} km</span><span class="hud-best"></span>`;
+    button.addEventListener('click', () => options.onSelect(id));
+    elements.stages.append(button);
+    return { id, button, best: find('.hud-best', button) };
   });
+  elements.start.addEventListener('click', options.onStart);
+  elements.again.addEventListener('click', options.onStart);
+  elements.leave.addEventListener('click', options.onLeave);
+  const buttons = [...root.querySelectorAll('button')];
+  for (const button of buttons) {
+    button.addEventListener('keydown', (event) => {
+      if (event.code === 'Enter' || event.code === 'Space') event.stopPropagation();
+    });
+  }
 
   const setMode = (mode: HudMode) => {
     root.dataset.mode = mode;
-    if (mode !== 'title') elements.start.blur();
+    for (const button of buttons) button.blur();
+  };
+
+  const showStages = ({ selected, bests }: { selected: StageId; bests: Record<StageId, number | undefined> }) => {
+    for (const { id, button, best } of cards) {
+      const seconds = bests[id];
+      button.setAttribute('aria-pressed', String(id === selected));
+      best.textContent = seconds === undefined ? 'No time yet' : `Best ${formatTime(seconds)}`;
+    }
+  };
+
+  const showFinish = ({ name, seconds, best }: { name: string; seconds: number; best: number | undefined }) => {
+    elements.finishName.textContent = `${name} finished`;
+    elements.finishTime.textContent = formatTime(seconds);
+    elements.finishBest.textContent = best === undefined || seconds < best ? 'New best time' : `Best time ${formatTime(best)}`;
+    showDelta(elements.finishDelta, best === undefined ? null : seconds - best);
   };
 
   const setProgress = (fraction: number) => {
@@ -217,12 +272,10 @@ export const createHud = (options: { onStart: () => void }) => {
     });
   };
 
-  const showSplit = (split: { kilometre: number; seconds: number; best: number | null }) => {
-    const delta = split.best === null ? null : split.seconds - split.best;
+  const showSplit = (split: { kilometre: number; seconds: number; best: number | undefined }) => {
     elements.splitName.textContent = `Kilometre ${split.kilometre}`;
     elements.splitTime.textContent = formatTime(split.seconds);
-    elements.splitDelta.textContent = delta === null ? 'First run' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(2)}`;
-    elements.splitDelta.dataset.trend = delta === null ? 'none' : delta > 0 ? 'slower' : 'faster';
+    showDelta(elements.splitDelta, split.best === undefined ? null : split.seconds - split.best);
     flash(elements.split, 'split', SPLIT_MS);
   };
 
@@ -231,5 +284,5 @@ export const createHud = (options: { onStart: () => void }) => {
     flash(elements.message, 'message', MESSAGE_MS);
   };
 
-  return { setMode, setProgress, update, showSplit, showMessage };
+  return { setMode, showStages, showFinish, setProgress, update, showSplit, showMessage };
 };

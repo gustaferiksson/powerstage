@@ -1,16 +1,16 @@
 import type { Controls, VehicleState } from './physics';
-import { roadCurvature, roadX } from './road';
+import type { Road } from './road';
 
-export const driveAlongRoad = (state: VehicleState): Controls => {
+export const driveAlongRoad = (road: Road, state: VehicleState): Controls => {
   const speed = Math.max(0, state.forwardSpeed);
-  const ahead = 7 + speed * 0.42;
-  const targetZ = state.z + ahead;
-  const bearing = Math.atan2(roadX(targetZ) - state.x, ahead);
+  const { row } = road.locate(state.x, state.z);
+  const target = road.place(row.arc + 5.5 + speed * 0.38, 0);
+  const bearing = Math.atan2(target.x - state.x, target.z - state.z);
   const error = Math.atan2(Math.sin(bearing - state.yaw), Math.cos(bearing - state.yaw));
 
   let safeSpeed = 42;
   for (let distance = 0; distance < 130; distance += 5) {
-    const curvature = Math.abs(roadCurvature(state.z + distance));
+    const curvature = Math.abs(road.at(road.zAtArc(row.arc + distance)).curvature);
     const cornerSpeed = Math.sqrt(6 / Math.max(curvature, 0.001));
     safeSpeed = Math.min(safeSpeed, Math.sqrt(cornerSpeed ** 2 + 2 * 5 * Math.max(0, distance - 6)));
   }

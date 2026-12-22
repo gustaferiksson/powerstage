@@ -37,6 +37,7 @@
 
 .hud-drive,
 .hud-title,
+.hud-finish,
 .hud-paused {
   opacity: 0;
   visibility: hidden;
@@ -46,6 +47,7 @@
 .hud[data-mode='driving'] .hud-drive,
 .hud[data-mode='paused'] .hud-drive,
 .hud[data-mode='paused'] .hud-paused,
+.hud[data-mode='finished'] .hud-finish,
 .hud[data-mode='title'] .hud-title {
   opacity: 1;
   visibility: visible;
@@ -390,14 +392,16 @@
   background: var(--red);
 }
 
-.hud-title {
+.hud-title,
+.hud-finish {
   position: absolute;
+  box-sizing: border-box;
   bottom: var(--edge);
   left: var(--edge);
   display: grid;
   justify-items: start;
   gap: calc(14 * var(--u));
-  max-width: min(calc(100% - 2 * var(--edge)), calc(760 * var(--u)));
+  max-width: min(calc(100% - 2 * var(--edge)), calc(700 * var(--u)));
   padding: calc(26 * var(--u)) calc(32 * var(--u));
   background: var(--panel);
   border-radius: calc(4 * var(--u));
@@ -411,13 +415,14 @@
   line-height: 0.9;
 }
 
-.hud-title p {
+.hud-title p,
+.hud-finish p {
   margin: 0;
   font-size: max(15px, calc(26 * var(--u)));
   font-weight: 600;
 }
 
-.hud-start {
+.hud-button {
   display: flex;
   align-items: center;
   gap: calc(28 * var(--u));
@@ -425,7 +430,7 @@
   padding: calc(14 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u)) calc(34 * var(--u));
   border: 0;
   border-radius: calc(3 * var(--u));
-  background: var(--red);
+  background: #39424f;
   color: #fff;
   font: inherit;
   font-size: max(18px, calc(32 * var(--u)));
@@ -434,25 +439,86 @@
   cursor: pointer;
 }
 
-.hud[data-mode='title'] .hud-start {
+.hud[data-mode='title'] .hud-title button,
+.hud[data-mode='finished'] .hud-finish button {
   pointer-events: auto;
 }
 
-.hud-start:hover {
+.hud-button:hover {
+  background: #4a5564;
+}
+
+.hud-button.is-main {
+  background: var(--red);
+}
+
+.hud-button.is-main:hover {
   background: #c40819;
 }
 
-.hud-start:focus-visible {
+.hud-button:focus-visible,
+.hud-card:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;
 }
 
-.hud-start kbd {
+.hud-button kbd {
   padding: calc(4 * var(--u)) calc(8 * var(--u));
   border: 1px solid rgb(255 255 255 / 0.6);
   border-radius: calc(3 * var(--u));
   font: inherit;
   font-size: max(11px, calc(16 * var(--u)));
+}
+
+.hud-stages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10 * var(--u));
+  width: 100%;
+}
+
+.hud-card {
+  display: grid;
+  gap: calc(8 * var(--u));
+  padding: calc(16 * var(--u)) calc(18 * var(--u));
+  border: 0;
+  border-radius: calc(3 * var(--u));
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: max(13px, calc(19 * var(--u)));
+  text-align: left;
+  cursor: pointer;
+}
+
+.hud-card:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.hud-card[aria-pressed='true'] {
+  background: #fff;
+  color: #090c11;
+}
+
+.hud-card b {
+  font-size: max(16px, calc(30 * var(--u)));
+}
+
+.hud-result {
+  display: flex;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  font-size: calc(32 * var(--u));
+}
+
+.hud-result b {
+  font-size: calc(96 * var(--u));
+}
+
+.hud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(10 * var(--u));
 }
 
 .hud-legend {

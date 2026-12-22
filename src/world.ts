@@ -1,21 +1,31 @@
+import { createDesert } from './desert';
 import { Group } from './engine/scene';
+import { createGroundMaterial } from './ground';
+import type { Road } from './road';
 import { createRoadsideChunk } from './roadside';
 import { createScenery } from './scenery';
-import { CHUNK_LENGTH, createTerrainChunk, createTerrainMaterial } from './terrain';
+import type { StageId } from './stages';
+import { CHUNK_LENGTH, createTerrainChunk } from './terrain';
 import { createForest, type TreeCollider } from './trees';
 
 const CHUNKS_AHEAD = 17;
 const CHUNKS_BEHIND = 3;
 const BOULDER_DISTANCE = 170;
 
-export const createWorld = async (anisotropy: number) => {
-  const [terrainMaterial, forest, scenery] = await Promise.all([createTerrainMaterial(anisotropy), createForest(), createScenery()]);
+const ANISOTROPY = 6;
+
+export const createWorld = async (road: Road, stage: StageId) => {
+  const [terrainMaterial, plants, scenery] = await Promise.all([
+    createGroundMaterial(stage, ANISOTROPY),
+    stage === 'snow' ? createForest(road) : createDesert(road),
+    createScenery(road, stage),
+  ]);
   const root = new Group();
 
   const buildChunk = (index: number) => {
-    const terrain = createTerrainChunk(index, terrainMaterial);
-    const trees = forest.createForestChunk(index);
-    const roadside = createRoadsideChunk(index);
+    const terrain = createTerrainChunk(road, index, terrainMaterial);
+    const trees = plants.createChunk(index);
+    const roadside = createRoadsideChunk(road, index);
     const sights = scenery.createSceneryChunk(index);
     root.add(terrain, trees.group, roadside.group, sights.group);
     const dispose = () => {

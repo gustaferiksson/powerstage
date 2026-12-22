@@ -3,7 +3,7 @@ import { createMaterial } from '../engine/material';
 import { Vector3 } from '../engine/math';
 import { Mesh } from '../engine/scene';
 import type { Texture } from '../engine/texture';
-import { roadRow } from '../road';
+import { CHUNK_LENGTH } from '../terrain';
 import { paintTexture, type Site } from './shared';
 
 const ARCH_Z = 34;
@@ -13,7 +13,7 @@ const FOOT = -0.6;
 const CORNER = 1.5;
 const RADIUS = 0.56;
 
-const paintArch = (context: CanvasRenderingContext2D) => {
+const paintArch = (context: CanvasRenderingContext2D, label: string) => {
   const { width, height } = context.canvas;
   context.fillStyle = '#c4122c';
   context.fillRect(0, 0, width, height);
@@ -36,8 +36,8 @@ const paintArch = (context: CanvasRenderingContext2D) => {
   };
   for (const [y, angle] of [[0, 0], [height / 2, Math.PI], [height, 0]]) {
     write('POWERSTAGE', { x: width / 2, y, size: 218, angle });
-    write('START', { x: width * 0.215, y, size: 200, angle });
-    write('START', { x: width * 0.785, y, size: 200, angle });
+    write(label, { x: width * 0.215, y, size: 200, angle });
+    write(label, { x: width * 0.785, y, size: 200, angle });
   }
 };
 
@@ -83,16 +83,22 @@ const inflate = () => {
 };
 
 export const createArch = (grain: Texture) => {
-  const print = paintTexture({ width: 4096, height: 832, colors: 'srgb', paint: paintArch });
-  const material = createMaterial({ map: print, roughness: 0.42, bumpMap: grain, bumpScale: 0.6 });
+  const printArch = (label: string) => {
+    const map = paintTexture({ width: 4096, height: 832, colors: 'srgb', paint: (context) => paintArch(context, label) });
+    return createMaterial({ map, roughness: 0.42, bumpMap: grain, bumpScale: 0.6 });
+  };
+  const start = printArch('START');
+  const finish = printArch('FINISH');
   const geometry = inflate();
 
   const raise = (site: Site) => {
-    if (site.index !== 0) return [];
-    const row = roadRow(ARCH_Z);
-    const arch = new Mesh(geometry, material);
+    const finishZ = site.road.zAtArc(site.road.finishArc);
+    const gate = [{ z: ARCH_Z, material: start }, { z: finishZ, material: finish }].find(({ z }) => z >= site.startZ && z < site.startZ + CHUNK_LENGTH);
+    if (!gate) return [];
+    const row = site.road.at(gate.z);
+    const arch = new Mesh(geometry, gate.material);
     arch.name = 'arch';
-    arch.position.set(row.x - site.originX, row.elevation, ARCH_Z);
+    arch.position.set(row.x - site.originX, row.elevation, gate.z - site.startZ);
     arch.rotation.y = row.heading;
     return [arch];
   };

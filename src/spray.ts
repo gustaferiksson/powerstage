@@ -4,7 +4,7 @@ import { Vector3 } from './engine/math';
 import { Points } from './engine/scene';
 import { Texture } from './engine/texture';
 import type { VehicleState } from './physics';
-import { SUN_DIRECTION } from './sky';
+import type { StageDefinition } from './stages';
 
 const SPRAY_COUNT = 6000;
 const FLAKE_COUNT = 1400;
@@ -39,6 +39,8 @@ const vertexShader = `
 
 const fragmentShader = `
   uniform vec3 sunDirection;
+  uniform vec3 shade;
+  uniform vec3 sunlit;
   uniform sampler2D puff;
   varying float vSpin;
   varying float vLift;
@@ -52,7 +54,7 @@ const fragmentShader = `
     alpha *= smoothstep( - 0.05, 0.12 + vSize * 0.3, vLift - centre.y * vSize );
     if ( alpha < 0.004 ) discard;
     float backlight = pow( max( dot( normalize( vView ), sunDirection ), 0.0 ), 4.0 );
-    vec3 light = vec3( 0.72, 0.84, 1.04 ) + vec3( 1.0, 0.86, 0.68 ) * ( 0.5 + 1.5 * backlight );
+    vec3 light = shade + sunlit * ( 0.5 + 1.5 * backlight );
     gl_FragColor = vec4( light, alpha );
   }`;
 
@@ -78,7 +80,9 @@ const paintPuff = () => {
 };
 const puff = paintPuff();
 
-const createParticles = (count: number) => {
+type SprayLook = { sunDirection: Vector3; spray: StageDefinition['spray'] };
+
+const createParticles = (count: number, { sunDirection, spray }: SprayLook) => {
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(count * 3), 3).makeDynamic();
   const size = new BufferAttribute(new Float32Array(count), 1).makeDynamic();
@@ -88,14 +92,14 @@ const createParticles = (count: number) => {
   geometry.setAttribute('position', position);
   geometry.setAttribute('size', size);
   geometry.setAttribute('opacity', opacity);
-  const material = { kind: 'points', vertexShader, fragmentShader, uniforms: { sunDirection: SUN_DIRECTION, pixelScale: 900, puff } } satisfies PointsMaterial;
+  const material = { kind: 'points', vertexShader, fragmentShader, uniforms: { sunDirection, shade: spray.shade, sunlit: spray.sunlit, pixelScale: 900, puff } } satisfies PointsMaterial;
   const points = new Points(geometry, material);
   return { points, position, ground, size, opacity, material };
 };
 
-export const createSnowSpray = () => {
-  const spray = createParticles(SPRAY_COUNT);
-  const flakes = createParticles(FLAKE_COUNT);
+export const createSpray = (look: SprayLook) => {
+  const spray = createParticles(SPRAY_COUNT, look);
+  const flakes = createParticles(FLAKE_COUNT, look);
   const velocities = new Float32Array(SPRAY_COUNT * 3);
   const ages = new Float32Array(SPRAY_COUNT).fill(1);
   const lifetimes = new Float32Array(SPRAY_COUNT).fill(1);
@@ -107,7 +111,7 @@ export const createSnowSpray = () => {
   for (let flake = 0; flake < FLAKE_COUNT; flake++) {
     flakes.position.setXYZ(flake, (Math.random() - 0.5) * FLAKE_BOX, (Math.random() - 0.5) * FLAKE_BOX, (Math.random() - 0.5) * FLAKE_BOX);
     flakes.size.setX(flake, 0.018 + Math.random() * 0.03);
-    flakes.opacity.setX(flake, 0.35 + Math.random() * 0.5);
+    flakes.opacity.setX(flake, (0.35 + Math.random() * 0.5) * look.spray.floating);
   }
 
   const emit = (state: VehicleState, delta: number, origin: Vector3) => {

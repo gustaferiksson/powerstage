@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from './engine/camera';
 import { Vector3 } from './engine/math';
 import type { VehicleState } from './physics';
-import { roadOffset, roadRow, terrainHeight } from './road';
+import type { Road } from './road';
 
 export const CAMERA_VIEWS = ['chase', 'far', 'bonnet', 'trackside'] as const;
 export type CameraView = (typeof CAMERA_VIEWS)[number] | 'orbit';
@@ -11,9 +11,10 @@ const CHASE = {
   far: { distance: 8.2, height: 2.9, aim: 1.0 },
 };
 
-export const createChaseCamera = () => {
+export const createChaseCamera = (road: Road) => {
   const camera = new PerspectiveCamera(0.12, 6000);
   const trackside = new Vector3();
+  let tracksideArc = Number.NEGATIVE_INFINITY;
   let heading = 0;
   let elevation = 0;
   let shake = 0;
@@ -40,9 +41,8 @@ export const createChaseCamera = () => {
     const jitterX = Math.sin(clock * 47) * rattle;
     const jitterY = Math.sin(clock * 61 + 1) * rattle;
 
-    const keepAboveSnow = (clearance: number) => {
-      const row = roadRow(camera.position.z + origin.z);
-      const ground = terrainHeight(row, roadOffset(row, camera.position.x + origin.x), 1) - origin.y;
+    const keepAboveGround = (clearance: number) => {
+      const ground = road.heightAt(camera.position.x + origin.x, camera.position.z + origin.z) - origin.y;
       camera.position.y = Math.max(camera.position.y, ground + clearance);
     };
 
@@ -53,7 +53,7 @@ export const createChaseCamera = () => {
       const { distance, height, aim } = CHASE[view];
       const reach = distance - Math.min(0.5, speed * 0.012);
       camera.position.set(carX - Math.sin(heading) * reach, elevation - origin.y + height, carZ - Math.cos(heading) * reach);
-      keepAboveSnow(0.5);
+      keepAboveGround(0.5);
       camera.position.x += jitterX;
       camera.position.y += jitterY;
       camera.lookAt(carX + Math.sin(heading) * 3, elevation - origin.y + aim, carZ + Math.cos(heading) * 3);
@@ -70,12 +70,13 @@ export const createChaseCamera = () => {
     }
 
     if (view === 'trackside') {
-      const gap = trackside.z - state.z;
-      if (gap < -45 || gap > 120) {
-        const row = roadRow(state.z + 65);
-        const side = Math.floor(state.z / 65) % 2 === 0 ? 1 : -1;
-        const offset = side * 6.3;
-        trackside.set(row.x + offset / row.cos, terrainHeight(row, offset, 1) + 3.6, row.z);
+      const arc = road.locate(state.x, state.z).row.arc;
+      const gap = tracksideArc - arc;
+      if (gap < -30 || gap > 90) {
+        tracksideArc = arc + 48;
+        const side = Math.floor(arc / 48) % 2 === 0 ? 1 : -1;
+        const { x, z } = road.place(tracksideArc, side * 6.3);
+        trackside.set(x, road.heightAt(x, z) + 3.6, z);
       }
       camera.position.copy(trackside).sub(origin);
       camera.lookAt(carX, carY + 0.6, carZ);
@@ -87,13 +88,13 @@ export const createChaseCamera = () => {
       const angle = heading + Math.PI * 0.8 + clock * 0.16;
       const height = 1.05 + Math.sin(clock * 0.21) * 0.45;
       camera.position.set(carX + Math.sin(angle) * 7, carY + height, carZ + Math.cos(angle) * 7);
-      keepAboveSnow(0.55);
+      keepAboveGround(0.55);
       camera.lookAt(carX, carY + 0.62, carZ);
       fov = 42;
     }
 
     camera.fov = fov;
-    camera.viewShift = view === 'orbit' ? { x: -0.17, y: 0.1 } : { x: 0, y: 0 };
+    camera.viewShift = view === 'orbit' ? { x: camera.aspect > 1.2 ? -0.17 : 0, y: 0.1 } : { x: 0, y: 0 };
     camera.update();
   };
 

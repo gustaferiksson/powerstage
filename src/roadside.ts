@@ -3,12 +3,12 @@ import { createMaterial, type StandardMaterial } from './engine/material';
 import { Color, Matrix4, Vector3 } from './engine/math';
 import { Group, InstancedMesh, Mesh } from './engine/scene';
 import { Texture } from './engine/texture';
-import { roadCurvature, roadRow, terrainHeight } from './road';
+import type { Road } from './road';
 import { CHUNK_LENGTH } from './terrain';
 
 const POLE_SPACING = 20;
 const BOARD_SPACING = 1000;
-const SHARP_CURVATURE = 1 / 62;
+const SHARP_RADIUS = 40;
 
 const poleGeometry = createCylinder({ top: 0.022, bottom: 0.022, height: 1.7, sides: 6 });
 const bandGeometry = createCylinder({ top: 0.025, bottom: 0.025, height: 0.22, sides: 6 });
@@ -47,20 +47,22 @@ const chevrons = {
   left: paintSign((context) => paintChevrons(context, -1)),
 };
 
-export const createRoadsideChunk = (index: number) => {
+export const createRoadsideChunk = (road: Road, index: number) => {
   const startZ = index * CHUNK_LENGTH;
-  const originX = roadRow(startZ).x;
+  const originX = road.at(startZ).x;
+  const firstArc = road.at(startZ).arc;
+  const endArc = road.at(startZ + CHUNK_LENGTH).arc;
   const group = new Group();
   group.position.set(originX, 0, startZ);
 
-  const placeAt = (z: number, offset: number, lift: number) => {
-    const row = roadRow(z);
-    return new Vector3(row.x + offset / row.cos - originX, terrainHeight(row, offset, 1) + lift, z - startZ);
+  const placeAt = (arc: number, offset: number, lift: number) => {
+    const { x, z } = road.place(arc, offset);
+    return new Vector3(x - originX, road.heightAt(x, z) + lift, z - startZ);
   };
 
   const polePositions: Vector3[] = [];
-  for (let z = startZ; z < startZ + CHUNK_LENGTH; z += POLE_SPACING) {
-    polePositions.push(placeAt(z, -4.75, 0.55), placeAt(z, 4.75, 0.55));
+  for (let arc = Math.ceil(firstArc / POLE_SPACING) * POLE_SPACING; arc < endArc; arc += POLE_SPACING) {
+    polePositions.push(placeAt(arc, -4.75, 0.55), placeAt(arc, 4.75, 0.55));
   }
   const placeAll = (lift: number) => polePositions.map(({ x, y, z }) => new Matrix4().makeTranslation(x, y + lift, z));
   const poles = new InstancedMesh(poleGeometry, poleMaterial, { matrices: placeAll(0) });
@@ -68,29 +70,32 @@ export const createRoadsideChunk = (index: number) => {
   poles.castShadow = true;
   group.add(poles, bands);
 
-  const placeBoard = (z: number, offset: number, material: StandardMaterial) => {
+  const placeBoard = (options: { arc: number; offset: number; facing: number; material: StandardMaterial }) => {
+    const { arc, offset, facing, material } = options;
     const board = new Mesh(boardGeometry, material);
     const post = new Mesh(postGeometry, postMaterial);
-    board.position.copy(placeAt(z, offset, 1.35));
-    post.position.copy(placeAt(z, offset, 0.55));
-    const turn = Math.PI + roadRow(z).heading;
-    board.rotation.y = turn;
-    post.position.z += 0.06;
+    board.position.copy(placeAt(arc, offset, 1.35));
+    post.position.copy(placeAt(arc, offset, 0.55));
+    board.rotation.y = Math.PI + facing;
+    post.position.x += 0.06 * Math.sin(facing);
+    post.position.z += 0.06 * Math.cos(facing);
     board.castShadow = true;
     post.castShadow = true;
     group.add(board, post);
   };
 
-  const middle = startZ + CHUNK_LENGTH / 2;
-  const curvature = roadCurvature(middle);
-  if (Math.abs(curvature) > SHARP_CURVATURE) {
-    const outside = -Math.sign(curvature);
-    const chevron = curvature > 0 ? chevrons.left : chevrons.right;
-    for (const z of [middle - 9, middle, middle + 9]) placeBoard(z, outside * 5.6, chevron);
+  for (const { start, middle, sign, radius } of road.bends) {
+    if (radius > SHARP_RADIUS || middle < firstArc || middle >= endArc) continue;
+    const material = sign > 0 ? chevrons.left : chevrons.right;
+    for (const step of [-1, 0, 1]) {
+      const arc = middle + step * 7;
+      const facing = (road.at(road.zAtArc(arc)).heading + road.at(road.zAtArc(start - 8)).heading) / 2;
+      placeBoard({ arc, offset: -sign * 5.8, facing, material });
+    }
   }
 
-  const kilometre = Math.ceil(startZ / BOARD_SPACING);
-  const boardZ = kilometre * BOARD_SPACING;
+  const kilometre = Math.ceil(firstArc / BOARD_SPACING);
+  const boardArc = kilometre * BOARD_SPACING;
   const distanceBoard = paintSign((context) => {
     context.fillStyle = '#f4f6f8';
     context.fillRect(0, 0, 512, 256);
@@ -101,7 +106,8 @@ export const createRoadsideChunk = (index: number) => {
     context.textAlign = 'center';
     context.fillText(`${kilometre} KM`, 256, 212);
   });
-  if (kilometre > 0 && boardZ < startZ + CHUNK_LENGTH) placeBoard(boardZ, -5.7, distanceBoard);
+  const isInside = kilometre > 0 && boardArc < Math.min(endArc, road.finishArc);
+  if (isInside) placeBoard({ arc: boardArc, offset: -5.7, facing: road.at(road.zAtArc(boardArc)).heading, material: distanceBoard });
 
   const dispose = () => {
     poles.dispose();

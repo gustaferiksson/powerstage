@@ -122,7 +122,7 @@ const createTargets = (gl: WebGL2RenderingContext, width: number, height: number
   return { scene, resolved, bright, levels, dispose };
 };
 
-export const createPost = (renderer: ReturnType<typeof createRenderer>, scene: Scene, camera: PerspectiveCamera) => {
+export const createPost = (renderer: ReturnType<typeof createRenderer>) => {
   const { gl, buildProgram } = renderer;
   const drawBright = createFullscreenPass(gl, buildProgram, brightShader);
   const drawBlurs = BLOOM_KERNELS.map((kernel) => createFullscreenPass(gl, buildProgram, blurShader(kernel)));
@@ -135,10 +135,10 @@ export const createPost = (renderer: ReturnType<typeof createRenderer>, scene: S
     targets = createTargets(gl, width, height);
   };
 
-  const render = (options: { delta: number; speed: number; exposure: number }) => {
+  const render = (options: { scene: Scene; camera: PerspectiveCamera; delta: number; speed: number; exposure: number }) => {
     const { resolved, bright, levels } = targets;
     const { width, height } = resolved.target;
-    renderer.render({ scene, camera, target: targets.scene.target });
+    renderer.render({ scene: options.scene, camera: options.camera, target: targets.scene.target });
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, targets.scene.target.framebuffer);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolved.target.framebuffer);
     gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);

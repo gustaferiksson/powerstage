@@ -3,21 +3,31 @@ import { createMaterial } from '../engine/material';
 import { Color, Matrix4, Quaternion, Vector3 } from '../engine/math';
 import { Group, InstancedMesh, Mesh } from '../engine/scene';
 import type { Texture } from '../engine/texture';
-import { noise, roadCurvature } from '../road';
+import { noise } from '../road';
 import { randomFrom, type TreeCollider } from '../trees';
+import type { StageId } from '../stages';
 import { paintTexture, type Site } from './shared';
 
 const CELL = 0.021;
 const GRID = { x: 60, y: 104, z: 38 };
 const ORIGIN = { x: -0.63, y: -0.03, z: -0.34 };
-const JACKETS = [0x1f3d6b, 0xb3261e, 0x20242a, 0xd9731a, 0x3a5a3c, 0x5c6470, 0xd8b021, 0x1d6f7a, 0x6d2f4c, 0x24282e];
+const JACKETS = {
+  snow: [0x1f3d6b, 0xb3261e, 0x20242a, 0xd9731a, 0x3a5a3c, 0x5c6470, 0xd8b021, 0x1d6f7a, 0x6d2f4c, 0x24282e],
+  sand: [0xe8e2d2, 0xd9cdb0, 0xb3261e, 0x2f6f8f, 0xf0ede6, 0xc98a3a, 0x5b7f6a, 0xe2d4b8],
+};
+const HATS = {
+  snow: 'mix( mix( wool * wool * 0.3, vec3( 0.05 ), 0.5 ), vec3( 0.7 ), band * 0.8 )',
+  sand: 'mix( vec3( 0.72, 0.64, 0.5 ), wool * wool * 0.6, step( 0.6, vOutfit.z ) )',
+};
 const TAPE_OFFSET = 7;
 const TAPE_SPAN = 2.4;
 
 type Point = [number, number, number];
 type Arm = { elbow: Point; hand: Point };
 
-const POSES: { left: Arm; right: Arm }[] = [
+type Pose = { left: Arm; right: Arm; hasPompom: boolean };
+
+const POSES: Omit<Pose, 'hasPompom'>[] = [
   { left: { elbow: [-0.31, 1.13, -0.05], hand: [-0.2, 0.96, 0.14] }, right: { elbow: [0.31, 1.13, -0.05], hand: [0.2, 0.96, 0.14] } },
   { left: { elbow: [-0.28, 1.14, 0.06], hand: [-0.08, 1.2, 0.27] }, right: { elbow: [0.28, 1.14, 0.06], hand: [0.09, 1.24, 0.27] } },
   { left: { elbow: [-0.31, 1.13, -0.03], hand: [-0.27, 0.9, 0.08] }, right: { elbow: [0.38, 1.52, 0.08], hand: [0.42, 1.8, 0.14] } },
@@ -36,7 +46,7 @@ const taperedCapsule = (point: Point, from: Point, to: Point, radii: [number, nu
   return Math.hypot(away[0] - axis[0] * t, away[1] - axis[1] * t, away[2] - axis[2] * t) - (radii[0] + (radii[1] - radii[0]) * t);
 };
 
-const measureFigure = (point: Point, pose: (typeof POSES)[number]) => {
+const measureFigure = (point: Point, pose: Pose) => {
   const [x, y, z] = point;
   const side = x < 0 ? -1 : 1;
   const folds = 0.008 * noise(x * 13 + 5, y * 17 + z * 9);
@@ -64,17 +74,18 @@ const measureFigure = (point: Point, pose: (typeof POSES)[number]) => {
   const skin = smoothUnion(face, nose, 0.018);
   const dome = (Math.hypot(x / 0.094, (y - 1.69) / 0.115, z / 0.106) - 1) * 0.095;
   const pompom = Math.hypot(x, y - 1.825, z + 0.01) - 0.036 - 0.006 * noise(x * 90, y * 90 + z * 70);
-  const hat = Math.min(Math.max(dome, 1.655 - y + z * 0.4), pompom);
+  const cap = Math.max(dome, 1.655 - y + z * 0.4);
+  const hat = pose.hasPompom ? Math.min(cap, pompom) : cap;
 
   return { jacket, trousers, hat, skin, dark: Math.min(boots, mittens) };
 };
 
-const distanceToFigure = (point: Point, pose: (typeof POSES)[number]) => {
+const distanceToFigure = (point: Point, pose: Pose) => {
   const parts = measureFigure(point, pose);
   return Math.min(smoothUnion(parts.jacket, parts.trousers, 0.012), parts.hat, parts.skin, parts.dark);
 };
 
-const sculptFigure = (pose: (typeof POSES)[number]) => {
+const sculptFigure = (pose: Pose) => {
   const strideY = GRID.x;
   const strideZ = GRID.x * GRID.y;
   const field = new Float32Array(strideZ * GRID.z);
@@ -152,7 +163,7 @@ const sculptFigure = (pose: (typeof POSES)[number]) => {
   return geometry;
 };
 
-const createClothing = () => {
+const createClothing = (hat: string) => {
   return createMaterial({
     roughness: 0.82,
     hooks: {
@@ -178,7 +189,7 @@ const createClothing = () => {
         vec3 trousers = mix( vec3( 0.018, 0.02, 0.026 ), vec3( 0.05, 0.065, 0.1 ), vOutfit.x );
         vec3 wool = 0.5 + 0.5 * cos( 6.283 * ( vOutfit.y + vec3( 0.0, 0.35, 0.62 ) ) );
         float band = step( 0.5, fract( vFigure.y * 26.0 ) ) * step( 0.5, vOutfit.z );
-        vec3 beanie = mix( mix( wool * wool * 0.3, vec3( 0.05 ), 0.5 ), vec3( 0.7 ), band * 0.8 );
+        vec3 beanie = ${hat};
         vec3 skin = mix( vec3( 0.62, 0.36, 0.26 ), vec3( 0.5, 0.27, 0.18 ), vOutfit.z );
         skin = mix( skin, vec3( 0.66, 0.25, 0.2 ), 0.45 * smoothstep( 0.035, 0.0, length( vec2( abs( vFigure.x ) - 0.042, vFigure.y - 1.62 ) ) ) );
         float eye = smoothstep( 1.0, 0.6, length( vec2( ( abs( vFigure.x ) - 0.03 ) / 0.014, ( vFigure.y - 1.655 ) / 0.007 ) ) );
@@ -232,9 +243,10 @@ const stretchTape = () => {
   return geometry;
 };
 
-export const createSpectators = (grain: Texture) => {
-  const figures = POSES.map(sculptFigure);
-  const clothing = createClothing();
+export const createSpectators = (grain: Texture, stage: StageId) => {
+  const figures = POSES.map((pose) => sculptFigure({ ...pose, hasPompom: stage === 'snow' }));
+  const clothing = createClothing(HATS[stage]);
+  const jackets = JACKETS[stage];
   const tapeGeometry = stretchTape();
   const tapePrint = paintTexture({
     width: 512,
@@ -262,7 +274,7 @@ export const createSpectators = (grain: Texture) => {
     if (site.index < 1 || random() > 0.5) return null;
     for (const start of [14, 20, 26]) {
       const z = site.startZ + start;
-      const curvature = roadCurvature(z);
+      const { curvature } = site.road.at(z);
       if (Math.abs(curvature) < 1 / 170) continue;
       const outside = -Math.sign(curvature);
       for (const side of [outside, -outside]) {
@@ -277,11 +289,12 @@ export const createSpectators = (grain: Texture) => {
     if (!corner) return [];
     const random = randomFrom(site.index * 1553 + 7);
     const { side } = corner;
+    const { heading, cos } = site.road.at(corner.z);
     const crowd = 3 + Math.floor(random() * 8);
     const spans = Math.ceil((crowd * 0.75 + 2) / TAPE_SPAN);
-    const firstZ = corner.z - (spans * TAPE_SPAN) / 2;
+    const firstZ = corner.z - (spans * TAPE_SPAN * cos) / 2;
 
-    const posts = Array.from({ length: spans + 1 }, (_, post) => site.placeAt(firstZ + post * TAPE_SPAN, side * TAPE_OFFSET));
+    const posts = Array.from({ length: spans + 1 }, (_, post) => site.placeAt(firstZ + post * TAPE_SPAN * cos, side * TAPE_OFFSET));
     const stakes = new InstancedMesh(stakeGeometry, stakeMaterial, { matrices: posts.map(({ x, y, z }) => new Matrix4().makeTranslation(x, y + 0.4, z)) });
     const spanMatrices = posts.slice(0, spans).map((post, instance) => {
       const next = posts[instance + 1];
@@ -297,14 +310,14 @@ export const createSpectators = (grain: Texture) => {
     const poses: { matrix: Matrix4; color: Color }[][] = POSES.map(() => []);
     const flags: Group[] = [];
     for (let person = 0; person < crowd; person++) {
-      const z = corner.z + (person - (crowd - 1) / 2) * 0.75 + (random() - 0.5) * 0.4;
+      const z = corner.z + ((person - (crowd - 1) / 2) * 0.75 + (random() - 0.5) * 0.4) * cos;
       const position = site.placeAt(z, side * (TAPE_OFFSET + 0.5 + (person % 2) * 0.7 + random() * 0.4));
       const size = 0.93 + random() * 0.13;
-      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (-side * Math.PI) / 2 - side * 0.65 + (random() - 0.5) * 0.7);
+      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), heading - (side * Math.PI) / 2 - side * 0.65 + (random() - 0.5) * 0.7);
       position.y -= 0.07;
       const matrix = new Matrix4().compose(position, turn, new Vector3(size * (0.96 + random() * 0.14), size, size));
       const pose = Math.floor(random() * POSES.length);
-      poses[pose].push({ matrix, color: new Color(JACKETS[Math.floor(random() * JACKETS.length)]) });
+      poses[pose].push({ matrix, color: new Color(jackets[Math.floor(random() * jackets.length)]) });
       colliders.push({ x: position.x + site.originX, z: position.z + site.startZ, radius: 0.3 });
       if (pose !== 2 || flags.length === 2) continue;
 
@@ -316,7 +329,7 @@ export const createSpectators = (grain: Texture) => {
       cloth.rotation.y = random() * 0.8;
       flag.add(pole, cloth);
       flag.position.set(0.43, 1.86, 0.15).applyMatrix4(matrix);
-      flag.rotation.set(0.12, -side * (0.5 + random() * 0.5), side * 0.15);
+      flag.rotation.set(0.12, heading - side * (0.5 + random() * 0.5), side * 0.15);
       flags.push(flag);
     }
 

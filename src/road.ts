@@ -1,5 +1,14 @@
 export const ROAD_HALF_WIDTH = 3.7;
 
+const LEAD = 300;
+const LEAD_IN = 80;
+const RUN_OFF = 1100;
+const FINISH_STRAIGHT = 70;
+const Z_STEP = 0.5;
+const ARC_STEP = 0.1;
+const CELL = 8;
+const SIDE_ROOM = 470;
+
 const lattice = (x: number, y: number) => {
   const a = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
   const b = Math.imul(a ^ (a >>> 13), 1274126177);
@@ -23,57 +32,174 @@ export const smoothstep = (from: number, to: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export const roadX = (z: number) =>
-  95 * noise(z / 340, 0.5) + 37 * noise(z / 121, 7.5) + 12 * noise(z / 58, 13.5);
-
-const roadElevation = (z: number) =>
-  15 * noise(z / 270, 21.5) + 4 * noise(z / 95, 29.5) + 1.5 * noise(z / 41, 37.5);
-
-export const roadCurvature = (z: number) => {
-  const step = 3;
-  const before = roadX(z - step);
-  const here = roadX(z);
-  const after = roadX(z + step);
-  const slope = (after - before) / (2 * step);
-  return (after - 2 * here + before) / (step * step) / (1 + slope * slope) ** 1.5;
+export type RoadPlan = {
+  bends: [turn: number, radius: number, straight: number][];
+  relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number };
 };
 
-export const roadRow = (z: number) => {
-  const x = roadX(z);
-  const slope = (roadX(z + 0.5) - roadX(z - 0.5));
-  return {
-    z,
-    x,
-    heading: Math.atan(slope),
-    cos: 1 / Math.sqrt(1 + slope * slope),
-    elevation: roadElevation(z),
-    camber: Math.max(-0.07, Math.min(0.07, roadCurvature(z) * 3.2)),
+type Bend = { start: number; end: number; middle: number; sign: number; radius: number };
+
+const traceRoad = (plan: RoadPlan['bends']) => {
+  const table = { x: [0], heading: [0], curvature: [0], arc: [-LEAD] };
+  const bends: Bend[] = [];
+  const pen = { x: 0, z: -LEAD, heading: 0, arc: -LEAD };
+
+  const walk = (length: number, curvatureAt: (along: number) => number) => {
+    const steps = Math.round(length / ARC_STEP);
+    for (let step = 0; step < steps; step++) {
+      const curvature = curvatureAt((step + 0.5) * ARC_STEP);
+      const middle = pen.heading + (curvature * ARC_STEP) / 2;
+      const before = pen.z;
+      pen.heading += curvature * ARC_STEP;
+      pen.x += Math.sin(middle) * ARC_STEP;
+      pen.z += Math.cos(middle) * ARC_STEP;
+      pen.arc += ARC_STEP;
+      const next = table.x.length * Z_STEP - LEAD;
+      if (pen.z < next) continue;
+      const share = (pen.z - next) / (pen.z - before);
+      table.x.push(pen.x - Math.sin(middle) * ARC_STEP * share);
+      table.heading.push(pen.heading - curvature * ARC_STEP * share);
+      table.curvature.push(curvature);
+      table.arc.push(pen.arc - ARC_STEP * share);
+    }
+  };
+
+  const turn = (degrees: number, radius: number) => {
+    const sign = Math.sign(degrees);
+    const sweep = (Math.abs(degrees) * Math.PI * radius) / 180;
+    const ease = Math.min(18, sweep * 0.7);
+    const length = sweep + ease;
+    const start = pen.arc;
+    walk(length, (along) => (sign / radius) * smoothstep(0, ease, along) * smoothstep(length, length - ease, along));
+    return { start: start + ease * 0.4, end: pen.arc - ease * 0.5, middle: start + length / 2, sign, radius };
+  };
+
+  walk(LEAD + LEAD_IN, () => 0);
+  for (const [degrees, radius, straight] of plan) {
+    bends.push(turn(degrees, radius));
+    walk(straight, () => 0);
+  }
+  walk(FINISH_STRAIGHT, () => 0);
+  const finishArc = pen.arc;
+  walk(60, () => 0);
+  if (Math.abs(pen.heading) > 0.01) turn((-pen.heading * 180) / Math.PI, 90);
+  walk(RUN_OFF, () => 0);
+  return { table, bends, finishArc };
+};
+
+const findNearest = (table: { x: number[] }) => {
+  const lowX = Math.min(...table.x) - SIDE_ROOM;
+  const columns = Math.ceil((Math.max(...table.x) + SIDE_ROOM - lowX) / CELL);
+  const rows = Math.ceil((table.x.length * Z_STEP) / CELL);
+  const nearest = new Float32Array(columns * rows);
+  const xAt = (z: number) => table.x[Math.max(0, Math.min(table.x.length - 1, Math.round((z + LEAD) / Z_STEP)))];
+
+  for (let cell = 0; cell < nearest.length; cell++) nearest[cell] = (Math.floor(cell / columns) + 0.5) * CELL - LEAD;
+  const visit = (cell: number, from: number[]) => {
+    const x = ((cell % columns) + 0.5) * CELL + lowX;
+    const z = (Math.floor(cell / columns) + 0.5) * CELL - LEAD;
+    let best = Math.hypot(xAt(nearest[cell]) - x, nearest[cell] - z);
+    for (const offset of from) {
+      const candidate = nearest[cell + offset];
+      if (candidate === undefined) continue;
+      const distance = Math.hypot(xAt(candidate) - x, candidate - z);
+      if (distance >= best) continue;
+      best = distance;
+      nearest[cell] = candidate;
+    }
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    for (let cell = 0; cell < nearest.length; cell++) visit(cell, [-1, -columns, -columns - 1, -columns + 1]);
+    for (let cell = nearest.length - 1; cell >= 0; cell--) visit(cell, [1, columns, columns + 1, columns - 1]);
+  }
+
+  return (x: number, z: number) => {
+    const column = Math.max(0, Math.min(columns - 1, Math.floor((x - lowX) / CELL)));
+    const row = Math.floor((z + LEAD) / CELL);
+    return row < 0 || row >= rows ? z : nearest[row * columns + column];
   };
 };
 
-export type RoadRow = ReturnType<typeof roadRow>;
+export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
+  const { table, bends, finishArc } = traceRoad(plan);
+  const nearestZ = findNearest(table);
+  const last = table.x.length - 2;
+  const elevations = table.arc.map((arc) => relief.climb * (15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)));
 
-export const roadOffset = (row: RoadRow, x: number) => (x - row.x) * row.cos;
+  const at = (z: number) => {
+    const place = (z + LEAD) / Z_STEP;
+    const index = Math.max(0, Math.min(last, Math.floor(place)));
+    const t = Math.max(0, Math.min(1, place - index));
+    const between = (values: number[]) => values[index] + (values[index + 1] - values[index]) * t;
+    const heading = between(table.heading);
+    const curvature = between(table.curvature);
+    return {
+      z,
+      x: between(table.x),
+      heading,
+      curvature,
+      cos: Math.cos(heading),
+      sin: Math.sin(heading),
+      arc: between(table.arc) + (place - index - t) * Z_STEP,
+      elevation: between(elevations),
+      camber: Math.max(-0.07, Math.min(0.07, curvature * 2.4)),
+    };
+  };
 
-export const terrainHeight = (row: RoadRow, offset: number, bankScale: number) => {
-  const x = row.x + offset / row.cos;
-  const { z } = row;
-  const away = Math.abs(offset);
+  const zAtArc = (arc: number) => {
+    let [low, high] = [0, last + 1];
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (table.arc[middle] <= arc) low = middle;
+      else high = middle;
+    }
+    const share = (arc - table.arc[low]) / (table.arc[high] - table.arc[low]);
+    return (low + share) * Z_STEP - LEAD;
+  };
 
-  const rut = -0.045 * Math.exp(-(((away - 0.8) / 0.26) ** 2));
-  const surface = row.elevation + row.camber * Math.max(-5, Math.min(5, offset)) + rut;
-  if (away < 3) return surface;
+  const locate = (x: number, z: number) => {
+    let row = at(nearestZ(x, z));
+    for (let step = 0; step < 4; step++) {
+      const along = (x - row.x) * row.sin + (z - row.z) * row.cos;
+      if (Math.abs(along) < 0.01) break;
+      const offset = (x - row.x) * row.cos - (z - row.z) * row.sin;
+      const move = (along * row.cos) / Math.max(0.4, 1 - row.curvature * offset);
+      row = at(row.z + Math.max(-10, Math.min(10, move)));
+    }
+    const offset = (x - row.x) * row.cos - (z - row.z) * row.sin;
+    return { row, offset, distance: Math.hypot(x - row.x, z - row.z) };
+  };
 
-  const lumps = 0.8 + 0.35 * noise(x / 2.6, z / 2.6) + 0.18 * noise(x / 0.9, z / 0.9);
-  const bank = 0.72 * lumps * smoothstep(3.5, 4.7, away) * (1 - 0.55 * smoothstep(5.2, 9, away));
-  const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, away);
-  const rolling = (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, away);
-  const hills = 60 * Math.max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, away);
+  const heightFrom = (place: ReturnType<typeof locate>, x: number, z: number, bankScale: number) => {
+    const { row, offset, distance } = place;
+    const hold = 1 - smoothstep(6, 16, distance);
+    const base = hold === 1 ? row.elevation : at(z).elevation;
+    const rut = -0.045 * Math.exp(-(((distance - 0.8) / 0.26) ** 2));
+    const surface = base + (row.elevation - base + row.camber * Math.max(-5, Math.min(5, offset)) + rut) * hold;
+    if (distance < 3) return surface;
 
-  return surface + bank * bankScale + drifts + rolling + hills;
+    const lumps = 0.8 + 0.35 * noise(x / 2.6, z / 2.6) + 0.18 * noise(x / 0.9, z / 0.9);
+    const bank = relief.bank * lumps * smoothstep(3.5, 4.7, distance) * (1 - 0.55 * smoothstep(5.2, 9, distance));
+    const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, distance);
+    const rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, distance);
+    const hills = relief.hills * Math.max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance);
+    if (relief.dunes === 0) return surface + bank * bankScale + drifts + rolling + hills;
+
+    const warp = 14 * noise(x / 60, z / 60 + 9);
+    const ridge = noise((x + warp) / 95, (z - x * 0.35) / 170 + 5);
+    const crest = 1 - Math.sqrt(ridge * ridge + 0.05 * smoothstep(40, 150, distance));
+    const dunes = relief.dunes * crest ** 4 * smoothstep(9, 85, distance);
+    return surface + bank * bankScale + drifts + rolling + hills + dunes;
+  };
+
+  const heightAt = (x: number, z: number, bankScale = 1) => heightFrom(locate(x, z), x, z, bankScale);
+
+  const place = (arc: number, offset: number) => {
+    const row = at(zAtArc(arc));
+    return { row, x: row.x + offset * row.cos, z: row.z - offset * row.sin };
+  };
+
+  return { at, zAtArc, locate, heightFrom, heightAt, place, bends, finishArc };
 };
 
-export const drivingHeight = (x: number, z: number) => {
-  const row = roadRow(z);
-  return terrainHeight(row, roadOffset(row, x), 0.4);
-};
+export type Road = ReturnType<typeof createRoad>;

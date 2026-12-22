@@ -4,7 +4,8 @@ import { Color, type Vector3 } from './engine/math';
 import { Mesh } from './engine/scene';
 import { Texture } from './engine/texture';
 import type { VehicleState } from './physics';
-import { roadOffset, roadRow, terrainHeight } from './road';
+import type { Road } from './road';
+import type { StageDefinition } from './stages';
 
 const SEGMENTS = 700;
 const SPACING = 0.3;
@@ -58,12 +59,12 @@ const createRibbon = (material: StandardMaterial) => {
   return { mesh, position, last: { x: 0, z: 0, isDown: false }, edge: [0, 0, 0, 0, 0, 0], next: 0 };
 };
 
-export const createTyreTracks = () => {
+export const createTyreTracks = (road: Road, look: StageDefinition['tracks']) => {
   const material = createMaterial({
     map: paintTread(),
-    color: new Color(0x9fb0c6),
+    color: new Color(...look.color),
     isTransparent: true,
-    opacity: 0.34,
+    opacity: look.opacity,
     writesDepth: false,
     roughness: 0.55,
     polygonOffset: -4,
@@ -83,8 +84,7 @@ export const createTyreTracks = () => {
       const distance = Math.hypot(moveX, moveZ);
       if (last.isDown && distance < SPACING) return;
 
-      const row = roadRow(wheel.z);
-      const height = terrainHeight(row, roadOffset(row, wheel.x), 1) - origin.y + 0.018;
+      const height = road.heightAt(wheel.x, wheel.z) - origin.y + 0.018;
       const sideX = (moveZ / (distance || 1)) * HALF_WIDTH;
       const sideZ = (-moveX / (distance || 1)) * HALF_WIDTH;
       const x = wheel.x - origin.x;

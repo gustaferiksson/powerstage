@@ -99,19 +99,38 @@ const paintTailLamp = () => {
   const { length, height, bottom } = TAIL;
   const lens = createSheet(length, height, [0, bottom]);
   const glow = createSheet(length, height, [0, bottom]);
-  glow.context.fillRect(0, bottom, length, height);
+  const relief = createSheet(length, height, [0, bottom]);
+  for (const { context: sheet } of [glow, relief]) sheet.fillRect(0, bottom, length, height);
   const { context } = lens;
   fill(context, TAIL_HOUSING, '#08090b');
   stroke(context, [...TAIL_HOUSING, TAIL_HOUSING[0]], { color: '#08090b', width: 0.012 });
-  fill(context, TAIL_LENS, blend(context, [0.03, 0.86, 0.3, 0.68], ['#a3070b', '#5c0306', '#a80a0d', '#4a0204']));
-  fill(glow.context, TAIL_LENS, blend(glow.context, [0.03, 0.86, 0.5, 0.72], ['#2e2e2e', '#1c1c1c', '#0c0c0c']));
+  fill(context, TAIL_LENS, blend(context, [0.03, 0.86, 0.3, 0.68], ['#7a0508', '#3a0204', '#820709', '#2e0103']));
+  fill(glow.context, TAIL_LENS, '#0d0d0d');
+  fill(relief.context, TAIL_LENS, '#8a8a8a');
+  context.save();
+  trace(context, TAIL_LENS);
+  context.clip();
+  for (const y of range(0.66, 0.87, 30)) stroke(context, [[0, y], [0.7, y]], { color: 'rgba(0,0,0,0.42)', width: 0.0022 });
+  context.restore();
   for (const line of [TAIL_BAR, TAIL_SPEAR]) {
-    for (const [width, color, light] of [[0.024, '#c20d0f', '#3c3c3c'], [0.015, '#e01a14', '#8a8a8a'], [0.007, '#ff4a30', '#ffffff']] as const) {
-      stroke(context, line, { color, width });
-      stroke(glow.context, line, { color: light, width });
+    stroke(context, line, { color: '#0b0102', width: 0.03 });
+    stroke(glow.context, line, { color: '#000000', width: 0.03 });
+    stroke(relief.context, line, { color: '#202020', width: 0.03 });
+    for (const { context: sheet } of [lens, glow, relief]) {
+      sheet.lineCap = 'butt';
+      sheet.setLineDash([0.0175, 0.0045]);
     }
+    stroke(context, line, { color: '#d8140f', width: 0.019 });
+    stroke(context, line, { color: '#ff6b4d', width: 0.007 });
+    stroke(glow.context, line, { color: '#7c7c7c', width: 0.019 });
+    stroke(glow.context, line, { color: '#ffffff', width: 0.007 });
+    stroke(relief.context, line, { color: '#ffffff', width: 0.019 });
+    for (const { context: sheet } of [lens, glow, relief]) sheet.setLineDash([]);
   }
-  stroke(context, [...TAIL_LENS, TAIL_LENS[0]], { color: '#2a0203', width: 0.004 });
+  for (const [width, color, height] of [[0.009, '#050506', '#000000'], [0.0022, '#c2433c', '#ffffff']] as const) {
+    stroke(context, [...TAIL_LENS, TAIL_LENS[0]], { color, width });
+    stroke(relief.context, [...TAIL_LENS, TAIL_LENS[0]], { color: height, width });
+  }
   for (const y of [0.732, 0.772]) {
     const block: Outline = [[0.032, y], [0.108 + (y - 0.732) * 0.4, y], [0.125 + (y - 0.732) * 0.3, y + 0.031], [0.032, y + 0.031]];
     fill(context, block, blend(context, [0.03, y, 0.05, y + 0.031], ['#4d545c', '#c3cad2', '#6d757e']));
@@ -122,7 +141,7 @@ const paintTailLamp = () => {
     for (const up of range(0, 0.031, 6)) stroke(context, [[0.03, y + up], [0.13, y + up]], { color: 'rgba(20,24,28,0.45)', width: 0.0012 });
     context.restore();
   }
-  return { map: new Texture(lens.canvas, { isSrgb: true, anisotropy: 8 }), glow: new Texture(glow.canvas, { anisotropy: 4 }) };
+  return { map: new Texture(lens.canvas, { isSrgb: true, anisotropy: 8 }), glow: new Texture(glow.canvas, { anisotropy: 4 }), relief: new Texture(relief.canvas, { anisotropy: 4 }) };
 };
 
 const soften = (rows: Vector3[][]) =>
@@ -180,6 +199,6 @@ export const createLamps = () => {
   const tail = paintTailLamp();
   const lens = { roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, alphaTest: 0.5, hasAlphaToCoverage: true };
   const front = createMaterial({ ...lens, map: headlight.map, emissive: new Color(0xdfeaff), emissiveMap: headlight.glow, emissiveIntensity: 1.6 });
-  const brakeLight = createMaterial({ ...lens, map: tail.map, emissive: new Color(0xff1408), emissiveMap: tail.glow });
+  const brakeLight = createMaterial({ ...lens, map: tail.map, bumpMap: tail.relief, bumpScale: 2, emissive: new Color(0xff1408), emissiveMap: tail.glow });
   return { meshes: [new Mesh(buildHeadlights(), front), new Mesh(buildTailLamps(), brakeLight)], brakeLight };
 };

@@ -1,4 +1,5 @@
-import { drivingHeight, roadOffset, roadRow, ROAD_HALF_WIDTH } from './road';
+import { type Road, ROAD_HALF_WIDTH } from './road';
+import type { StageDefinition } from './stages';
 import type { TreeCollider } from './trees';
 
 export const WHEEL_RADIUS = 0.325;
@@ -15,9 +16,8 @@ const DROOP = 0.13;
 const PEAK_POWER = 330000;
 const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 21000;
-const ROAD_GRIP = 0.97;
 const BRAKING_BITE = 0.35;
-const DEEP_SNOW_GRIP = 0.6;
+const BANK_FIRMNESS = 0.4;
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
 const IDLE_RPM = 2200;
@@ -33,7 +33,7 @@ const LAYOUT = [
 
 export type Controls = { throttle: number; brake: number; steer: number; handbrake: number };
 
-export const createVehicle = () => {
+export const createVehicle = (road: Road, surface: StageDefinition['grip']) => {
   const wheels = LAYOUT.map((layout) => ({
     ...layout,
     ground: 0,
@@ -56,9 +56,9 @@ export const createVehicle = () => {
   let leftover = 0;
 
   const placeOnRoad = (z: number) => {
-    const row = roadRow(z);
+    const row = road.at(z);
     Object.assign(state, {
-      x: row.x, z, y: drivingHeight(row.x, z) + 0.05, yaw: row.heading, pitch: 0, roll: 0,
+      x: row.x, z, y: road.heightAt(row.x, z, BANK_FIRMNESS) + 0.05, yaw: row.heading, pitch: 0, roll: 0,
       velocityX: 0, velocityY: 0, velocityZ: 0, yawRate: 0, pitchRate: 0, rollRate: 0,
       steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0, gear: 1, impact: 0,
     });
@@ -96,7 +96,7 @@ export const createVehicle = () => {
     for (const wheel of wheels) {
       wheel.x = state.x + sin * wheel.forward + cos * wheel.left;
       wheel.z = state.z + cos * wheel.forward - sin * wheel.left;
-      wheel.ground = drivingHeight(wheel.x, wheel.z);
+      wheel.ground = road.heightAt(wheel.x, wheel.z, BANK_FIRMNESS);
       const mount = state.y + wheel.left * state.roll - wheel.forward * state.pitch;
       const compression = Math.max(-DROOP, Math.min(0.3, STATIC_COMPRESSION + wheel.ground - mount));
       const compressionRate = (compression - wheel.compression) / STEP;
@@ -119,7 +119,7 @@ export const createVehicle = () => {
       const demand = drive * (wheel.isFront ? 0.23 : 0.27) - Math.sign(rolling) * Math.min(1, Math.abs(rolling)) * braking * (wheel.isFront ? 0.3 : 0.2);
 
       const spinTarget = isLocked ? 0 : rolling / WHEEL_RADIUS;
-      const excess = load > 0 ? Math.max(0, Math.abs(demand) / (load * ROAD_GRIP) - 0.8) : controls.throttle * 1.5;
+      const excess = load > 0 ? Math.max(0, Math.abs(demand) / (load * surface.road) - 0.8) : controls.throttle * 1.5;
       const wheelspin = isLocked ? 0 : Math.sign(demand) * Math.min(26, excess * 16);
       wheel.spin += (spinTarget + wheelspin) * STEP;
 
@@ -130,7 +130,7 @@ export const createVehicle = () => {
       contacts++;
 
       const away = Math.abs(state.offset);
-      const grip = (away > ROAD_HALF_WIDTH + 0.8 ? DEEP_SNOW_GRIP : ROAD_GRIP) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
+      const grip = (away > ROAD_HALF_WIDTH + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const wanted = isLocked
         ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.8, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.62 }
@@ -160,15 +160,14 @@ export const createVehicle = () => {
     for (const end of [1.7, -1.8]) {
       const x = state.x + sin * end;
       const z = state.z + cos * end;
-      const row = roadRow(z);
-      const offset = roadOffset(row, x);
+      const { row, offset } = road.locate(x, z);
       const depth = Math.abs(offset) - (ROAD_HALF_WIDTH - 0.75);
       if (depth <= 0 || contacts === 0) continue;
       const push = depth < 2.6 ? -Math.sign(offset) * Math.min(depth * 11000, 10500) : 0;
-      const outward = (state.velocityX * row.cos - state.velocityZ * Math.sin(row.heading)) * Math.sign(offset);
+      const outward = (state.velocityX * row.cos - state.velocityZ * row.sin) * Math.sign(offset);
       const cushion = depth < 2.6 ? -Math.sign(offset) * Math.max(0, outward) * 1500 : 0;
       const forceX = (push + cushion) * row.cos;
-      const forceZ = -(push + cushion) * Math.sin(row.heading);
+      const forceZ = -(push + cushion) * row.sin;
       const plough = Math.min(1.6, depth) * 210;
       const endForward = forceX * sin + forceZ * cos - forward * plough;
       const endLeft = forceX * cos - forceZ * sin - lateral * plough;
@@ -249,7 +248,7 @@ export const createVehicle = () => {
     state.impact = 0;
     leftover = Math.min(0.1, leftover + delta);
     while (leftover >= STEP) {
-      state.offset = roadOffset(roadRow(state.z), state.x);
+      state.offset = road.locate(state.x, state.z).offset;
       integrate(controls);
       leftover -= STEP;
     }

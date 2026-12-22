@@ -3,7 +3,7 @@ import { createMaterial } from '../engine/material';
 import { Color } from '../engine/math';
 import { Group, Mesh } from '../engine/scene';
 import type { Texture } from '../engine/texture';
-import { noise, roadRow } from '../road';
+import { noise } from '../road';
 import { randomFrom, type TreeCollider } from '../trees';
 import { paintTexture, projectMetreUvs, type Site } from './shared';
 
@@ -252,7 +252,9 @@ export const createCottages = (grain: Texture) => {
       const z = site.startZ + 8 + random() * 24;
       const corners = [[0, 0], [-4.5, -3.5], [4.5, -3.5], [-4.5, 3.5], [4.5, 3.5]].map(([along, out]) => ({ z: z + along, offset: offset + out }));
       if (corners.some((corner) => site.forestDensity(corner.z, corner.offset) > 0.05)) continue;
-      const heights = corners.map((corner) => site.placeAt(corner.z, corner.offset).y);
+      const footprint = corners.map((corner) => site.placeAt(corner.z, corner.offset));
+      if (footprint.some((corner) => site.clearance(corner) < 13)) continue;
+      const heights = footprint.map(({ y }) => y);
       if (Math.max(...heights) - Math.min(...heights) > 1.3) continue;
       return { side, z, offset, floor: heights.reduce((sum, height) => sum + height, 0) / heights.length };
     }
@@ -264,7 +266,7 @@ export const createCottages = (grain: Texture) => {
     if (!plot) return [];
     const cottage = new Group();
     cottage.name = 'cottage';
-    const { heading } = roadRow(plot.z);
+    const { heading } = site.road.at(plot.z);
     cottage.position.copy(site.placeAt(plot.z, plot.offset));
     cottage.position.y = plot.floor + 0.05;
     cottage.rotation.y = heading - (plot.side * Math.PI) / 2 + 0.3 * Math.sin(site.index * 7.3);

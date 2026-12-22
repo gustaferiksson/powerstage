@@ -167,6 +167,7 @@ export const createAudio = () => {
   let lastCalled = 0;
 
   const start = () => {
+    lastCalled = 0;
     context ??= new AudioContext();
     graph ??= createGraph(context);
     void context.resume();

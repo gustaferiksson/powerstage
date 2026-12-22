@@ -39,6 +39,23 @@ const SECTIONS = [
   [...ARCH, 92, 81, 70, 57, 46, 41, 36, 32, 29, 26, 25, 24, 23, 22, 22, 22],
   [112, 105, 100, 97, 92, 84, 76, 72, 58, 46, 40, 35, 30, 27, 24, 22, 21, 20, 19, 19, 18, 18],
 ];
+const EASING = [0.0625, 0.25, 0.375, 0.25, 0.0625];
+const easeAt = (values: number[], index: number) => {
+  const last = values.length - 1;
+  if (index === 0 || index === last) return values[index];
+  return EASING.reduce((sum, weight, step) => {
+    const at = index + step - 2;
+    if (at < 0) return sum + weight * (2 * values[0] - values[-at]);
+    return sum + weight * (at > last ? 2 * values[last] - values[2 * last - at] : values[at]);
+  }, 0);
+};
+const ROOF_COLUMN = 12;
+const smoothRoof = (sections: number[][]) =>
+  sections.map((section, row) => section.map((radius, column) => (column < ROOF_COLUMN ? radius : easeAt(sections.map((other) => other[column]), row))));
+const SURFACE = smoothRoof(smoothRoof(smoothRoof(SECTIONS))).map((section) => {
+  const mirrored = [...section, ...section.slice(0, -1).toReversed()];
+  return section.map((radius, column) => (column < ROOF_COLUMN + 3 ? radius : easeAt(mirrored, column)));
+});
 const LAST_Z = FIRST_Z + (SECTIONS.length - 1) * Z_STEP;
 
 const FACE_COLUMNS = [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98];
@@ -92,7 +109,7 @@ const faceDepth = (face: typeof NOSE, x: number, y: number) => {
 const shellPoint = (degrees: number, z: number, inset: number) => {
   const angle = (Math.min(degrees, 180 - degrees) * Math.PI) / 180;
   const column = (Math.min(degrees, 180 - degrees) - FIRST_ANGLE) / ANGLE_STEP;
-  const radius = spline(SECTIONS.map((section) => spline(section, column)), (z - FIRST_Z) / Z_STEP) / 100 - inset;
+  const radius = spline(SURFACE.map((section) => spline(section, column)), (z - FIRST_Z) / Z_STEP) / 100 - inset;
   const reach = angle < 0 ? Math.min(radius, AXIS_HEIGHT / -Math.sin(angle)) : radius;
   const side = degrees > 90 ? -1 : 1;
   return new Vector3(side * Math.cos(angle) * reach, AXIS_HEIGHT + Math.sin(angle) * reach, z);

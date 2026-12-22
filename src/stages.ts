@@ -1,0 +1,78 @@
+import sandSkyUrl from './assets/sand-sky.jpg';
+import snowSkyUrl from './assets/sky.jpg';
+import type { RoadPlan } from './road';
+
+type Shade = [number, number, number];
+
+export type StageDefinition = {
+  name: string;
+  road: RoadPlan;
+  grip: { road: number; loose: number };
+  sky: {
+    url: string;
+    sunElevation: number;
+    sunAzimuthInPanorama: number;
+    intensity: number;
+    ambient: Shade;
+    sun: Shade;
+    fog: { color: Shade; sunTint: Shade; density: number };
+  };
+  spray: { shade: Shade; sunlit: Shade; floating: number };
+  tracks: { color: Shade; opacity: number };
+};
+
+export const STAGES = {
+  snow: {
+    name: 'Winter Forest',
+    road: {
+      relief: { climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0 },
+      bends: [
+        [35, 60, 40], [-70, 38, 30], [85, 24, 50], [-40, 70, 25], [-60, 30, 20], [105, 18, 60], [-35, 90, 30], [-45, 45, 15],
+        [60, 32, 15], [-75, 28, 15], [50, 50, 90], [45, 55, 20], [-110, 17, 45], [40, 80, 20], [65, 35, 10], [-65, 35, 10],
+        [-40, 60, 60], [115, 20, 30], [-50, 40, 10], [30, 70, 40], [-90, 22, 25], [45, 60, 10], [55, 38, 10], [-60, 33, 10],
+        [-45, 48, 70], [60, 75, 20], [50, 26, 15], [-105, 19, 50], [95, 27, 20], [-35, 110, 60], [-60, 42, 20], [100, 21, 40],
+        [-50, 45, 10], [40, 40, 10], [-85, 25, 30], [30, 100, 80], [55, 36, 12], [-60, 30, 12], [65, 34, 25], [-50, 80, 30],
+      ],
+    },
+    grip: { road: 0.97, loose: 0.6 },
+    sky: {
+      url: snowSkyUrl,
+      sunElevation: 18.4,
+      sunAzimuthInPanorama: 0.6409,
+      intensity: 3,
+      ambient: [0.052, 0.082, 0.15],
+      sun: [6, 5.16, 4.08],
+      fog: { color: [0.42, 0.56, 0.78], sunTint: [2.3, 2.1, 1.85], density: 0.0021 },
+    },
+    spray: { shade: [0.72, 0.84, 1.04], sunlit: [1, 0.86, 0.68], floating: 1 },
+    tracks: { color: [0.347, 0.434, 0.565], opacity: 0.34 },
+  },
+  sand: {
+    name: 'Desert Dunes',
+    road: {
+      relief: { climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17 },
+      bends: [
+        [-40, 90, 60], [75, 50, 40], [-90, 40, 30], [110, 22, 80], [-55, 120, 30], [-50, 36, 15], [70, 30, 15], [-70, 30, 15],
+        [60, 34, 20], [45, 100, 100], [-115, 18, 40], [60, 70, 20], [55, 45, 60], [-80, 55, 20], [-35, 28, 25], [120, 20, 70],
+        [-60, 140, 50], [-55, 32, 10], [65, 32, 10], [-65, 32, 10], [65, 32, 40], [45, 60, 30], [-60, 95, 30], [-50, 25, 20],
+        [110, 24, 60], [-40, 60, 10], [-70, 38, 30], [55, 110, 80], [60, 30, 20], [-120, 16, 50], [60, 80, 40], [50, 28, 12],
+        [-65, 34, 12], [-40, 70, 90], [100, 26, 30], [-45, 60, 40],
+      ],
+    },
+    grip: { road: 0.9, loose: 0.52 },
+    sky: {
+      url: sandSkyUrl,
+      sunElevation: 46.5,
+      sunAzimuthInPanorama: 0.6785,
+      intensity: 5.5,
+      ambient: [0.09, 0.08, 0.085],
+      sun: [6.6, 5.9, 4.7],
+      fog: { color: [0.74, 0.66, 0.58], sunTint: [1.7, 1.45, 1.1], density: 0.0013 },
+    },
+    spray: { shade: [0.62, 0.42, 0.26], sunlit: [0.62, 0.45, 0.28], floating: 0.16 },
+    tracks: { color: [0.2, 0.12, 0.065], opacity: 0.3 },
+  },
+} satisfies Record<string, StageDefinition>;
+
+export type StageId = keyof typeof STAGES;
+export const STAGE_IDS = ['snow', 'sand'] as const satisfies StageId[];

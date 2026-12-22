@@ -5,7 +5,7 @@ import { Group, InstancedMesh } from './engine/scene';
 import { loadImage, Texture } from './engine/texture';
 import barkUrl from './assets/bark.jpg';
 import twigUrl from './assets/fir-twig.webp';
-import { noise, roadRow, smoothstep, terrainHeight } from './road';
+import { noise, type Road, smoothstep } from './road';
 import { CHUNK_LENGTH } from './terrain';
 
 const TWIGS = [
@@ -20,7 +20,6 @@ const DETAIL_DISTANCE = 80;
 const SPARSE_DISTANCE = 230;
 
 export type TreeCollider = { x: number; z: number; radius: number };
-export type Forest = Awaited<ReturnType<typeof createForest>>;
 
 export const forestDensityAt = (x: number, z: number) =>
   noise(x / 85 + 40, z / 85) + 0.45 * noise(x / 24, z / 24) + 0.42;
@@ -148,7 +147,7 @@ const SPECIES = [
   { seed: 37, slenderness: 0.14 },
 ];
 
-export const createForest = async () => {
+export const createForest = async (road: Road) => {
   const [twigs, barkImage] = await Promise.all([loadImage(twigUrl), loadImage(barkUrl)]);
   const bark = new Texture(barkImage, { isSrgb: true, isRepeating: true, repeat: [1, 7] });
 
@@ -182,7 +181,7 @@ export const createForest = async () => {
   const createForestChunk = (index: number) => {
     const random = randomFrom(index * 7919 + 13);
     const startZ = index * CHUNK_LENGTH;
-    const originX = roadRow(startZ).x;
+    const originX = road.at(startZ).x;
     const group = new Group();
     group.position.set(originX, 0, startZ);
     const colliders: TreeCollider[] = [];
@@ -198,23 +197,24 @@ export const createForest = async () => {
       const kind = Math.floor(random() * SPECIES.length);
       const size = random();
       const spin = random() * Math.PI * 2;
-      const row = roadRow(z);
-      const x = row.x + offset / row.cos;
+      const x = road.at(z).x + offset * 1.25;
+      const place = road.locate(x, z);
+      if (place.distance < 7.2) continue;
       if (forestDensityAt(x, z) < random() * 0.6) continue;
 
-      const edge = smoothstep(7, 20, Math.abs(offset));
+      const edge = smoothstep(7, 20, place.distance);
       const height = (3.2 + size * size * 5) * (1 - edge) + (8.5 + size * 11) * edge;
       const girth = height * (0.9 + random() * 0.35);
       const lean = new Quaternion().setFromAxisAngle(new Vector3(Math.cos(spin * 3), 0, Math.sin(spin * 3)), random() * 0.05);
       const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spin).premultiply(lean);
       const matrix = new Matrix4().compose(
-        new Vector3(x - originX, terrainHeight(row, offset, 1) - 0.25, z - startZ),
+        new Vector3(x - originX, road.heightFrom(place, x, z, 1) - 0.25, z - startZ),
         rotation,
         new Vector3(girth, height, girth),
       );
       if (isNear) near[kind].push(matrix);
       else far[kind].push(matrix);
-      if (Math.abs(offset) < 30) colliders.push({ x, z, radius: 0.12 + height * 0.012 });
+      if (place.distance < 30) colliders.push({ x, z, radius: 0.12 + height * 0.012 });
     }
 
     const plant = (matrices: Matrix4[], geometry: BufferGeometry, material: StandardMaterial) => {
@@ -254,5 +254,5 @@ export const createForest = async () => {
     return { group, colliders, setDistance, dispose };
   };
 
-  return { createForestChunk };
+  return { createChunk: createForestChunk };
 };
