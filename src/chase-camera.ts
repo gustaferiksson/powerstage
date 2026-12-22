@@ -1,4 +1,5 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera } from './engine/camera';
+import { Vector3 } from './engine/math';
 import type { VehicleState } from './physics';
 import { roadOffset, roadRow, terrainHeight } from './road';
 
@@ -11,7 +12,7 @@ const CHASE = {
 };
 
 export const createChaseCamera = () => {
-  const camera = new PerspectiveCamera(55, 1, 0.12, 6000);
+  const camera = new PerspectiveCamera(0.12, 6000);
   const trackside = new Vector3();
   let heading = 0;
   let elevation = 0;
@@ -92,9 +93,8 @@ export const createChaseCamera = () => {
     }
 
     camera.fov = fov;
-    if (view === 'orbit') camera.setViewOffset(camera.aspect, 1, -0.17 * camera.aspect, 0.1, camera.aspect, 1);
-    else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
+    camera.viewShift = view === 'orbit' ? { x: -0.17, y: 0.1 } : { x: 0, y: 0 };
+    camera.update();
   };
 
   return { camera, update };

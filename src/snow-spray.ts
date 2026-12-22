@@ -1,13 +1,8 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  DynamicDrawUsage,
-  NormalBlending,
-  Points,
-  ShaderMaterial,
-  Vector3,
-} from 'three';
+import { BufferAttribute, BufferGeometry } from './engine/geometry';
+import type { PointsMaterial } from './engine/material';
+import { Vector3 } from './engine/math';
+import { Points } from './engine/scene';
+import { Texture } from './engine/texture';
 import type { VehicleState } from './physics';
 import { SUN_DIRECTION } from './sky';
 
@@ -16,9 +11,13 @@ const FLAKE_COUNT = 1400;
 const FLAKE_BOX = 36;
 
 const vertexShader = `
+  attribute vec3 position;
   attribute float size;
   attribute float opacity;
   attribute float ground;
+  uniform mat4 modelMatrix;
+  uniform mat4 viewMatrix;
+  uniform mat4 projectionMatrix;
   uniform float pixelScale;
   varying float vOpacity;
   varying vec3 vView;
@@ -29,7 +28,7 @@ const vertexShader = `
     vLift = position.y - ground;
     vSize = size;
     vSpin = float( gl_VertexID ) * 2.4;
-    vec4 viewPosition = modelViewMatrix * vec4( position, 1.0 );
+    vec4 viewPosition = viewMatrix * modelMatrix * vec4( position, 1.0 );
     vOpacity = opacity * smoothstep( 0.4, 1.6, - viewPosition.z );
     vView = transpose( mat3( viewMatrix ) ) * viewPosition.xyz;
     gl_PointSize = min( size * pixelScale / max( 0.1, - viewPosition.z ), 420.0 );
@@ -75,30 +74,22 @@ const paintPuff = () => {
     context.fillStyle = gradient;
     context.fillRect(0, 0, 256, 256);
   }
-  return new CanvasTexture(canvas);
+  return new Texture(canvas);
 };
 const puff = paintPuff();
 
 const createParticles = (count: number) => {
   const geometry = new BufferGeometry();
-  const position = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
-  const size = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
-  const opacity = new BufferAttribute(new Float32Array(count), 1).setUsage(DynamicDrawUsage);
-  const ground = new BufferAttribute(new Float32Array(count).fill(-1e6), 1).setUsage(DynamicDrawUsage);
+  const position = new BufferAttribute(new Float32Array(count * 3), 3).makeDynamic();
+  const size = new BufferAttribute(new Float32Array(count), 1).makeDynamic();
+  const opacity = new BufferAttribute(new Float32Array(count), 1).makeDynamic();
+  const ground = new BufferAttribute(new Float32Array(count).fill(-1e6), 1).makeDynamic();
   geometry.setAttribute('ground', ground);
   geometry.setAttribute('position', position);
   geometry.setAttribute('size', size);
   geometry.setAttribute('opacity', opacity);
-  const material = new ShaderMaterial({
-    vertexShader,
-    fragmentShader,
-    uniforms: { sunDirection: { value: SUN_DIRECTION }, pixelScale: { value: 900 }, puff: { value: puff } },
-    transparent: true,
-    depthWrite: false,
-    blending: NormalBlending,
-  });
+  const material = { kind: 'points', vertexShader, fragmentShader, uniforms: { sunDirection: SUN_DIRECTION, pixelScale: 900, puff } } satisfies PointsMaterial;
   const points = new Points(geometry, material);
-  points.frustumCulled = false;
   return { points, position, ground, size, opacity, material };
 };
 
@@ -196,7 +187,7 @@ export const createSnowSpray = () => {
       position.needsUpdate = true;
       size.needsUpdate = true;
       opacity.needsUpdate = true;
-      material.uniforms.pixelScale.value = pixelScale;
+      material.uniforms.pixelScale = pixelScale;
     }
   };
 

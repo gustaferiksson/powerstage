@@ -1,13 +1,7 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Mesh,
-  MeshStandardMaterial,
-  RepeatWrapping,
-  SRGBColorSpace,
-  type Texture,
-  TextureLoader,
-} from 'three';
+import { BufferAttribute, BufferGeometry } from './engine/geometry';
+import { createMaterial, type StandardMaterial } from './engine/material';
+import { Mesh } from './engine/scene';
+import { loadImage, Texture } from './engine/texture';
 import snowColorUrl from './assets/snow-color.webp';
 import snowNormalUrl from './assets/snow-normal.webp';
 import { roadRow, terrainHeight } from './road';
@@ -36,35 +30,23 @@ for (let row = 0; row < ROWS; row++) {
 const sharedIndex = new BufferAttribute(new Uint32Array(indices), 1);
 
 export const createTerrainMaterial = async (anisotropy: number) => {
-  const loader = new TextureLoader();
-  const [snowColor, snowNormal] = await Promise.all([
-    loader.loadAsync(snowColorUrl),
-    loader.loadAsync(snowNormalUrl),
-  ]);
-  const prepare = (texture: Texture) => {
-    texture.wrapS = RepeatWrapping;
-    texture.wrapT = RepeatWrapping;
-    texture.anisotropy = anisotropy;
-  };
-  prepare(snowColor);
-  prepare(snowNormal);
-  snowColor.colorSpace = SRGBColorSpace;
+  const [colorImage, normalImage] = await Promise.all([loadImage(snowColorUrl), loadImage(snowNormalUrl)]);
+  const snowColor = new Texture(colorImage, { isSrgb: true, isRepeating: true, anisotropy });
+  const snowNormal = new Texture(normalImage, { isRepeating: true, anisotropy });
 
-  const material = new MeshStandardMaterial({ roughness: 0.85, envMapIntensity: 1 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.snowColor = { value: snowColor };
-    shader.uniforms.snowNormal = { value: snowNormal };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+  return createMaterial({
+    roughness: 0.85,
+    hooks: {
+      uniforms: { snowColor, snowNormal },
+      vertexDeclarations: `
         attribute float roadOffset;
         attribute vec2 ground;
         varying float vRoadOffset;
-        varying vec2 vGround;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        varying vec2 vGround;`,
+      vertex: `
         vRoadOffset = roadOffset;
-        vGround = ground;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+        vGround = ground;`,
+      declarations: `
         uniform sampler2D snowColor;
         uniform sampler2D snowNormal;
         varying float vRoadOffset;
@@ -74,8 +56,8 @@ export const createTerrainMaterial = async (anisotropy: number) => {
         vec3 hash3( vec2 p ) {
           vec3 q = vec3( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ), dot( p, vec2( 419.2, 371.9 ) ) );
           return fract( sin( q ) * 43758.5453 );
-        }`)
-      .replace('#include <map_fragment>', `
+        }`,
+      albedo: `
         float away = abs( vRoadOffset );
         float wobble = texture2D( snowColor, vGround / 24.0 ).r;
         packedSnow = 1.0 - smoothstep( 3.2, 4.0, away + ( wobble - 0.45 ) * 1.6 );
@@ -91,33 +73,32 @@ export const createTerrainMaterial = async (anisotropy: number) => {
         vec3 roadSnow = vec3( 0.74, 0.78, 0.84 ) * mix( 1.0, ( streaks * 0.5 + streaksFine * 0.5 ) / 0.42, 0.6 );
         vec3 ice = vec3( 0.36, 0.43, 0.52 ) * mix( 1.0, streaksFine / 0.42, 0.7 );
         diffuseColor.rgb = min( mix( mix( freshSnow, roadSnow, packedSnow ), ice, iceAmount * 0.92 ), vec3( 0.95 ) );
-      `)
-      .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = mix( mix( 0.9, 0.68, packedSnow ), 0.3, iceAmount * 0.8 );
-      `)
-      .replace('#include <normal_fragment_maps>', `
+      `,
+      roughness: `
+        roughnessFactor = mix( mix( 0.9, 0.68, packedSnow ), 0.3, iceAmount * 0.8 );
+      `,
+      normal: `
         vec2 bump = ( texture2D( snowNormal, vGround / 3.0 ).xy - 0.5 ) * 1.5
           + ( texture2D( snowNormal, vGround / 0.75 ).xy - 0.5 ) * 0.7
           + ( texture2D( snowNormal, vGround / 20.0 ).xy - 0.5 ) * 1.1;
         vec2 streakBump = ( texture2D( snowNormal, vec2( vRoadOffset / 1.1, vGround.y / 11.0 ) ).xy - 0.5 ) * vec2( 2.4, 0.35 );
         bump = mix( bump, streakBump + bump * 0.35, packedSnow );
         normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz * 0.62 );
-      `)
-      .replace('#include <opaque_fragment>', `
+      `,
+      light: `
         float nearness = 1.0 - smoothstep( 4.0, 26.0, length( vViewPosition ) );
         if ( nearness > 0.0 ) {
           vec3 crystal = hash3( floor( vGround * 240.0 ) );
           vec3 facet = normalize( crystal - 0.5 + normal * 0.6 );
-          float glint = pow( max( dot( facet, normalize( normalize( vViewPosition ) + directionalLights[ 0 ].direction ) ), 0.0 ), 260.0 );
-          outgoingLight += reflectedLight.directDiffuse * glint * 22.0 * nearness * ( 1.0 - packedSnow * 0.7 );
+          float glint = pow( max( dot( facet, normalize( normalize( vViewPosition ) + sunDirection ) ), 0.0 ), 260.0 );
+          outgoingLight += directDiffuse * glint * 22.0 * nearness * ( 1.0 - packedSnow * 0.7 );
         }
-        #include <opaque_fragment>
-      `);
-  };
-  return material;
+      `,
+    },
+  });
 };
 
-export const createTerrainChunk = (index: number, material: MeshStandardMaterial) => {
+export const createTerrainChunk = (index: number, material: StandardMaterial) => {
   const startZ = index * CHUNK_LENGTH;
   const originX = roadRow(startZ).x;
   const width = columns.length;

@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group } from './engine/scene';
 import { createRoadsideChunk } from './roadside';
 import { createScenery } from './scenery';
 import { CHUNK_LENGTH, createTerrainChunk, createTerrainMaterial } from './terrain';
@@ -26,7 +26,7 @@ export const createWorld = async (anisotropy: number) => {
       roadside.dispose();
       sights.dispose();
     };
-    const boulders = sights.group.getObjectByName('boulders');
+    const boulders = sights.group.children.find((object) => object.name === 'boulders');
     const setDistance = (distance: number) => {
       trees.setDistance(distance);
       if (boulders) boulders.visible = distance < BOULDER_DISTANCE;

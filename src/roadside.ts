@@ -1,16 +1,8 @@
-import {
-  BoxGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-  Vector3,
-} from 'three';
+import { createBox, createCylinder, createPlane } from './engine/geometry';
+import { createMaterial, type StandardMaterial } from './engine/material';
+import { Color, Matrix4, Vector3 } from './engine/math';
+import { Group, InstancedMesh, Mesh } from './engine/scene';
+import { Texture } from './engine/texture';
 import { roadCurvature, roadRow, terrainHeight } from './road';
 import { CHUNK_LENGTH } from './terrain';
 
@@ -18,13 +10,13 @@ const POLE_SPACING = 20;
 const BOARD_SPACING = 1000;
 const SHARP_CURVATURE = 1 / 62;
 
-const poleGeometry = new CylinderGeometry(0.022, 0.022, 1.7, 6);
-const bandGeometry = new CylinderGeometry(0.025, 0.025, 0.22, 6);
-const poleMaterial = new MeshStandardMaterial({ color: 0xe23a12, roughness: 0.6 });
-const bandMaterial = new MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 });
-const boardGeometry = new PlaneGeometry(1.5, 0.75);
-const postGeometry = new BoxGeometry(0.07, 1.7, 0.07);
-const postMaterial = new MeshStandardMaterial({ color: 0x6d5840, roughness: 0.9 });
+const poleGeometry = createCylinder({ top: 0.022, bottom: 0.022, height: 1.7, sides: 6 });
+const bandGeometry = createCylinder({ top: 0.025, bottom: 0.025, height: 0.22, sides: 6 });
+const poleMaterial = createMaterial({ color: new Color(0xe23a12), roughness: 0.6 });
+const bandMaterial = createMaterial({ color: new Color(0xf4f6f8), roughness: 0.35 });
+const boardGeometry = createPlane({ width: 1.5, height: 0.75 });
+const postGeometry = createBox(0.07, 1.7, 0.07);
+const postMaterial = createMaterial({ color: new Color(0x6d5840), roughness: 0.9 });
 
 const paintSign = (paint: (context: CanvasRenderingContext2D) => void) => {
   const canvas = document.createElement('canvas');
@@ -33,10 +25,7 @@ const paintSign = (paint: (context: CanvasRenderingContext2D) => void) => {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
   paint(context);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return new MeshStandardMaterial({ map: texture, roughness: 0.55 });
+  return createMaterial({ map: new Texture(canvas, { isSrgb: true, anisotropy: 8 }), roughness: 0.55 });
 };
 
 const paintChevrons = (context: CanvasRenderingContext2D, direction: 1 | -1) => {
@@ -73,16 +62,13 @@ export const createRoadsideChunk = (index: number) => {
   for (let z = startZ; z < startZ + CHUNK_LENGTH; z += POLE_SPACING) {
     polePositions.push(placeAt(z, -4.75, 0.55), placeAt(z, 4.75, 0.55));
   }
-  const poles = new InstancedMesh(poleGeometry, poleMaterial, polePositions.length);
-  const bands = new InstancedMesh(bandGeometry, bandMaterial, polePositions.length);
-  polePositions.forEach((position, instance) => {
-    poles.setMatrixAt(instance, new Matrix4().setPosition(position));
-    bands.setMatrixAt(instance, new Matrix4().setPosition(position.x, position.y + 0.6, position.z));
-  });
+  const placeAll = (lift: number) => polePositions.map(({ x, y, z }) => new Matrix4().makeTranslation(x, y + lift, z));
+  const poles = new InstancedMesh(poleGeometry, poleMaterial, { matrices: placeAll(0) });
+  const bands = new InstancedMesh(bandGeometry, bandMaterial, { matrices: placeAll(0.6) });
   poles.castShadow = true;
   group.add(poles, bands);
 
-  const placeBoard = (z: number, offset: number, material: MeshStandardMaterial) => {
+  const placeBoard = (z: number, offset: number, material: StandardMaterial) => {
     const board = new Mesh(boardGeometry, material);
     const post = new Mesh(postGeometry, postMaterial);
     board.position.copy(placeAt(z, offset, 1.35));
@@ -121,7 +107,6 @@ export const createRoadsideChunk = (index: number) => {
     poles.dispose();
     bands.dispose();
     distanceBoard.map?.dispose();
-    distanceBoard.dispose();
   };
   return { group, dispose };
 };

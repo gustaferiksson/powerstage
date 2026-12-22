@@ -1,4 +1,5 @@
-import { Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { Color } from './engine/math';
+import { Group } from './engine/scene';
 import carUrl from './assets/yaris-rally1.glb' with { type: 'file' };
 import { loadModel } from './load-model';
 import { WHEEL_RADIUS } from './physics';
@@ -13,39 +14,31 @@ export const createCar = async () => {
   const root = new Group();
   const body = new Group();
   root.add(body);
-  body.add(model);
-  model.position.set(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
-  root.updateMatrixWorld(true);
+  for (const mesh of model.flatMap(({ meshes }) => meshes)) {
+    mesh.receiveShadow = true;
+    mesh.castShadow = !mesh.material.isTransparent;
+  }
 
-  const hubs: Object3D[] = [];
-  model.traverse((node) => {
-    if (node.name.startsWith('wheel_lfchild')) hubs.push(node);
-    if (!(node instanceof Mesh)) return;
-    node.receiveShadow = true;
-    node.castShadow = !node.material.transparent;
-  });
-
-  const mountWheel = (isLeft: boolean, isFront: boolean): CarWheel => {
-    const hub = hubs.find((node) => {
-      const { x, z } = node.getWorldPosition(new Vector3());
-      return x > 0 === isLeft && z > 0 === isFront;
-    });
+  const mountWheel = (name: string): CarWheel => {
+    const hub = model.find(({ group }) => group.name === name);
     if (!hub) throw new Error('Car model is missing a wheel');
     const steer = new Group();
     const spin = new Group();
-    hub.getWorldPosition(steer.position);
+    const { x, y, z } = hub.group.position;
+    steer.position.set(x, y + WHEEL_RADIUS - HUB_HEIGHT, z - WHEELBASE_CENTRE);
+    spin.add(...hub.meshes);
     steer.add(spin);
     root.add(steer);
-    steer.updateMatrixWorld(true);
-    spin.attach(hub);
     return { steer, spin };
   };
-  const wheels = { fl: mountWheel(true, true), fr: mountWheel(false, true), rl: mountWheel(true, false), rr: mountWheel(false, false) };
+  const wheels = { fl: mountWheel('wheel_fl'), fr: mountWheel('wheel_fr'), rl: mountWheel('wheel_rl'), rr: mountWheel('wheel_rr') };
 
-  const lamps = model.getObjectsByProperty('isMesh', true).find((node) => node instanceof Mesh && node.material.name === 'yaris_rally1_23_external');
-  if (!(lamps instanceof Mesh) || !(lamps.material instanceof MeshStandardMaterial)) throw new Error('Car model is missing its tail lights');
-  const brakeLight = lamps.material;
-  brakeLight.emissive.set(0xff1408);
+  const shell = model.find(({ group }) => group.name === 'body');
+  const brakeLight = shell?.meshes.find(({ material }) => material.name === 'yaris_rally1_23_external')?.material;
+  if (!shell || !brakeLight) throw new Error('Car model is missing its tail lights');
+  shell.group.position.set(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
+  body.add(shell.group);
+  brakeLight.emissive = new Color(0xff1408);
   brakeLight.emissiveMap = brakeLight.map;
 
   return { root, body, wheels, brakeLight };

@@ -1,4 +1,5 @@
-import { InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from '../engine/math';
+import { InstancedMesh } from '../engine/scene';
 import boulderUrl from '../assets/boulder.glb' with { type: 'file' };
 import { loadModel } from '../load-model';
 import { randomFrom, type TreeCollider } from '../trees';
@@ -7,33 +8,23 @@ import type { Site } from './shared';
 const SNOW_LINE = 0.24;
 
 export const createBoulders = async () => {
-  const model = await loadModel(boulderUrl);
-  const rock = model.getObjectByProperty('isMesh', true);
-  if (!(rock instanceof Mesh) || !(rock.material instanceof MeshStandardMaterial)) throw new Error('Unexpected rock model');
+  const [model] = await loadModel(boulderUrl);
+  const { geometry, material } = model.meshes[0];
+  const { min, max } = geometry.boundingBox();
+  geometry.translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2);
+  geometry.scale(1 / (max.z - min.z));
 
-  const { geometry, material } = rock;
-  geometry.deleteAttribute('color');
-  geometry.computeBoundingBox();
-  const bounds = geometry.boundingBox;
-  if (!bounds) throw new Error('Rock model has no bounds');
-  const length = bounds.max.z - bounds.min.z;
-  geometry.translate(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
-  geometry.scale(1 / length, 1 / length, 1 / length);
-
-  material.vertexColors = false;
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vRock;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  material.hooks = {
+    vertexDeclarations: `
+        varying vec3 vRock;`,
+    vertex: `
         vRock = position;
-        transformed += normal * 0.03 * smoothstep( 0.35, 0.8, normal.y );`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vRock;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec3 rockUp = inverseTransformDirection( normal, viewMatrix );
-        vec3 smoothUp = inverseTransformDirection( nonPerturbedNormal, viewMatrix );
+        transformed += normal * 0.03 * smoothstep( 0.35, 0.8, normal.y );`,
+    declarations: `
+        varying vec3 vRock;`,
+    normal: `
+        vec3 rockUp = toWorld( normal );
+        vec3 smoothUp = toWorld( smoothNormal );
         float patchy = texture2D( map, vRock.xz * 1.1 + vRock.y * 0.7 ).g + texture2D( map, vRock.zx * 3.7 + vRock.y * 2.1 ).g * 0.6;
         float settled = mix( smoothUp.y, rockUp.y, 0.4 ) + ( patchy - 0.45 ) * 0.4;
         float drifted = 1.0 - smoothstep( 0.0, 0.08, vRock.y - ${SNOW_LINE.toFixed(2)} + ( patchy - 0.45 ) * 0.1 );
@@ -42,8 +33,8 @@ export const createBoulders = async () => {
         vec3 granite = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.45 ) * 0.9;
         diffuseColor.rgb = mix( granite, vec3( 0.84, 0.87, 0.92 ), max( snow, dusting ) );
         roughnessFactor = mix( roughnessFactor, 0.9, snow );
-        normal = normalize( mix( normal, nonPerturbedNormal, snow * 0.75 ) );
-      `);
+        normal = normalize( mix( normal, smoothNormal, snow * 0.75 ) );
+      `,
   };
 
   const scatter = (site: Site, colliders: TreeCollider[]) => {
@@ -51,7 +42,7 @@ export const createBoulders = async () => {
     const count = Math.floor(random() * 5);
     if (count === 0) return [];
 
-    const mesh = new InstancedMesh(geometry, material, count);
+    const matrices: Matrix4[] = [];
     for (let instance = 0; instance < count; instance++) {
       const side = random() < 0.5 ? -1 : 1;
       const offset = side * (7 + random() * 33);
@@ -60,9 +51,10 @@ export const createBoulders = async () => {
       const scale = new Vector3(size * (1 + random() * 0.3), size * (0.85 + random() * 0.4), size);
       const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), random() * Math.PI * 2);
       position.y -= SNOW_LINE * scale.y;
-      mesh.setMatrixAt(instance, new Matrix4().compose(position, spin, scale));
+      matrices.push(new Matrix4().compose(position, spin, scale));
       colliders.push({ x: position.x + site.originX, z: position.z + site.startZ, radius: size * 0.42 });
     }
+    const mesh = new InstancedMesh(geometry, material, { matrices });
     mesh.name = 'boulders';
     return [mesh];
   };

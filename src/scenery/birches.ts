@@ -1,13 +1,7 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  Vector3,
-} from 'three';
+import { BufferAttribute, BufferGeometry } from '../engine/geometry';
+import { createMaterial } from '../engine/material';
+import { Matrix4, Quaternion, Vector3 } from '../engine/math';
+import { InstancedMesh } from '../engine/scene';
 import { randomFrom, type TreeCollider } from '../trees';
 import { paintTexture, type Site } from './shared';
 
@@ -199,23 +193,23 @@ const growBirch = (seed: number) => {
 
 export const createBirches = () => {
   const barkTexture = paintTexture({ width: 512, height: 1024, colors: 'srgb', paint: paintBark });
-  const barkMaterial = new MeshStandardMaterial({ map: barkTexture, bumpMap: barkTexture, bumpScale: 1.5, vertexColors: true, roughness: 0.75, side: DoubleSide });
-  const twigMaterial = new MeshStandardMaterial({
+  const barkMaterial = createMaterial({ map: barkTexture, bumpMap: barkTexture, bumpScale: 1.5, hasVertexColors: true, roughness: 0.75, isDoubleSided: true });
+  const twigMaterial = createMaterial({
     map: paintTexture({ width: 1024, height: 1024, colors: 'srgb', paint: paintTwigs }),
     alphaTest: 0.4,
-    alphaToCoverage: true,
-    side: DoubleSide,
+    hasAlphaToCoverage: true,
+    isDoubleSided: true,
     roughness: 0.9,
-  });
-  twigMaterial.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    hooks: {
+      albedo: `
       vec4 twig = texture2D( map, vMapUv );
       vec2 texels = vMapUv * 1024.0;
       float mip = max( 0.0, 0.5 * log2( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ) ) );
       diffuseColor.rgb *= twig.rgb / max( twig.a, 0.06 );
       diffuseColor.a = min( 1.0, twig.a * ( 1.0 + mip * 0.36 ) );
-    `);
-  };
+      `,
+    },
+  });
   const variants = VARIANTS.map(({ seed }) => growBirch(seed));
 
   const scatter = (site: Site, colliders: TreeCollider[]) => {
@@ -241,12 +235,8 @@ export const createBirches = () => {
 
     return matrices.flatMap((group, variant) => {
       if (group.length === 0) return [];
-      const trunks = new InstancedMesh(variants[variant].trunkGeometry, barkMaterial, group.length);
-      const crowns = new InstancedMesh(variants[variant].twigGeometry, twigMaterial, group.length);
-      group.forEach((matrix, instance) => {
-        trunks.setMatrixAt(instance, matrix);
-        crowns.setMatrixAt(instance, matrix);
-      });
+      const trunks = new InstancedMesh(variants[variant].trunkGeometry, barkMaterial, { matrices: group });
+      const crowns = new InstancedMesh(variants[variant].twigGeometry, twigMaterial, { matrices: group });
       trunks.name = 'birches';
       return [trunks, crowns];
     });

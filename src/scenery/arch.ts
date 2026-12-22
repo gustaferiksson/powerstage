@@ -1,4 +1,8 @@
-import { CurvePath, LineCurve3, Mesh, MeshStandardMaterial, QuadraticBezierCurve3, type Texture, TubeGeometry, Vector3 } from 'three';
+import { createFlatTube } from '../engine/geometry';
+import { createMaterial } from '../engine/material';
+import { Vector3 } from '../engine/math';
+import { Mesh } from '../engine/scene';
+import type { Texture } from '../engine/texture';
 import { roadRow } from '../road';
 import { paintTexture, type Site } from './shared';
 
@@ -37,17 +41,28 @@ const paintArch = (context: CanvasRenderingContext2D) => {
   }
 };
 
-const inflate = () => {
-  const path = new CurvePath<Vector3>();
+const tracePath = (points: number) => {
   const straight = HALF_SPAN - CORNER;
   const shoulder = CREST - CORNER;
-  path.add(new LineCurve3(new Vector3(-HALF_SPAN, FOOT, 0), new Vector3(-HALF_SPAN, shoulder, 0)));
-  path.add(new QuadraticBezierCurve3(new Vector3(-HALF_SPAN, shoulder, 0), new Vector3(-HALF_SPAN, CREST, 0), new Vector3(-straight, CREST, 0)));
-  path.add(new LineCurve3(new Vector3(-straight, CREST, 0), new Vector3(straight, CREST, 0)));
-  path.add(new QuadraticBezierCurve3(new Vector3(straight, CREST, 0), new Vector3(HALF_SPAN, CREST, 0), new Vector3(HALF_SPAN, shoulder, 0)));
-  path.add(new LineCurve3(new Vector3(HALF_SPAN, shoulder, 0), new Vector3(HALF_SPAN, FOOT, 0)));
+  const bend = Array.from({ length: 65 }, (_, step) => {
+    const along = step / 64;
+    return new Vector3(-HALF_SPAN + CORNER * along * along, CREST - CORNER * (1 - along) ** 2, 0);
+  });
+  const half = [new Vector3(-HALF_SPAN, FOOT, 0), ...bend];
+  const corners = [...half, ...half.toReversed().map(({ x, y }) => new Vector3(-x, y, 0))];
+  const lengths = corners.slice(1).map((corner, index) => corner.distanceTo(corners[index]));
+  const total = 2 * (shoulder - FOOT + straight) + 2 * lengths.slice(1, 65).reduce((sum, length) => sum + length, 0);
+  let segment = 0;
+  let passed = 0;
+  return Array.from({ length: points }, (_, point) => {
+    const distance = (point / (points - 1)) * total;
+    while (segment < lengths.length - 1 && passed + lengths[segment] < distance) passed += lengths[segment++];
+    return corners[segment].clone().lerp(corners[segment + 1], Math.min(1, (distance - passed) / lengths[segment]));
+  });
+};
 
-  const geometry = new TubeGeometry(path, 260, RADIUS, 40, false);
+const inflate = () => {
+  const geometry = createFlatTube({ path: tracePath(261), radius: RADIUS, sides: 40 });
   const { position, normal, uv } = geometry.attributes;
   for (let vertex = 0; vertex < position.count; vertex++) {
     const along = uv.getX(vertex) * 16;
@@ -69,7 +84,7 @@ const inflate = () => {
 
 export const createArch = (grain: Texture) => {
   const print = paintTexture({ width: 4096, height: 832, colors: 'srgb', paint: paintArch });
-  const material = new MeshStandardMaterial({ map: print, roughness: 0.42, bumpMap: grain, bumpScale: 0.6 });
+  const material = createMaterial({ map: print, roughness: 0.42, bumpMap: grain, bumpScale: 0.6 });
   const geometry = inflate();
 
   const raise = (site: Site) => {

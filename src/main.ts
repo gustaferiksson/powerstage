@@ -1,8 +1,10 @@
-import { NoToneMapping, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
 import { createAudio } from './audio';
 import { createCarRig } from './car-rig';
 import { CAMERA_VIEWS, type CameraView, createChaseCamera } from './chase-camera';
 import { driveAlongRoad } from './driver';
+import { Vector3 } from './engine/math';
+import { createRenderer } from './engine/renderer';
+import { Scene } from './engine/scene';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { createPaceNotes } from './pacenotes';
@@ -19,11 +21,9 @@ const REBASE_DISTANCE = 800;
 const EXPOSURE = 0.68;
 const BEST_SPLIT_KEY = 'powerstage.best-kilometre';
 
-const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFShadowMap;
-renderer.toneMapping = NoToneMapping;
-document.body.append(renderer.domElement);
+const renderer = createRenderer();
+const { canvas } = renderer;
+document.body.append(canvas);
 
 const options = new URLSearchParams(location.search);
 const scene = new Scene();
@@ -43,6 +43,7 @@ const session = {
   splitStart: 0,
   strandedFor: 0,
   slowFrames: 0,
+  pixelRatio: Math.min(devicePixelRatio, 1.25),
 };
 
 const start = () => {
@@ -83,11 +84,11 @@ const handleKey = (code: string) => {
 const input = createInput(handleKey);
 
 const resize = () => {
-  renderer.setSize(innerWidth, innerHeight);
+  canvas.width = Math.floor(innerWidth * session.pixelRatio);
+  canvas.height = Math.floor(innerHeight * session.pixelRatio);
   chase.camera.aspect = innerWidth / innerHeight;
-  post.resize(innerWidth, innerHeight);
+  post.resize(canvas.width, canvas.height);
 };
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 resize();
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => {
@@ -96,7 +97,8 @@ document.addEventListener('visibilitychange', () => {
 
 hud.setMode('loading');
 hud.setProgress(0.1);
-const [sky, world, rig] = await Promise.all([createSky(scene), createWorld(6), createCarRig()]);
+const [{ sky, followShadows }, world, rig] = await Promise.all([createSky(), createWorld(6), createCarRig()]);
+scene.sky = sky;
 hud.setProgress(0.6);
 
 const spray = createSnowSpray();
@@ -141,9 +143,9 @@ const trackProgress = (delta: number) => {
 
 const adaptResolution = (delta: number) => {
   session.slowFrames = Math.max(0, session.slowFrames + (delta > 0.021 ? 1 : -0.08));
-  if (session.slowFrames < 30 || renderer.getPixelRatio() <= 0.7) return;
+  if (session.slowFrames < 30 || session.pixelRatio <= 0.7) return;
   session.slowFrames = 0;
-  renderer.setPixelRatio(renderer.getPixelRatio() * 0.85);
+  session.pixelRatio *= 0.85;
   resize();
 };
 
@@ -161,15 +163,12 @@ const step = (delta: number) => {
 
   const view = isDriving ? session.view : 'orbit';
   chase.update({ state, delta, origin, view });
-  const pixelScale = renderer.domElement.height / (2 * Math.tan((chase.camera.fov * Math.PI) / 360));
+  const pixelScale = canvas.height / (2 * Math.tan((chase.camera.fov * Math.PI) / 360));
   spray.update({ state, delta, origin, camera: chase.camera.position, pixelScale });
 
-  focus.set(
-    state.x - origin.x + chase.camera.getWorldDirection(new Vector3()).x * 45,
-    state.y - origin.y,
-    state.z - origin.z + chase.camera.getWorldDirection(new Vector3()).z * 45,
-  );
-  sky.followShadows(focus);
+  const gaze = chase.camera.getWorldDirection();
+  focus.set(state.x - origin.x + gaze.x * 45, state.y - origin.y, state.z - origin.z + gaze.z * 45);
+  followShadows(focus);
 
   if (!isDriving) return;
   const speed = Math.hypot(state.velocityX, state.velocityZ);
@@ -194,7 +193,7 @@ const step = (delta: number) => {
 
 world.update(state.z, 40);
 hud.setProgress(0.9);
-await renderer.compileAsync(scene, chase.camera);
+renderer.prepare(scene);
 session.mode = 'title';
 hud.setMode('title');
 
@@ -210,6 +209,10 @@ const renderFrame = (now: number) => {
   loop.frames += 1;
   if (loop.frames === 3) Object.assign(window, { __ready: true });
 };
-renderer.setAnimationLoop(renderFrame);
+const animate = (now: number) => {
+  requestAnimationFrame(animate);
+  renderFrame(now);
+};
+requestAnimationFrame(animate);
 
 if (options.has('debug')) Object.assign(window, { powerstage: { state, session, vehicle, renderer, loop, scene, start, chase, origin, renderFrame } });

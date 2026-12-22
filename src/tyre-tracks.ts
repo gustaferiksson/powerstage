@@ -1,4 +1,8 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Mesh, MeshStandardMaterial, RepeatWrapping, type Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry } from './engine/geometry';
+import { createMaterial, type StandardMaterial } from './engine/material';
+import { Color, type Vector3 } from './engine/math';
+import { Mesh } from './engine/scene';
+import { Texture } from './engine/texture';
 import type { VehicleState } from './physics';
 import { roadOffset, roadRow, terrainHeight } from './road';
 
@@ -24,16 +28,13 @@ const paintTread = () => {
   for (let row = 0; row < 8; row++) {
     for (let block = 0; block < 4; block++) context.fillRect(20 + block * 24, row * 16 + (block % 2) * 7, 17, 9);
   }
-  const texture = new CanvasTexture(canvas);
-  texture.wrapT = RepeatWrapping;
-  texture.anisotropy = 8;
-  return texture;
+  return new Texture(canvas, { isRepeating: true, anisotropy: 8 });
 };
 
-const createRibbon = (material: MeshStandardMaterial) => {
+const createRibbon = (material: StandardMaterial) => {
   const vertices = SEGMENTS * 4;
   const geometry = new BufferGeometry();
-  const position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
+  const position = new BufferAttribute(new Float32Array(vertices * 3), 3).makeDynamic();
   const normal = new BufferAttribute(new Float32Array(vertices * 3), 3);
   const uv = new BufferAttribute(new Float32Array(vertices * 2), 2);
   const indices = new Uint32Array(SEGMENTS * 6);
@@ -58,16 +59,14 @@ const createRibbon = (material: MeshStandardMaterial) => {
 };
 
 export const createTyreTracks = () => {
-  const material = new MeshStandardMaterial({
+  const material = createMaterial({
     map: paintTread(),
-    color: 0x9fb0c6,
-    transparent: true,
+    color: new Color(0x9fb0c6),
+    isTransparent: true,
     opacity: 0.34,
-    depthWrite: false,
+    writesDepth: false,
     roughness: 0.55,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
+    polygonOffset: -4,
   });
   const ribbons = [0, 1, 2, 3].map(() => createRibbon(material));
 

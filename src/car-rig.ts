@@ -1,4 +1,8 @@
-import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Vector3 } from 'three';
+import { createPlane } from './engine/geometry';
+import { createMaterial } from './engine/material';
+import type { Vector3 } from './engine/math';
+import { Group, Mesh } from './engine/scene';
+import { Texture } from './engine/texture';
 import { createCar } from './car';
 import { type VehicleState, WHEEL_RADIUS } from './physics';
 
@@ -14,15 +18,15 @@ const paintContactShadow = () => {
   context.filter = 'blur(13px)';
   context.fillStyle = 'rgba(8,14,26,0.85)';
   context.fillRect(26, 30, 76, 196);
-  return new CanvasTexture(canvas);
+  return new Texture(canvas);
 };
 
 export const createCarRig = async () => {
   const car = await createCar();
   const root = new Group();
   const shadow = new Mesh(
-    new PlaneGeometry(2.7, 5.3).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ map: paintContactShadow(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+    createPlane({ width: 2.7, height: 5.3 }).rotateX(-Math.PI / 2),
+    createMaterial({ map: paintContactShadow(), isUnlit: true, isTransparent: true, writesDepth: false, polygonOffset: -6 }),
   );
   shadow.renderOrder = 2;
   root.add(car.root, shadow);

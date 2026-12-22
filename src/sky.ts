@@ -1,14 +1,6 @@
-import {
-  AmbientLight,
-  DirectionalLight,
-  EquirectangularReflectionMapping,
-  FogExp2,
-  type Scene,
-  ShaderChunk,
-  SRGBColorSpace,
-  TextureLoader,
-  Vector3,
-} from 'three';
+import { Color, Vector3 } from './engine/math';
+import type { Sky } from './engine/scene';
+import { loadImage, Texture } from './engine/texture';
 import skyUrl from './assets/sky.jpg';
 
 const SUN_ELEVATION = 18.4 * (Math.PI / 180);
@@ -24,60 +16,22 @@ export const SUN_DIRECTION = new Vector3(
   Math.sin(SUN_AZIMUTH) * Math.cos(SUN_ELEVATION),
 );
 
-const sunLiteral = SUN_DIRECTION.toArray().map((value) => value.toFixed(5)).join(', ');
-
-ShaderChunk.fog_pars_vertex = `
-#ifdef USE_FOG
-  varying float vFogDepth;
-  varying vec3 vFogDirection;
-#endif`;
-ShaderChunk.fog_vertex = `
-#ifdef USE_FOG
-  vFogDepth = - mvPosition.z;
-  vFogDirection = transpose( mat3( viewMatrix ) ) * mvPosition.xyz;
-#endif`;
-ShaderChunk.fog_pars_fragment = `
-#ifdef USE_FOG
-  uniform vec3 fogColor;
-  uniform float fogDensity;
-  varying float vFogDepth;
-  varying vec3 vFogDirection;
-#endif`;
-ShaderChunk.fog_fragment = `
-#ifdef USE_FOG
-  float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-  float sunward = pow( max( dot( normalize( vFogDirection ), vec3( ${sunLiteral} ) ), 0.0 ), 5.0 );
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix( vec3( 1.0 ), vec3( 2.3, 2.1, 1.85 ), sunward ), fogFactor );
-#endif`;
-
-export const createSky = async (scene: Scene) => {
-  const panorama = await new TextureLoader().loadAsync(skyUrl);
-  panorama.mapping = EquirectangularReflectionMapping;
-  panorama.colorSpace = SRGBColorSpace;
-
-  const rotation = SUN_AZIMUTH_IN_HDRI - SUN_AZIMUTH;
-  scene.background = panorama;
-  scene.environment = panorama;
-  scene.backgroundIntensity = PANORAMA_WHITE;
-  scene.environmentIntensity = PANORAMA_WHITE;
-  scene.backgroundRotation.y = rotation;
-  scene.environmentRotation.y = rotation;
-  scene.fog = new FogExp2(0xffffff, 0.0021);
-  scene.fog.color.setRGB(0.42, 0.56, 0.78);
-
-  const sun = new DirectionalLight(0xffffff, 6);
-  sun.color.setRGB(1, 0.86, 0.68);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-  sun.shadow.camera.left = -SHADOW_RADIUS;
-  sun.shadow.camera.right = SHADOW_RADIUS;
-  sun.shadow.camera.top = SHADOW_RADIUS;
-  sun.shadow.camera.bottom = -SHADOW_RADIUS;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 420;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
-  scene.add(sun, sun.target, new AmbientLight(0x9fc4ff, 0.15));
+export const createSky = async () => {
+  const image = await loadImage(skyUrl);
+  const sky: Sky = {
+    panorama: new Texture(image, { isSrgb: true, isRepeating: true }),
+    rotation: SUN_AZIMUTH_IN_HDRI - SUN_AZIMUTH,
+    intensity: PANORAMA_WHITE,
+    ambient: new Color(0.052, 0.082, 0.15),
+    fog: { color: new Color(0.42, 0.56, 0.78), sunTint: new Color(2.3, 2.1, 1.85), density: 0.0021 },
+    sun: {
+      direction: SUN_DIRECTION,
+      color: new Color(6, 5.16, 4.08),
+      target: new Vector3(),
+      distance: 210,
+      shadow: { size: SHADOW_MAP_SIZE, radius: SHADOW_RADIUS, far: 420, bias: -0.0004, normalBias: 0.05 },
+    },
+  };
 
   const right = new Vector3().crossVectors(new Vector3(0, 1, 0), SUN_DIRECTION).normalize();
   const up = new Vector3().crossVectors(SUN_DIRECTION, right);
@@ -86,13 +40,12 @@ export const createSky = async (scene: Scene) => {
   const followShadows = (focus: Vector3) => {
     const alongRight = Math.round(focus.dot(right) / texel) * texel;
     const alongUp = Math.round(focus.dot(up) / texel) * texel;
-    sun.target.position
+    sky.sun.target
       .copy(SUN_DIRECTION)
       .multiplyScalar(focus.dot(SUN_DIRECTION))
       .addScaledVector(right, alongRight)
       .addScaledVector(up, alongUp);
-    sun.position.copy(sun.target.position).addScaledVector(SUN_DIRECTION, 210);
   };
 
-  return { sun, followShadows };
+  return { sky, followShadows };
 };

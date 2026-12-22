@@ -1,4 +1,6 @@
-import { BufferAttribute, type BufferGeometry, CanvasTexture, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, type BufferGeometry } from '../engine/geometry';
+import { Vector3 } from '../engine/math';
+import { Texture } from '../engine/texture';
 import { noise, roadRow, terrainHeight } from '../road';
 import { CHUNK_LENGTH } from '../terrain';
 import { forestDensityAt, randomFrom } from '../trees';
@@ -27,6 +29,7 @@ export const paintTexture = (options: {
   width: number;
   height: number;
   colors: 'srgb' | 'linear';
+  repeat?: [number, number];
   paint: (context: CanvasRenderingContext2D) => void;
 }) => {
   const canvas = document.createElement('canvas');
@@ -35,12 +38,7 @@ export const paintTexture = (options: {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas is unavailable');
   options.paint(context);
-  const texture = new CanvasTexture(canvas);
-  if (options.colors === 'srgb') texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  return texture;
+  return new Texture(canvas, { isSrgb: options.colors === 'srgb', isRepeating: true, anisotropy: 8, repeat: options.repeat ?? [1, 1] });
 };
 
 export const paintRoughGrain = () =>

@@ -1,6 +1,6 @@
 # Powerstage
 
-An endless snow rally stage in the browser with a Toyota GR Yaris Rally1. WebGL2 through three.js.
+An endless snow rally stage in the browser with a Toyota GR Yaris Rally1. WebGL2 through a small engine of its own in `src/engine`, whose lighting model follows [three.js](https://github.com/mrdoob/three.js) (MIT).
 
 ```sh
 bun install

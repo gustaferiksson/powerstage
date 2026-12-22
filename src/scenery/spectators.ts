@@ -1,19 +1,8 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  Quaternion,
-  type Texture,
-  Vector3,
-} from 'three';
+import { BufferAttribute, BufferGeometry, createCylinder, createPlane } from '../engine/geometry';
+import { createMaterial } from '../engine/material';
+import { Color, Matrix4, Quaternion, Vector3 } from '../engine/math';
+import { Group, InstancedMesh, Mesh } from '../engine/scene';
+import type { Texture } from '../engine/texture';
 import { noise, roadCurvature } from '../road';
 import { randomFrom, type TreeCollider } from '../trees';
 import { paintTexture, type Site } from './shared';
@@ -164,26 +153,25 @@ const sculptFigure = (pose: (typeof POSES)[number]) => {
 };
 
 const createClothing = () => {
-  const material = new MeshStandardMaterial({ roughness: 0.82 });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+  return createMaterial({
+    roughness: 0.82,
+    hooks: {
+      vertexDeclarations: `
         attribute vec4 garment;
         varying vec4 vGarment;
         varying vec3 vFigure;
-        varying vec3 vOutfit;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        varying vec3 vOutfit;`,
+      vertex: `
         vGarment = garment;
         vFigure = position;
         #ifdef USE_INSTANCING
           vOutfit = fract( sin( vec3( 12.9, 78.2, 37.7 ) * ( instanceMatrix[ 3 ].x * 0.31 + instanceMatrix[ 3 ].z ) ) * 437.5 );
-        #endif`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+        #endif`,
+      declarations: `
         varying vec4 vGarment;
         varying vec3 vFigure;
-        varying vec3 vOutfit;`)
-      .replace('#include <color_fragment>', `
+        varying vec3 vOutfit;`,
+      tint: `
         float closest = min( min( min( vGarment.x, vGarment.y ), min( vGarment.z, vGarment.w ) ), 0.0 );
         vec4 worn = 1.0 - smoothstep( 0.0, 0.004, vGarment - closest );
         worn /= max( 1.0, dot( worn, vec4( 1.0 ) ) );
@@ -200,9 +188,9 @@ const createClothing = () => {
         vec3 shell = vColor.rgb * ( 1.0 - 0.6 * zip );
         diffuseColor.rgb = shell * worn.x + trousers * worn.y + beanie * worn.z + skin * worn.w
           + vec3( 0.022 ) * max( 0.0, 1.0 - worn.x - worn.y - worn.z - worn.w );
-      `);
-  };
-  return material;
+      `,
+    },
+  });
 };
 
 const paintFlag = (colors: { field: string; cross: string }) =>
@@ -220,7 +208,7 @@ const paintFlag = (colors: { field: string; cross: string }) =>
   });
 
 const rippleFlag = () => {
-  const geometry = new PlaneGeometry(1.1, 0.69, 24, 10);
+  const geometry = createPlane({ width: 1.1, height: 0.69, columns: 24, rows: 10 });
   geometry.translate(0.55, -0.345, 0);
   const { position } = geometry.attributes;
   for (let vertex = 0; vertex < position.count; vertex++) {
@@ -233,7 +221,7 @@ const rippleFlag = () => {
 };
 
 const stretchTape = () => {
-  const geometry = new PlaneGeometry(1, 0.075, 16, 1);
+  const geometry = createPlane({ width: 1, height: 0.075, columns: 16 });
   const { position } = geometry.attributes;
   for (let vertex = 0; vertex < position.count; vertex++) {
     const x = position.getX(vertex);
@@ -259,15 +247,15 @@ export const createSpectators = (grain: Texture) => {
       for (let stripe = 0; stripe < 8; stripe++) context.fillRect(stripe * 64, 0, 32, 32);
     },
   });
-  const tapeMaterial = new MeshStandardMaterial({ map: tapePrint, side: DoubleSide, roughness: 0.4 });
-  const stakeGeometry = new CylinderGeometry(0.018, 0.022, 1.5, 8);
-  const stakeMaterial = new MeshStandardMaterial({ color: 0x7a6248, roughness: 0.9, bumpMap: grain });
+  const tapeMaterial = createMaterial({ map: tapePrint, isDoubleSided: true, roughness: 0.4 });
+  const stakeGeometry = createCylinder({ top: 0.018, bottom: 0.022, height: 1.5, sides: 8 });
+  const stakeMaterial = createMaterial({ color: new Color(0x7a6248), roughness: 0.9, bumpMap: grain });
   const flagGeometry = rippleFlag();
   const flagMaterials = [
     { field: '#0a5a9c', cross: '#f5c400' },
     { field: '#f3f4f6', cross: '#0b3a82' },
-  ].map((colors) => new MeshStandardMaterial({ map: paintFlag(colors), side: DoubleSide, roughness: 0.75 }));
-  const poleGeometry = new CylinderGeometry(0.011, 0.011, 1.5, 8);
+  ].map((colors) => createMaterial({ map: paintFlag(colors), isDoubleSided: true, roughness: 0.75 }));
+  const poleGeometry = createCylinder({ top: 0.011, bottom: 0.011, height: 1.5, sides: 8 });
 
   const findCorner = (site: Site) => {
     const random = randomFrom(site.index * 9173 + 57);
@@ -293,19 +281,17 @@ export const createSpectators = (grain: Texture) => {
     const spans = Math.ceil((crowd * 0.75 + 2) / TAPE_SPAN);
     const firstZ = corner.z - (spans * TAPE_SPAN) / 2;
 
-    const stakes = new InstancedMesh(stakeGeometry, stakeMaterial, spans + 1);
-    const tapes = new InstancedMesh(tapeGeometry, tapeMaterial, spans);
     const posts = Array.from({ length: spans + 1 }, (_, post) => site.placeAt(firstZ + post * TAPE_SPAN, side * TAPE_OFFSET));
-    posts.forEach((post, instance) => {
-      stakes.setMatrixAt(instance, new Matrix4().makeTranslation(post.x, post.y + 0.4, post.z));
-      if (instance === spans) return;
+    const stakes = new InstancedMesh(stakeGeometry, stakeMaterial, { matrices: posts.map(({ x, y, z }) => new Matrix4().makeTranslation(x, y + 0.4, z)) });
+    const spanMatrices = posts.slice(0, spans).map((post, instance) => {
       const next = posts[instance + 1];
       const along = next.clone().sub(post);
       const middle = post.clone().add(next).multiplyScalar(0.5);
       const turn = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), along.clone().normalize());
       middle.y += 1;
-      tapes.setMatrixAt(instance, new Matrix4().compose(middle, turn, new Vector3(along.length(), 1, 1)));
+      return new Matrix4().compose(middle, turn, new Vector3(along.length(), 1, 1));
     });
+    const tapes = new InstancedMesh(tapeGeometry, tapeMaterial, { matrices: spanMatrices });
     stakes.name = 'spectators';
 
     const poses: { matrix: Matrix4; color: Color }[][] = POSES.map(() => []);
@@ -336,12 +322,9 @@ export const createSpectators = (grain: Texture) => {
 
     const people = poses.flatMap((members, pose) => {
       if (members.length === 0) return [];
-      const mesh = new InstancedMesh(figures[pose], clothing, members.length);
-      members.forEach(({ matrix, color }, instance) => {
-        mesh.setMatrixAt(instance, matrix);
-        mesh.setColorAt(instance, color);
-      });
-      return [mesh];
+      const matrices = members.map(({ matrix }) => matrix);
+      const colors = members.map(({ color }) => color);
+      return [new InstancedMesh(figures[pose], clothing, { matrices, colors })];
     });
     return [stakes, tapes, ...people, ...flags];
   };

@@ -1,22 +1,8 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  DoubleSide,
-  Group,
-  ImageLoader,
-  InstancedMesh,
-  type Material,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  RepeatWrapping,
-  SRGBColorSpace,
-  TextureLoader,
-  Vector3,
-} from 'three';
+import { BufferAttribute, BufferGeometry, createCylinder } from './engine/geometry';
+import { createMaterial, type StandardMaterial } from './engine/material';
+import { Color, Matrix4, Quaternion, Vector3 } from './engine/math';
+import { Group, InstancedMesh } from './engine/scene';
+import { loadImage, Texture } from './engine/texture';
 import barkUrl from './assets/bark.jpg';
 import twigUrl from './assets/fir-twig.webp';
 import { noise, roadRow, smoothstep, terrainHeight } from './road';
@@ -98,11 +84,7 @@ const paintBough = (twigs: HTMLImageElement) => {
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
 
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.premultiplyAlpha = true;
-  texture.anisotropy = 4;
-  return texture;
+  return new Texture(canvas, { isSrgb: true, isPremultiplied: true, anisotropy: 4 });
 };
 
 const buildBoughs = (options: { seed: number; slenderness: number; whorls: number; boughsPerWhorl: number; rows: number; widen: number }) => {
@@ -167,35 +149,28 @@ const SPECIES = [
 ];
 
 export const createForest = async () => {
-  const [twigs, bark] = await Promise.all([
-    new ImageLoader().loadAsync(twigUrl),
-    new TextureLoader().loadAsync(barkUrl),
-  ]);
-  bark.colorSpace = SRGBColorSpace;
-  bark.wrapS = RepeatWrapping;
-  bark.wrapT = RepeatWrapping;
-  bark.repeat.set(1, 7);
+  const [twigs, barkImage] = await Promise.all([loadImage(twigUrl), loadImage(barkUrl)]);
+  const bark = new Texture(barkImage, { isSrgb: true, isRepeating: true, repeat: [1, 7] });
 
-  const needles = new MeshStandardMaterial({
+  const needles = createMaterial({
     map: paintBough(twigs),
     alphaTest: 0.5,
-    alphaToCoverage: true,
-    side: DoubleSide,
-    vertexColors: true,
+    hasAlphaToCoverage: true,
+    isDoubleSided: true,
+    hasVertexColors: true,
     roughness: 0.9,
-    envMapIntensity: 0.8,
-  });
-  needles.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    hooks: {
+      albedo: `
       vec4 bough = texture2D( map, vMapUv );
       vec2 texels = vMapUv * 1024.0;
       float mip = max( 0.0, 0.5 * log2( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ) ) );
       diffuseColor.rgb *= bough.rgb / max( bough.a, 0.06 );
       diffuseColor.a = min( 1.0, bough.a * ( 1.0 + mip * 0.32 ) );
-    `);
-  };
-  const trunkMaterial = new MeshStandardMaterial({ map: bark, roughness: 1, color: 0x9a8f88 });
-  const trunk = new CylinderGeometry(0.0008, 0.014, 0.94, 7, 1, true);
+      `,
+    },
+  });
+  const trunkMaterial = createMaterial({ map: bark, color: new Color(0x9a8f88) });
+  const trunk = createCylinder({ top: 0.0008, bottom: 0.014, height: 0.94, sides: 7, isOpen: true });
   trunk.translate(0, 0.47, 0);
 
   const species = SPECIES.map(({ seed, slenderness }) => ({
@@ -242,14 +217,12 @@ export const createForest = async () => {
       if (Math.abs(offset) < 30) colliders.push({ x, z, radius: 0.12 + height * 0.012 });
     }
 
-    const plant = (matrices: Matrix4[], geometry: BufferGeometry, material: Material) => {
-      const mesh = new InstancedMesh(geometry, material, matrices.length);
-      matrices.forEach((matrix, instance) => {
-        mesh.setMatrixAt(instance, matrix);
+    const plant = (matrices: Matrix4[], geometry: BufferGeometry, material: StandardMaterial) => {
+      const colors = matrices.map((_, instance) => {
         const tone = 0.8 + 0.35 * Math.abs(Math.sin(instance * 12.9));
-        mesh.setColorAt(instance, new Color(tone, tone, tone));
+        return new Color(tone, tone, tone);
       });
-      mesh.computeBoundingSphere();
+      const mesh = new InstancedMesh(geometry, material, { matrices, colors });
       mesh.receiveShadow = true;
       group.add(mesh);
       return mesh;

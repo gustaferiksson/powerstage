@@ -1,15 +1,8 @@
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  ExtrudeGeometry,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  Shape,
-  type Texture,
-} from 'three';
-import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { type BufferGeometry, createBox, createPlane, creaseNormals, extrude, mergeGeometries } from '../engine/geometry';
+import { createMaterial } from '../engine/material';
+import { Color } from '../engine/math';
+import { Group, Mesh } from '../engine/scene';
+import type { Texture } from '../engine/texture';
 import { noise, roadRow } from '../road';
 import { randomFrom, type TreeCollider } from '../trees';
 import { paintTexture, projectMetreUvs, type Site } from './shared';
@@ -95,21 +88,14 @@ const paintMasonry = (context: CanvasRenderingContext2D) => {
 };
 
 const box = (width: number, height: number, depth: number, x: number, y: number, z: number) => {
-  const geometry = new BoxGeometry(width, height, depth).toNonIndexed();
+  const geometry = createBox(width, height, depth);
   geometry.translate(x, y, z);
   return geometry;
 };
 
-const extrudeAlongRidge = (shape: Shape, length: number, options: { steps: number; bevel: number }) => {
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: length,
-    steps: options.steps,
-    bevelEnabled: options.bevel > 0,
-    bevelSize: options.bevel,
-    bevelThickness: options.bevel,
-    bevelOffset: -options.bevel,
-    bevelSegments: 5,
-  });
+const extrudeAlongRidge = (shape: [number, number][], length: number, options: { steps: number; bevel: number }) => {
+  const { steps, bevel } = options;
+  const geometry = extrude(shape, { depth: length, steps, bevelSize: bevel, bevelDepth: bevel, bevelOffset: -bevel });
   geometry.translate(0, 0, -length / 2);
   geometry.rotateY(Math.PI / 2);
   return geometry;
@@ -127,12 +113,8 @@ const drapeSnow = () => {
     bottom.push([across * halfSpan, surface]);
     top.push([across * halfSpan, rounded + 0.12 + 0.46 * (1 - Math.abs(across) ** 9) ** 0.5]);
   }
-  const shape = new Shape();
-  bottom.forEach(([x, y], step) => (step === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
-  for (const [x, y] of top.reverse()) shape.lineTo(x, y);
-  shape.closePath();
 
-  const geometry = extrudeAlongRidge(shape, WIDTH + 0.75, { steps: 44, bevel: 0.1 });
+  const geometry = extrudeAlongRidge([...bottom, ...top.toReversed()], WIDTH + 0.75, { steps: 44, bevel: 0.1 });
   const { position } = geometry.attributes;
   for (let vertex = 0; vertex < position.count; vertex++) {
     const x = position.getX(vertex);
@@ -141,7 +123,7 @@ const drapeSnow = () => {
     position.setY(vertex, position.getY(vertex) + 0.09 * noise(x * 0.8, z * 0.8 + 3) + 0.03 * noise(x * 2.7, z * 2.7) - droop * (0.5 + 0.5 * noise(x * 1.1, 9)));
     position.setZ(vertex, z + Math.sign(z) * droop * 0.5 * noise(x * 1.3, 4));
   }
-  return toCreasedNormals(geometry, 0.8);
+  return creaseNormals(geometry, 0.8);
 };
 
 const buildWindow = (x: number, y: number) => {
@@ -154,7 +136,7 @@ const buildWindow = (x: number, y: number) => {
     box(0.06, 1.24, 0.05, x, y, front + 0.025),
     box(0.98, 0.045, 0.04, x, y + 0.24, front + 0.02),
   ];
-  const pane = new PlaneGeometry(1.0, 1.22).toNonIndexed();
+  const pane = createPlane({ width: 1, height: 1.22 });
   pane.translate(x, y, front + 0.012);
   const sill = box(1.22, 0.07, 0.13, x, y - 0.575, front + 0.075);
   return { trim, pane, sill };
@@ -164,7 +146,7 @@ const buildGableTrim = () => {
   const slope = DEPTH / 2 / Math.cos(PITCH) + EAVE / Math.cos(PITCH) + 0.05;
   return [-1, 1].flatMap((end) =>
     [-1, 1].map((side) => {
-      const plank = new BoxGeometry(0.05, 0.2, slope).toNonIndexed();
+      const plank = createBox(0.05, 0.2, slope);
       plank.translate(0, 0, (side * slope) / 2);
       plank.rotateX(side * PITCH);
       plank.translate(end * (WIDTH / 2 + 0.4), WALL + RISE - 0.03, 0);
@@ -174,17 +156,17 @@ const buildGableTrim = () => {
 };
 
 export const createCottages = (grain: Texture) => {
-  const gable = new Shape();
-  gable.moveTo(-DEPTH / 2, 0);
-  gable.lineTo(DEPTH / 2, 0);
-  gable.lineTo(DEPTH / 2, WALL);
-  gable.lineTo(0, WALL + RISE);
-  gable.lineTo(-DEPTH / 2, WALL);
-  gable.closePath();
+  const gable: [number, number][] = [
+    [-DEPTH / 2, 0],
+    [DEPTH / 2, 0],
+    [DEPTH / 2, WALL],
+    [0, WALL + RISE],
+    [-DEPTH / 2, WALL],
+  ];
 
   const roof = [-1, 1].map((side) => {
     const slope = (DEPTH / 2 + EAVE - 0.14) / Math.cos(PITCH);
-    const slab = new BoxGeometry(WIDTH + 0.7, 0.1, slope).toNonIndexed();
+    const slab = createBox(WIDTH + 0.7, 0.1, slope);
     slab.translate(0, 0, (side * slope) / 2);
     slab.rotateX(side * PITCH);
     slab.translate(0, WALL + RISE + 0.02, 0);
@@ -213,8 +195,9 @@ export const createCottages = (grain: Texture) => {
     box(0.99, 2.12, 0.04, 0, 1.08, doorFront + 0.02),
     ...[0.45, 1.05, 1.65].map((y) => box(0.7, 0.42, 0.03, 0, y, doorFront + 0.045)),
   ];
-  const chimneySnow = toCreasedNormals(
-    new ExtrudeGeometry(new Shape().absarc(0, 0, 0.34, 0, Math.PI * 2), { depth: 0.08, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.12, bevelSegments: 5 }),
+  const chimneyRim = Array.from({ length: 24 }, (_, step): [number, number] => [0.34 * Math.cos((step / 12) * Math.PI), 0.34 * Math.sin((step / 12) * Math.PI)]);
+  const chimneySnow = creaseNormals(
+    extrude(chimneyRim, { depth: 0.08, steps: 1, bevelSize: 0.06, bevelDepth: 0.12, bevelOffset: 0 }),
     0.9,
   );
   chimneySnow.rotateX(-Math.PI / 2);
@@ -226,39 +209,37 @@ export const createCottages = (grain: Texture) => {
   };
   const panes = mergeGeometries([...windows, ...gableWindows].map(({ pane }) => pane));
 
-  const boards = paintTexture({ width: 1024, height: 1024, colors: 'srgb', paint: paintBoards });
-  const relief = paintTexture({ width: 1024, height: 1024, colors: 'linear', paint: paintBoardRelief });
+  const boards = paintTexture({ width: 1024, height: 1024, colors: 'srgb', repeat: [0.45, 0.3], paint: paintBoards });
+  const relief = paintTexture({ width: 1024, height: 1024, colors: 'linear', repeat: [0.45, 0.3], paint: paintBoardRelief });
   const masonry = paintTexture({ width: 512, height: 512, colors: 'srgb', paint: paintMasonry });
   const paneTexture = paintTexture({ width: 256, height: 256, colors: 'srgb', paint: paintPane });
-  boards.repeat.set(0.45, 0.3);
-  relief.repeat.set(0.45, 0.3);
 
   const parts = [
     {
       geometry: merge([extrudeAlongRidge(gable, WIDTH, { steps: 1, bevel: 0 })]),
-      material: new MeshStandardMaterial({ map: boards, bumpMap: relief, bumpScale: 5, roughness: 0.92 }),
+      material: createMaterial({ map: boards, bumpMap: relief, bumpScale: 5, roughness: 0.92 }),
     },
     {
       geometry: merge([...corners, ...doorFrame, ...buildGableTrim(), ...[...windows, ...gableWindows].flatMap(({ trim }) => trim)]),
-      material: new MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.7, bumpMap: grain, bumpScale: 0.6 }),
+      material: createMaterial({ color: new Color(0xdedbd2), roughness: 0.7, bumpMap: grain, bumpScale: 0.6 }),
     },
     {
       geometry: merge([drapeSnow(), chimneySnow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
-      material: new MeshStandardMaterial({ color: 0xe2e7ee, roughness: 0.9, bumpMap: grain, bumpScale: 1.2 }),
+      material: createMaterial({ color: new Color(0xe2e7ee), roughness: 0.9, bumpMap: grain, bumpScale: 1.2 }),
     },
-    { geometry: merge(roof), material: new MeshStandardMaterial({ color: 0x2c2723, roughness: 0.9 }) },
-    { geometry: merge(door), material: new MeshStandardMaterial({ color: 0x25402f, roughness: 0.6 }) },
+    { geometry: merge(roof), material: createMaterial({ color: new Color(0x2c2723), roughness: 0.9 }) },
+    { geometry: merge(door), material: createMaterial({ color: new Color(0x25402f), roughness: 0.6 }) },
     {
       geometry: merge([box(0.62, 2.4, 0.62, 1.7, WALL + RISE - 0.1, -0.5)]),
-      material: new MeshStandardMaterial({ map: masonry, bumpMap: masonry, bumpScale: 2, roughness: 0.95 }),
+      material: createMaterial({ map: masonry, bumpMap: masonry, bumpScale: 2, roughness: 0.95 }),
     },
     {
       geometry: merge([box(WIDTH + 0.06, 1.8, DEPTH + 0.06, 0, -0.84, 0)]),
-      material: new MeshStandardMaterial({ color: 0x77777a, bumpMap: grain, bumpScale: 2, roughness: 0.95 }),
+      material: createMaterial({ color: new Color(0x77777a), bumpMap: grain, bumpScale: 2, roughness: 0.95 }),
     },
     {
       geometry: panes,
-      material: new MeshStandardMaterial({ map: paneTexture, emissiveMap: paneTexture, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.08 }),
+      material: createMaterial({ map: paneTexture, emissiveMap: paneTexture, emissive: new Color(0xffffff), emissiveIntensity: 0.22, roughness: 0.08 }),
     },
   ];
 

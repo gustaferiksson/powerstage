@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Mesh } from 'three';
+import { Group, InstancedMesh, Mesh } from './engine/scene';
 import { createArch } from './scenery/arch';
 import { createBirches } from './scenery/birches';
 import { createBoulders } from './scenery/boulders';
