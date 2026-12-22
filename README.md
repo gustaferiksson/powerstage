@@ -1,5 +1,7 @@
 # Powerstage
 
+Play it at [powerstage.gustaf.dev](https://powerstage.gustaf.dev).
+
 Two rally stages in the browser with a Toyota GR Yaris Rally1: a snowy forest and a sandy desert, each with a finish and a best time. The roads are corner lists in `src/stages.ts`. WebGL2 through a small engine of its own in `src/engine`, whose lighting model follows [three.js](https://github.com/mrdoob/three.js) (MIT).
 
 ```sh
