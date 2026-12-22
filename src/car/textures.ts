@@ -154,11 +154,8 @@ const sideTexture = (side: 'left' | 'right') =>
     text(-1.52, 1.1, { text: 'NISULA', height: 0.06 });
     text(-1.52, 1.18, { text: 'IBC', height: 0.06 });
     text(-1.5, 1.02, { text: 'Microsoft', height: 0.052 });
-    text(-1.68, 0.64, { text: 'ENDLESS', height: 0.065, font: 'italic 900' });
+    text(-1.68, 0.71, { text: 'ENDLESS', height: 0.065, font: 'italic 900' });
     text(0.99, 0.79, { text: 'PIAA', height: 0.05, font: '900' });
-    text(1.93, 0.45, { text: 'OMP', height: 0.07, box: '#000' });
-    text(1.8, 0.58, { text: 'PIRELLI', height: 0.06, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
-    text(-1.78, 0.52, { text: 'PIRELLI', height: 0.06, colour: '#c8101a', box: '#f5d20a', font: 'italic 900' });
     spray(g, 2048, 1024, at(0, 0.62)[1], 0.34);
   });
 
@@ -180,14 +177,14 @@ const topTexture = () =>
     text(0, -0.55, { text: '33', height: 0.4, font: '900', turn: Math.PI });
     poly(g, RED, [[-0.62, -0.9], [-0.3, -0.9], [-0.05, -1.3], [-0.45, -1.3]], at);
     line(g, 3, [[-0.66, 0.9], [-0.62, 1.55], [-0.45, 2.0], [0.45, 2.0], [0.62, 1.55], [0.66, 0.9]], at);
-    text(-0.45, 1.83, { text: 'FIT-EASY', height: 0.045, turn: 0.7 });
-    text(0.45, 1.83, { text: 'FIT-EASY', height: 0.045, turn: -0.7 });
   });
 
 const frontTexture = () =>
   texture(1024, 768, (g) => {
     g.fillStyle = PAINT;
     g.fillRect(0, 0, 1024, 768);
+    const label = makeLabel(g, 512, 512);
+    [-0.5, 0.5].forEach((x) => label({ text: 'CCi', height: 0.085, u: ((x + 1) / 2) * 1024, v: (1 - 0.557 / 1.5) * 768 }));
     poly(g, TRIM, [[-0.66, 0.2], [-0.6, 0.45], [-0.34, 0.522], [0.34, 0.522], [0.6, 0.45], [0.66, 0.2]], (x, y) => [((x + 1) / 2) * 1024, (1 - y / 1.5) * 768]);
   });
 

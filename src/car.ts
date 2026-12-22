@@ -40,7 +40,6 @@ const createMaterials = () => {
     banner: new MeshStandardMaterial({ map: wordTexture({ word: 'GR  TOYOTA GAZOO Racing', width: 1024, height: 96, background: '#08090b', font: 'italic 700' }), roughness: 0.5, side: DoubleSide }),
     decal: new MeshStandardMaterial({ color: 0xd8141c, roughness: 0.5 }),
     endplate: new MeshStandardMaterial({ map: wordTexture({ word: 'Stilo', width: 384, height: 128, background: '#15171a', font: 'italic 900' }), roughness: 0.4 }),
-    sponsor: new MeshStandardMaterial({ map: wordTexture({ word: 'CCi', width: 384, height: 128, background: 'transparent', font: '700' }), transparent: true, roughness: 0.5 }),
     wingWord: new MeshStandardMaterial({ map: wordTexture({ word: 'Panasonic', width: 1024, height: 96, background: '#101114', font: '700' }), roughness: 0.35 }),
   };
 };
@@ -72,7 +71,7 @@ const buildShell = (bucket: Bucket, m: Materials) => {
     const corners = [(z: number) => range(3.9 - point(z) * 0.42, 3.96, 6), (z: number) => range(3.04, 3.08 + point(z) * 0.4, 6)];
     corners.forEach((ss) => patch({ zs, ss, side, lift: 0.003 }).forEach((q) => addFlank({ bucket, paint: m.paint, side, geometry: fromPositions(q.positions, q.normals) })));
   });
-  add(bucket, m.paint.front, project(cap(FRONT, 0.09, 1), 'front'));
+  add(bucket, m.paint.front, project(cap(FRONT, 0.02, 1), 'front'));
   add(bucket, m.paint.rear, project(cap(REAR, 0.03, -1), 'rear'));
 };
 
@@ -80,22 +79,34 @@ const buildFront = (bucket: Bucket, m: Materials) => {
   const centre: [number, number][] = [[-0.34, 0.2], [0.34, 0.2], [0.31, 0.51], [-0.31, 0.51]];
   add(bucket, m.gloss, faceShape({ points: centre, z: 2.142, depth: 0.05 }));
   add(bucket, m.mesh, faceShape({ points: centre.map(([x, y]) => [x * 0.93, 0.355 + (y - 0.355) * 0.9]), z: 2.176, depth: 0.003, bevel: 0.001 }));
-  const slit = new PlaneGeometry(1.0, 0.04, 60, 4);
-  const names = [-0.4, 0.4].map((x) => new PlaneGeometry(0.27, 0.09, 12, 6).translate(x, 0.622, 0));
-  [slit, ...names].forEach((geometry) => {
-    const position = geometry.getAttribute('position');
-    for (let i = 0; i < position.count; i++) {
-      const [x, v] = [position.getX(i), position.getY(i)];
-      const y = geometry === slit ? 0.675 + 0.03 * (x / 0.5) ** 2 + v * (1 - 0.5 * Math.abs(x / 0.5) ** 3) : v;
-      position.setXYZ(i, x, y, noseDepth(x, y) + 0.012);
-    }
-    geometry.computeVertexNormals();
+  const jaw = sweep(
+    [[-0.945, 1.76], [-0.935, 1.86], [-0.85, 2.0], [-0.5, 2.12], [0, 2.15], [0.5, 2.12], [0.85, 2.0], [0.935, 1.86], [0.945, 1.76]],
+    [[-0.03, 0.17], [0, 0.185], [0, 0.35], [0.008, 0.5], [0.014, 0.565], [0.002, 0.59], [-0.04, 0.604], [-0.24, 0.625]],
+  );
+  const jawPosition = jaw.getAttribute('position');
+  for (let i = 0; i < jawPosition.count; i++) {
+    const [x, y] = [jawPosition.getX(i), jawPosition.getY(i)];
+    jawPosition.setY(i, y + 0.075 * Math.min(1, x * x) * Math.max(0, (y - 0.4) / 0.2));
+  }
+  jaw.computeVertexNormals();
+  add(bucket, m.paint.front, project(jaw, 'front'));
+  const slot = new PlaneGeometry(1.14, 0.075, 60, 6);
+  const slotPosition = slot.getAttribute('position');
+  for (let i = 0; i < slotPosition.count; i++) {
+    const [x, v] = [slotPosition.getX(i), slotPosition.getY(i)];
+    const y = 0.655 + 0.04 * (x / 0.5) ** 2 + v;
+    slotPosition.setXYZ(i, x, y, noseDepth(x, y) + 0.008);
+  }
+  slot.computeVertexNormals();
+  add(bucket, m.cheek, slot);
+  const lip = range(-0.56, 0.56, 40).map((x): [number, number, number] => {
+    const y = 0.697 + 0.04 * (x / 0.5) ** 2;
+    return [x, y, noseDepth(x, y) + 0.012];
   });
-  add(bucket, m.cheek, slit);
-  names.forEach((geometry) => add(bucket, m.sponsor, geometry));
+  add(bucket, m.paint.top, project(tube(lip, 0.019, 80), 'top'));
   add(bucket, m.black, planShape({ points: smooth([[-0.95, 1.76], [-0.94, 1.92], [-0.83, 2.06], [-0.5, 2.18], [0, 2.215], [0.5, 2.18], [0.83, 2.06], [0.94, 1.92], [0.95, 1.76], [0, 1.8]], 96), y: 0.115, height: 0.06 }));
   const outline: [number, number][] = [[-0.66, 0.205], [-0.63, 0.33], [-0.6, 0.45], [-0.47, 0.49], [-0.34, 0.522], [0, 0.524], [0.34, 0.522], [0.47, 0.49], [0.6, 0.45], [0.63, 0.33], [0.66, 0.205]];
-  add(bucket, m.cage, tube(outline.map(([x, y]) => [x, y, Math.abs(x) < 0.4 ? 2.17 : FRONT + 0.008 + 0.09 * (1 - (x / 0.7) ** 4)]), 0.005, 160));
+  add(bucket, m.cage, tube(outline.map(([x, y]) => [x, y, Math.abs(x) < 0.4 ? 2.172 : 2.166 - 0.12 * x ** 2 - 0.13 * x ** 4]), 0.005, 160));
   [1, -1].forEach((side) => {
     const zs = range(1.46, 2.0, 44);
     const along = (z: number) => (z - 1.46) / 0.54;
@@ -129,10 +140,10 @@ const buildFront = (bucket: Bucket, m: Materials) => {
   });
   [[0.08, 0.052], [0.029, 0.05], [0.066, 0.022]].forEach(([rx, ry], i) => {
     const oval = new TorusGeometry(1, 0.11, 8, 48).scale(rx, ry, 0.045);
-    add(bucket, m.chrome, oval.translate(0, i === 2 ? 0.013 : 0, 0).rotateX(-0.6).translate(0, 0.665, 1.995));
+    add(bucket, m.chrome, oval.translate(0, i === 2 ? 0.013 : 0, 0).rotateX(-0.25).translate(0, 0.655, 2.09));
   });
-  add(bucket, m.gloss, new SphereGeometry(1, 32, 16).scale(0.086, 0.057, 0.014).rotateX(-0.6).translate(0, 0.662, 1.986));
-  add(bucket, m.decal, faceShape({ points: [[-0.56, 0.32], [-0.53, 0.32], [-0.53, 0.28], [-0.505, 0.28], [-0.545, 0.24], [-0.585, 0.28], [-0.56, 0.28]], z: 2.116, depth: 0.004, bevel: 0.002 }));
+  add(bucket, m.gloss, new SphereGeometry(1, 32, 16).scale(0.086, 0.057, 0.014).rotateX(-0.25).translate(0, 0.655, 2.08));
+  add(bucket, m.decal, faceShape({ points: [[-0.56, 0.32], [-0.53, 0.32], [-0.53, 0.28], [-0.505, 0.28], [-0.545, 0.24], [-0.585, 0.28], [-0.56, 0.28]], z: 2.122, depth: 0.004, bevel: 0.002 }));
 };
 
 const seat = (geometry: BufferGeometry) => {
@@ -163,6 +174,8 @@ const buildRear = (bucket: Bucket, m: Materials) => {
   add(bucket, m.chrome, new CylinderGeometry(0.056, 0.056, 0.18, 32, 1, true).rotateX(Math.PI / 2).translate(-0.62, 0.285, -2.02));
   add(bucket, m.black, new CylinderGeometry(0.047, 0.047, 0.16, 32).rotateX(Math.PI / 2).translate(-0.62, 0.285, -2.005));
 
+  const hatch = rounded([[-0.5, 0.79], [-0.45, 0.675], [-0.39, 0.655], [0.39, 0.655], [0.45, 0.675], [0.5, 0.79], [0.44, 0.815], [0.33, 0.87], [-0.33, 0.87], [-0.44, 0.815]], 0.03);
+  add(bucket, m.paint.rear, project(seat(faceShape({ points: hatch, z: -2.01, depth: 0.012, bevel: 0.01 })), 'rear'));
   const line = range(-0.525, 0.525, 60).map((x) => {
     const rise = 1 - Math.min(1, Math.max(0, (Math.abs(x) - 0.33) / 0.15));
     const eased = rise * rise * (3 - 2 * rise);
