@@ -25,6 +25,8 @@ const MAX_RPM = 8400;
 const CAR_RADIUS = 0.95;
 const HANDBRAKE_KICK = 3;
 const DRIFT_ANGLE = 0.6;
+const DRIFT_PULL = 6;
+const DRIFT_STEER = 2.2;
 
 const LAYOUT = [
   { id: 'fl', left: 0.8, forward: 1.315, isFront: true },
@@ -180,7 +182,11 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
 
     const kick = controls.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
-    yawTorque += (kick - state.yawRate * Math.min(12, overshoot * 24)) * YAW_INERTIA * traction;
+    const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
+    const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
+    totalForward -= (pull * lateral) / Math.max(speed, 1);
+    totalLeft += (pull * forward) / Math.max(speed, 1);
+    yawTorque += (kick + controls.steer * drift * DRIFT_STEER - state.yawRate * Math.min(12, overshoot * 24)) * YAW_INERTIA * traction;
 
     state.velocityX += ((totalForward * sin + totalLeft * cos) / MASS) * STEP;
     state.velocityZ += ((totalForward * cos - totalLeft * sin) / MASS) * STEP;
