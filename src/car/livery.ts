@@ -137,7 +137,7 @@ const paintFlank = (brush: Brush, isLeft: boolean) => {
     context.lineTo(view.x + across * SCALE, view.y + 632 - up * SCALE);
   }
   context.stroke();
-  fill(BLACK, FLANK_LAMP_HOUSING);
+  fill(BLACK, [[-1.0, 0.785], [-1.2, 0.8], [-1.45, 0.84], [-1.45, 0.69], [-1.33, 0.72], [-1.2, 0.77]]);
   cut(box(-1.75, -0.05, -1.2, 0.185));
   for (const { z, y, radius } of WHEEL_ARCHES) {
     fill(BLACK, circle([z, y], radius + 0.018));
@@ -173,28 +173,28 @@ const paintTop = ({ fill, cut, write }: Brush) => {
   }
 };
 
-const LOWER_GRILLE: Outline = [[-0.55, 0.335], [0.55, 0.335], [0.5, 0.2], [0.42, 0.075], [-0.42, 0.075], [-0.5, 0.2]];
-const HEADLIGHT: Outline = [[0.415, 0.525], [0.57, 0.6], [0.72, 0.665], [0.78, 0.66], [0.785, 0.55], [0.7, 0.505], [0.53, 0.475]];
+const LOWER_GRILLE: Outline = [[-0.53, 0.275], [0.53, 0.275], [0.525, 0.2], [0.49, 0.15], [0.36, 0.11], [0.29, 0.03], [-0.29, 0.03], [-0.36, 0.11], [-0.49, 0.15], [-0.525, 0.2]];
+const UPPER_SLOT: Outline = [[0.09, 0.478], [0.3, 0.478], [0.4, 0.468], [0.36, 0.435], [0.28, 0.428], [0.09, 0.428]];
 
 const paintFront = ({ fill, cut, write }: Brush) => {
   fill(WHITE, box(-0.95, -0.05, 0.95, 1.2));
-  fill(BLACK, [[0.6, -0.05], [0.56, 0.42], [0.4, 0.55], [0.36, 1.2], [0.95, 1.2], [0.95, -0.05]]);
-  fill(RED, [[-0.95, -0.05], [-0.95, 0.42], [-0.7, 0.44], [-0.36, 0.52], [-0.36, 0.67], [0.3, 0.67], [0.24, 0.45], [0.1, 0.33], [0.1, -0.05]]);
-  fill(BLACK, [[-0.42, 0.495], [-0.12, 0.475], [0.12, 0.475], [0.42, 0.495], [0.42, 0.455], [0.12, 0.44], [-0.12, 0.44], [-0.42, 0.455]]);
-  fill('#0c4a9a', box(-0.5, 0.36, -0.2, 0.42));
-  fill('#0c4a9a', box(0.2, 0.36, 0.5, 0.42));
-  for (const x of [-0.35, 0.35]) write('CCI', { at: [x, 0.39], size: 0.05, color: '#fff', font: '600' });
-  fill(BLACK, grow(LOWER_GRILLE, 0.025));
+  fill(BLACK, [[0.6, -0.05], [0.6, 0.24], [0.56, 0.4], [0.4, 0.47], [0.36, 1.2], [0.95, 1.2], [0.95, -0.05]]);
+  fill(RED, [[-0.95, -0.05], [-0.95, 0.36], [-0.7, 0.38], [-0.4, 0.45], [-0.3, 0.5], [-0.3, 0.67], [0.3, 0.67], [0.2, 0.42], [0.1, 0.27], [0.1, -0.05]]);
+  fill(BLACK, [[-0.53, 0.29], [-0.56, 0.02], [-0.28, 0.0], [0.28, 0.0], [0.56, 0.02], [0.53, 0.29]]);
   cut(LOWER_GRILLE);
+  for (const x of [-0.345, 0.345]) {
+    fill('#0c4a9a', box(x - 0.15, 0.3, x + 0.15, 0.366));
+    write('CCI', { at: [x, 0.333], size: 0.055, color: '#fff', font: '600' });
+  }
   for (const side of [1, -1]) {
-    const lamp = side > 0 ? HEADLIGHT : mirror(HEADLIGHT);
-    fill('#050607', grow(lamp, 0.012));
-    fill('#1d2126', lamp);
-    fill('#4b525c', [[side * 0.55, 0.51], [side * 0.6, 0.575], [side * 0.7, 0.615], [side * 0.735, 0.6], [side * 0.735, 0.555], [side * 0.68, 0.53]]);
-    for (const x of [0.595, 0.67]) fill('#a9b4c2', box(side * x, 0.535, side * (x + 0.045), 0.575));
-    fill('#d5dde8', [[side * 0.43, 0.522], [side * 0.535, 0.483], [side * 0.7, 0.513], [side * 0.775, 0.553], [side * 0.765, 0.556], [side * 0.695, 0.521], [side * 0.535, 0.491]]);
-    fill('#e8b800', box(side * 0.6, 0.385, side * 0.8, 0.43));
-    write('PIRELLI', { at: [side * 0.7, 0.408], size: 0.036, color: RED, font: '800' });
+    const slot = side > 0 ? UPPER_SLOT : mirror(UPPER_SLOT);
+    fill(BLACK, slot);
+    fill('#c9ced4', [[side * 0.09, 0.482], [side * 0.3, 0.482], [side * 0.4, 0.472], [side * 0.3, 0.466], [side * 0.09, 0.468]]);
+    fill('#050607', [[side * 0.4, 0.46], [side * 0.52, 0.53], [side * 0.76, 0.625], [side * 0.755, 0.56], [side * 0.72, 0.48], [side * 0.55, 0.42]]);
+    fill('#050607', [[side * 0.575, 0.27], [side * 0.65, 0.275], [side * 0.62, 0.215], [side * 0.575, 0.195]]);
+    fill('#e8b800', [[side * 0.61, 0.325], [side * 0.8, 0.345], [side * 0.8, 0.395], [side * 0.61, 0.375]]);
+    write('PIRELLI', { at: [side * 0.705, 0.36], size: 0.038, color: RED, font: '800', angle: side * -0.1 });
+    write('OMP', { at: [side * 0.72, 0.24], size: 0.05, color: '#e6e8ea', font: '800' });
   }
 };
 
@@ -213,30 +213,10 @@ const paintRear = ({ fill, cut, write }: Brush) => {
   write('TOYOTA GAZOO Racing', { at: [-0.06, 0.535], size: 0.05, color: '#15161a' });
   write('GR YARIS', { at: [-0.4, 0.8], size: 0.034, color: '#c9ccd1' });
   for (const side of [1, -1]) {
-    fill(BLACK, [[side * 0.5, 0.9], [side * 0.8, 0.9], [side * 0.8, 0.7], [side * 0.66, 0.655], [side * 0.5, 0.655]]);
+    fill(BLACK, [[side * 0.5, 0.87], [side * 0.8, 0.86], [side * 0.8, 0.7], [side * 0.66, 0.67], [side * 0.5, 0.665]]);
     cut([[side * 0.6, -0.05], [side * 0.6, 0.185], [side * 0.95, 0.185], [side * 0.95, -0.05]]);
     fill('#e8b800', box(side * 0.68, 0.36, side * 0.84, 0.41));
     write('PIRELLI', { at: [side * 0.76, 0.385], size: 0.032, color: RED, font: '800' });
-    for (const y of [0.742, 0.776]) fill('#8f979f', [[side * 0.535, y], [side * 0.6, y], [side * 0.615, y + 0.026], [side * 0.535, y + 0.026]]);
-  }
-};
-
-const TAIL_LAMP: Outline = [[0.53, 0.85], [0.8, 0.85], [0.8, 0.74], [0.69, 0.71], [0.63, 0.683], [0.53, 0.68], [0.53, 0.72], [0.6, 0.724], [0.632, 0.75], [0.648, 0.79], [0.65, 0.815], [0.53, 0.82]];
-const TAIL_LAMP_CORE: Outline = [[0.54, 0.842], [0.69, 0.842], [0.678, 0.775], [0.65, 0.718], [0.61, 0.698], [0.54, 0.694], [0.54, 0.705], [0.605, 0.709], [0.64, 0.73], [0.662, 0.78], [0.67, 0.832], [0.54, 0.832]];
-const FLANK_LAMP: Outline = [[-1.01, 0.815], [-1.2, 0.842], [-1.45, 0.85], [-1.45, 0.685], [-1.34, 0.71], [-1.23, 0.79]];
-const FLANK_LAMP_CORE: Outline = [[-1.12, 0.822], [-1.25, 0.836], [-1.45, 0.84], [-1.45, 0.815], [-1.27, 0.818]];
-const FLANK_LAMP_HOUSING: Outline = [[-0.885, 0.785], [-1.05, 0.835], [-1.25, 0.875], [-1.45, 0.885], [-1.45, 0.65], [-1.32, 0.675], [-1.18, 0.755], [-1.02, 0.765]];
-
-const paintLamps = (context: CanvasRenderingContext2D, colors: { lens: string; core: string }) => {
-  const rear = brushFor(context, 'rear');
-  const flanks = [brushFor(context, 'left'), brushFor(context, 'right')];
-  for (const place of [(outline: Outline) => outline, mirror]) {
-    rear.fill(colors.lens, place(TAIL_LAMP));
-    rear.fill(colors.core, place(TAIL_LAMP_CORE));
-  }
-  for (const flank of flanks) {
-    flank.fill(colors.lens, FLANK_LAMP);
-    flank.fill(colors.core, FLANK_LAMP_CORE);
   }
 };
 
@@ -256,11 +236,5 @@ export const paintLivery = () => {
   paintTop(brushFor(paint.context, 'top'));
   paintFront(brushFor(paint.context, 'front'));
   paintRear(brushFor(paint.context, 'rear'));
-  paintLamps(paint.context, { lens: '#8c0508', core: '#c4100c' });
-
-  const glow = createSheet();
-  glow.context.fillStyle = '#000';
-  glow.context.fillRect(0, 0, WIDTH, HEIGHT);
-  paintLamps(glow.context, { lens: '#2c2c2c', core: '#b0b0b0' });
-  return { map: new Texture(paint.canvas, { isSrgb: true, anisotropy: 8 }), glow: new Texture(glow.canvas, { anisotropy: 4 }) };
+  return new Texture(paint.canvas, { isSrgb: true, anisotropy: 8 });
 };

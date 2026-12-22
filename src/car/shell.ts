@@ -98,7 +98,27 @@ const shellPoint = (degrees: number, z: number, inset: number) => {
   return new Vector3(side * Math.cos(angle) * reach, AXIS_HEIGHT + Math.sin(angle) * reach, z);
 };
 
-const range = (from: number, to: number, steps: number) => Array.from({ length: steps + 1 }, (_, step) => from + ((to - from) * step) / steps);
+export const range = (from: number, to: number, steps: number) => Array.from({ length: steps + 1 }, (_, step) => from + ((to - from) * step) / steps);
+
+const bisect = (from: number, to: number, isBefore: (value: number) => boolean) => {
+  let [low, high] = [from, to];
+  for (let step = 0; step < 16; step++) {
+    const middle = (low + high) / 2;
+    if (isBefore(middle)) low = middle;
+    else high = middle;
+  }
+  return low;
+};
+
+export const flankPoint = (y: number, z: number) => shellPoint(bisect(0, 60, (degrees) => shellPoint(degrees, z, 0).y < y), z, 0);
+
+export const nosePoint = (x: number, y: number) => {
+  const degrees = (Math.atan2(y - AXIS_HEIGHT, x) * 180) / Math.PI;
+  const z = bisect(1.2, LAST_Z, (candidate) => shellPoint(degrees, candidate, 0).x > x);
+  return new Vector3(x, y, Math.max(z, faceDepth(NOSE, x, y)));
+};
+
+export const hatchPoint = (x: number, y: number) => new Vector3(x, y, faceDepth(TAIL, x, y));
 
 const FLANK_STEPS = 48;
 const TOP_STEPS = 56;

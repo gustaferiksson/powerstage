@@ -75,6 +75,7 @@ const buildCarbon = (): BufferGeometry[] => {
     createBox(0.94, 0.012, 0.1).translate(0, 0.232, -1.57),
     createBox(0.03, 0.2, 0.12).translate(0, 0.33, -1.585),
     ...SIDES.map((side) => createTube(Array.from({ length: 17 }, (_, step) => [side * 0.17 + Math.cos((step / 8) * Math.PI) * 0.088, 0.332 + Math.sin((step / 8) * Math.PI) * 0.088, -1.56]), 0.008)),
+    ...SIDES.map((side) => createGrid([[2.4, 0.0], [2.26, 0.01], [2.13, 0.06], [2.04, 0.15]].map(([z, y]) => [0.76, 0.84, 0.925].map((x) => new Vector3(side * x, y, z - (x - 0.76) * 0.5))))),
     ...SIDES.flatMap((side) => [
       createSidePanel(endplate, { x: side * 0.79, width: 0.014, bevel: 0.004 }),
       createSidePanel(strut, { x: side * 0.33, width: 0.016, bevel: 0.004 }),
@@ -83,7 +84,7 @@ const buildCarbon = (): BufferGeometry[] => {
       createTube([[side * 0.7, 0.79, 0.99], [side * 0.78, 0.83, 0.99], [side * 0.87, 0.86, 1.0]], 0.013),
     ]),
     ...[-0.5, -0.25, 0, 0.25, 0.5].map((x) => createSidePanel([[-1.25, 0.14], [-1.62, 0.2], [-1.6, 0.06], [-1.3, 0.04]], { x, width: 0.012, bevel: 0.003 })),
-    ...[-0.17, 0.17].map((x) => createBox(0.022, 0.27, 0.05).translate(x * 2.4, 0.2, 2.39)),
+    ...[-0.17, 0.17].map((x) => createBox(0.014, 0.25, 0.03).translate(x * 2, 0.15, 2.36)),
     createTube([[0, 1.24, -0.3], [0, 1.34, -0.33], [0, 1.44, -0.36]], 0.004),
   ];
 };
@@ -140,9 +141,9 @@ export const createFittings = () => {
     new Mesh(mergeGeometries(buildCabin()), cabin),
     new Mesh(mergeGeometries(buildCage()), cage),
     new Mesh(createPlane({ width: 0.95, height: 0.089 }).rotateY(Math.PI).translate(0, 1.218, -1.663), sign),
-    new Mesh(createPlane({ width: 1.12, height: 0.3 }).translate(0, 0.195, 2.34), mesh),
+    new Mesh(createPlane({ width: 1.12, height: 0.27 }).translate(0, 0.15, 2.34), mesh),
     new Mesh(createPlane({ width: 1.2, height: 0.24 }).rotateY(Math.PI).translate(0, 0.33, -1.53), mesh),
-    new Mesh(mergeGeometries([badge]).translate(0, 0.47, 2.375), chrome),
+    new Mesh(mergeGeometries([badge]).translate(0, 0.415, 2.412), chrome),
     new Mesh(mergeGeometries([badge]).rotateY(Math.PI).translate(0, 0.795, -1.478), chrome),
     new Mesh(createCylinder({ top: 0.045, bottom: 0.045, height: 0.2, sides: 24, isOpen: true }).rotateX(Math.PI / 2).translate(-0.52, 0.17, -1.58), chrome),
   ];

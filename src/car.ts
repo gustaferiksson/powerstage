@@ -1,4 +1,5 @@
 import { createFittings } from './car/fittings';
+import { createLamps } from './car/lamps';
 import { paintLivery } from './car/livery';
 import { createGlass, createShell } from './car/shell';
 import { createWheels } from './car/wheels';
@@ -16,24 +17,22 @@ const HALF_TRACK = 0.79;
 export type CarWheel = { steer: Group; spin: Group };
 
 export const createCar = () => {
-  const { map, glow } = paintLivery();
   const paint = createMaterial({
-    map,
+    map: paintLivery(),
     roughness: 0.42,
     clearcoat: 0.6,
     clearcoatRoughness: 0.1,
     alphaTest: 0.5,
     hasAlphaToCoverage: true,
     isDoubleSided: true,
-    emissive: new Color(0xff1408),
-    emissiveMap: glow,
     hooks: { tint: 'if ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( 0.006 );' },
   });
   const glass = createMaterial({ color: new Color(0x07090b), opacity: 0.62, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0, isTransparent: true, writesDepth: false });
 
+  const lamps = createLamps();
   const shell = new Mesh(createShell(), paint);
   shell.castShadow = true;
-  const shellParts = [shell, new Mesh(createGlass(), glass), ...createFittings()];
+  const shellParts = [shell, new Mesh(createGlass(), glass), ...lamps.meshes, ...createFittings()];
   for (const mesh of shellParts) mesh.receiveShadow = true;
 
   const root = new Group();
@@ -62,5 +61,5 @@ export const createCar = () => {
     rr: mountWheel(-1, REAR_AXLE),
   };
 
-  return { root, body, wheels, brakeLight: paint };
+  return { root, body, wheels, brakeLight: lamps.brakeLight };
 };
