@@ -186,13 +186,9 @@ const topTexture = () =>
 
 const frontTexture = () =>
   texture(1024, 768, (g) => {
-    const label = makeLabel(g, 512, 512);
-    const text = (x: number, y: number, rest: Omit<Label, 'u' | 'v'>) => label({ ...rest, u: ((x + 1) / 2) * 1024, v: (1 - y / 1.5) * 768 });
     g.fillStyle = PAINT;
     g.fillRect(0, 0, 1024, 768);
-    text(-0.43, 0.575, { text: 'CCi', height: 0.095 });
-    text(0.43, 0.575, { text: 'CCi', height: 0.095 });
-    spray(g, 1024, 768, 560, 0.3);
+    poly(g, TRIM, [[-0.66, 0.2], [-0.6, 0.45], [-0.34, 0.522], [0.34, 0.522], [0.6, 0.45], [0.66, 0.2]], (x, y) => [((x + 1) / 2) * 1024, (1 - y / 1.5) * 768]);
   });
 
 const rearTexture = () =>

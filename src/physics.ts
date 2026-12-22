@@ -14,8 +14,9 @@ const STATIC_COMPRESSION = (MASS * GRAVITY) / 4 / SPRING;
 const DROOP = 0.13;
 const PEAK_POWER = 330000;
 const PEAK_DRIVE = 12500;
-const BRAKE_FORCE = 15500;
+const BRAKE_FORCE = 21000;
 const ROAD_GRIP = 0.97;
+const BRAKING_BITE = 0.35;
 const DEEP_SNOW_GRIP = 0.6;
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
@@ -129,7 +130,7 @@ export const createVehicle = () => {
       contacts++;
 
       const away = Math.abs(state.offset);
-      const grip = (away > ROAD_HALF_WIDTH + 0.8 ? DEEP_SNOW_GRIP : ROAD_GRIP) * load;
+      const grip = (away > ROAD_HALF_WIDTH + 0.8 ? DEEP_SNOW_GRIP : ROAD_GRIP) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const wanted = isLocked
         ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.8, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.62 }
