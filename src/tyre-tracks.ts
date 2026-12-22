@@ -1,0 +1,117 @@
+import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Mesh, MeshStandardMaterial, RepeatWrapping, type Vector3 } from 'three';
+import type { VehicleState } from './physics';
+import { roadOffset, roadRow, terrainHeight } from './road';
+
+const SEGMENTS = 700;
+const SPACING = 0.3;
+const HALF_WIDTH = 0.12;
+
+const paintTread = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is unavailable');
+  const edges = context.createLinearGradient(0, 0, 128, 0);
+  edges.addColorStop(0, 'rgba(255,255,255,0)');
+  edges.addColorStop(0.16, 'rgba(255,255,255,0.75)');
+  edges.addColorStop(0.84, 'rgba(255,255,255,0.75)');
+  edges.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = edges;
+  context.fillRect(0, 0, 128, 128);
+  context.globalCompositeOperation = 'source-atop';
+  context.fillStyle = 'rgba(105,125,150,0.8)';
+  for (let row = 0; row < 8; row++) {
+    for (let block = 0; block < 4; block++) context.fillRect(20 + block * 24, row * 16 + (block % 2) * 7, 17, 9);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+};
+
+const createRibbon = (material: MeshStandardMaterial) => {
+  const vertices = SEGMENTS * 4;
+  const geometry = new BufferGeometry();
+  const position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
+  const normal = new BufferAttribute(new Float32Array(vertices * 3), 3);
+  const uv = new BufferAttribute(new Float32Array(vertices * 2), 2);
+  const indices = new Uint32Array(SEGMENTS * 6);
+  for (let segment = 0; segment < SEGMENTS; segment++) {
+    const base = segment * 4;
+    indices.set([base, base + 2, base + 1, base + 1, base + 2, base + 3], segment * 6);
+    uv.setXY(base, 0, 0);
+    uv.setXY(base + 1, 1, 0);
+    uv.setXY(base + 2, 0, 1.2);
+    uv.setXY(base + 3, 1, 1.2);
+    for (let corner = 0; corner < 4; corner++) normal.setXYZ(base + corner, 0, 1, 0);
+  }
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('normal', normal);
+  geometry.setAttribute('uv', uv);
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+  return { mesh, position, last: { x: 0, z: 0, isDown: false }, edge: [0, 0, 0, 0, 0, 0], next: 0 };
+};
+
+export const createTyreTracks = () => {
+  const material = new MeshStandardMaterial({
+    map: paintTread(),
+    color: 0x9fb0c6,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    roughness: 0.55,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const ribbons = [0, 1, 2, 3].map(() => createRibbon(material));
+
+  const update = (state: VehicleState, origin: Vector3) => {
+    state.wheels.forEach((wheel, index) => {
+      const ribbon = ribbons[index];
+      const { last } = ribbon;
+      if (wheel.load <= 0) {
+        last.isDown = false;
+        return;
+      }
+      const moveX = wheel.x - last.x;
+      const moveZ = wheel.z - last.z;
+      const distance = Math.hypot(moveX, moveZ);
+      if (last.isDown && distance < SPACING) return;
+
+      const row = roadRow(wheel.z);
+      const height = terrainHeight(row, roadOffset(row, wheel.x), 1) - origin.y + 0.018;
+      const sideX = (moveZ / (distance || 1)) * HALF_WIDTH;
+      const sideZ = (-moveX / (distance || 1)) * HALF_WIDTH;
+      const x = wheel.x - origin.x;
+      const z = wheel.z - origin.z;
+      const edge = [x + sideX, height, z + sideZ, x - sideX, height, z - sideZ];
+      if (last.isDown && distance < 3) {
+        const base = ribbon.next * 12;
+        ribbon.position.array.set(ribbon.edge, base);
+        ribbon.position.array.set(edge, base + 6);
+        ribbon.position.addUpdateRange(base, 12);
+        ribbon.position.needsUpdate = true;
+        ribbon.next = (ribbon.next + 1) % SEGMENTS;
+      }
+      ribbon.edge = edge;
+      Object.assign(last, { x: wheel.x, z: wheel.z, isDown: true });
+    });
+  };
+
+  const shift = (offset: Vector3) => {
+    for (const ribbon of ribbons) {
+      ribbon.mesh.geometry.translate(offset.x, offset.y, offset.z);
+      ribbon.position.clearUpdateRanges();
+      ribbon.position.needsUpdate = true;
+      ribbon.last.isDown = false;
+    }
+  };
+
+  return { objects: ribbons.map((ribbon) => ribbon.mesh), update, shift };
+};

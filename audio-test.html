@@ -1,0 +1,25 @@
+<!doctype html><script type="module">
+const run = async ({ duration, frameAt }) => {
+  const ctx = new OfflineAudioContext(1, 48000 * duration, 48000);
+  const resume = ctx.resume.bind(ctx);
+  ctx.resume = () => Promise.resolve();
+  window.AudioContext = function () { return ctx; };
+  const { createAudio } = await import('/src/audio.ts?' + Math.random());
+  const audio = createAudio();
+  audio.update(frameAt(0)); audio.callNote([]); 
+  audio.start();
+  const step = (i) => { const t = i / 60; if (t >= duration - 0.02) return; ctx.suspend(t).then(() => { audio.update(frameAt(t)); step(i + 1); resume(); }); };
+  step(1);
+  const data = (await ctx.startRendering()).getChannelData(0);
+  audio.callNote([{ id: 1, z: 10, kind: 'left', severity: 4, isLong: true }, { id: 2, z: 30, kind: 'right', severity: 3, isLong: false }]);
+  audio.toggleMute(); audio.toggleMute();
+  return data;
+};
+const stats = (d) => { let peak = 0, bad = 0, sum = 0; for (const v of d) { if (!Number.isFinite(v)) bad++; else { peak = Math.max(peak, Math.abs(v)); sum += v * v; } } return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(3), bad }; };
+const dominant = (d, end) => { const n = 16384, s = d.slice(end - n, end); let best = 0, hz = 0; for (let f = 20; f <= 600; f += 1) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); const p = 2 * Math.PI * f * i / 48000; re += s[i] * w * Math.cos(p); im += s[i] * w * Math.sin(p); } const m = re * re + im * im; if (m > best) { best = m; hz = f; } } return hz; };
+const base = { rpm: 3000, throttle: 0.7, speed: 0, slip: 0, impact: 0, isAirborne: false, isOffRoad: false };
+const quiet = await run({ duration: 4.5, frameAt: (t) => ({ ...base, rpm: t < 1.5 ? 3000 : t < 3 ? 5000 : 7000 }) });
+const loud = await run({ duration: 4, frameAt: (t) => ({ rpm: t > 3.5 ? NaN : 8400, throttle: t > 2 && t < 2.6 ? 0 : 1, speed: 80, slip: 1, impact: t > 1 && t < 1.2 ? 8 : 0, isAirborne: false, isOffRoad: true }) });
+window.__result = { quiet: stats(quiet), loud: stats(loud), peaks: [1.5, 3, 4.5].map((t) => dominant(quiet, t * 48000 - 100)), firing: [100, 166.7, 233.3] };
+window.__ready = true;
+</script>

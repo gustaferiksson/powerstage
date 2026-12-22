@@ -1,0 +1,54 @@
+import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Vector3 } from 'three';
+import { createCar } from './car';
+import { type VehicleState, WHEEL_RADIUS } from './physics';
+
+const paintContactShadow = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is unavailable');
+  context.filter = 'blur(13px)';
+  context.fillStyle = 'rgba(8,14,26,0.85)';
+  context.fillRect(26, 30, 76, 196);
+  return new CanvasTexture(canvas);
+};
+
+export const createCarRig = () => {
+  const car = createCar();
+  const root = new Group();
+  const shadow = new Mesh(
+    new PlaneGeometry(2.7, 5.3).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ map: paintContactShadow(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+  );
+  shadow.renderOrder = 2;
+  root.add(car.root, shadow);
+  root.rotation.order = 'YXZ';
+
+  const update = (state: VehicleState, origin: Vector3, isBraking: boolean) => {
+    root.position.set(state.x - origin.x, state.y - origin.y, state.z - origin.z);
+    root.rotation.y = state.yaw;
+    car.body.rotation.set(state.pitch, 0, state.roll);
+    car.brakeLight.emissiveIntensity = isBraking ? 7 : 1.2;
+
+    for (const wheel of state.wheels) {
+      const { steer, spin } = car.wheels[wheel.id];
+      const mount = wheel.left * state.roll - wheel.forward * state.pitch;
+      steer.position.y = WHEEL_RADIUS + mount + wheel.compression - state.restCompression;
+      steer.rotation.y = wheel.isFront ? state.steerAngle : 0;
+      spin.rotation.x = wheel.spin % (Math.PI * 2);
+    }
+
+    const [frontLeft, frontRight, rearLeft, rearRight] = state.wheels;
+    const front = (frontLeft.ground + frontRight.ground) / 2;
+    const rear = (rearLeft.ground + rearRight.ground) / 2;
+    const left = (frontLeft.ground + rearLeft.ground) / 2;
+    const right = (frontRight.ground + rearRight.ground) / 2;
+    shadow.position.y = (front + rear) / 2 - state.y + 0.05;
+    shadow.rotation.x = -Math.atan((front - rear) / 2.63);
+    shadow.rotation.z = Math.atan((left - right) / 1.6);
+    shadow.material.opacity = Math.max(0, 0.8 - Math.max(0, state.y - (front + rear) / 2) * 1.2);
+  };
+
+  return { root, body: car.body, update };
+};
