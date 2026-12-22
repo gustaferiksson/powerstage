@@ -1,14 +1,14 @@
 import { InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import boulderUrl from '../assets/boulder.glb' with { type: 'file' };
+import { loadModel } from '../load-model';
 import { randomFrom, type TreeCollider } from '../trees';
 import type { Site } from './shared';
 
 const SNOW_LINE = 0.24;
 
 export const createBoulders = async () => {
-  const model = await new GLTFLoader().loadAsync(boulderUrl);
-  const rock = model.scene.getObjectByProperty('isMesh', true);
+  const model = await loadModel(boulderUrl);
+  const rock = model.getObjectByProperty('isMesh', true);
   if (!(rock instanceof Mesh) || !(rock.material instanceof MeshStandardMaterial)) throw new Error('Unexpected rock model');
 
   const { geometry, material } = rock;
