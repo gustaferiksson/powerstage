@@ -24,6 +24,8 @@ const LEAST_TRACTION = 0.35;
 const FRONT_AXLE = 1.315;
 const GRIPPING_SLIP = 1.5;
 const BRAKE_SLIDE_ANGLE = 0.2;
+const BRAKE_SLIDE_BUILD = 1;
+const BRAKE_SLIDE_RELEASE = 6;
 const BANK_FIRMNESS = 0.4;
 const CRASH_FRICTION = 0.7;
 const BANK_WIDTH = 2.6;
@@ -70,7 +72,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
     yawRate: 0, pitchRate: 0, rollRate: 0,
     steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0,
     gear: 1, rpm: IDLE_RPM, shiftTimer: 0, throttle: 0,
-    offset: 0, impact: 0, handbrake: 0, isAirborne: false, restCompression: STATIC_COMPRESSION,
+    offset: 0, impact: 0, handbrake: 0, brakeSlide: 0, isAirborne: false, restCompression: STATIC_COMPRESSION,
     wheels,
   };
   let leftover = 0;
@@ -80,7 +82,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
     Object.assign(state, {
       x: row.x, z, y: road.heightAt(row.x, z, BANK_FIRMNESS) + 0.05, yaw: row.heading, pitch: 0, roll: 0,
       velocityX: 0, velocityY: 0, velocityZ: 0, yawRate: 0, pitchRate: 0, rollRate: 0,
-      steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0, gear: 1, impact: 0, handbrake: 0,
+      steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0, gear: 1, impact: 0, handbrake: 0, brakeSlide: 0,
     });
   };
 
@@ -102,7 +104,9 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
     const frontPath = Math.atan2(lateral + state.yawRate * FRONT_AXLE, Math.abs(forward) + 0.9);
     const steerRoom = isGripping && forward > 0 ? GRIPPING_SLIP / surface.frontBite : Number.POSITIVE_INFINITY;
     const targetSteer = Math.max(frontPath - steerRoom, Math.min(frontPath + steerRoom, wantedSteer));
-    state.steerAngle += Math.max(-steering.rate * STEP, Math.min(steering.rate * STEP, targetSteer - state.steerAngle));
+    const steerChange = targetSteer - state.steerAngle;
+    const steerStep = steering.rate * (steerChange * state.yawRate < 0 ? steering.recovery : 1) * STEP;
+    state.steerAngle += Math.max(-steerStep, Math.min(steerStep, steerChange));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
     const available = Math.min(PEAK_DRIVE, PEAK_POWER / Math.max(Math.abs(forward), 5));
@@ -111,7 +115,9 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
     const drive = isReversing && controls.throttle < 0.1 ? -controls.brake * 5000 * Math.max(0, 1 + forward / 9) : engineForce;
     const braking = isReversing ? 0 : controls.brake * BRAKE_FORCE;
 
-    const brakeSlide = surface.brakeSlide * Math.min(1, controls.brake * 1.6) * Math.max(0, 1 - Math.abs(slipAngle) / BRAKE_SLIDE_ANGLE);
+    const isCountering = controls.steer * state.yawRate < 0;
+    const loosened = isCountering ? 0 : surface.brakeSlide * controls.brake * Math.abs(controls.steer) * Math.max(0, 1 - Math.abs(slipAngle) / BRAKE_SLIDE_ANGLE);
+    state.brakeSlide += Math.max(-BRAKE_SLIDE_RELEASE * STEP, Math.min(BRAKE_SLIDE_BUILD * STEP, loosened - state.brakeSlide));
     const planted = smoothstep(0.3, 0.08, Math.abs(slipAngle));
 
     let totalForward = 0;
@@ -159,7 +165,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
       contacts++;
 
       const away = Math.abs(state.offset);
-      const surefooted = (wheel.isFront ? 1 : surface.rearGrip - brakeSlide) * (1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear * (1 - POWER_SLIDE * controls.throttle)));
+      const surefooted = (wheel.isFront ? 1 : surface.rearGrip - state.brakeSlide) * (1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear * (1 - POWER_SLIDE * controls.throttle)));
       const grip = surefooted * (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const cornering = -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip));
