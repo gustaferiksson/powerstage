@@ -920,6 +920,10 @@
     top: var(--top);
   }
 
+  .hud-notes {
+    --u: 0.42px;
+  }
+
   .hud-dash {
     right: auto;
     bottom: var(--bottom);
