@@ -17,6 +17,8 @@ const PEAK_POWER = 330000;
 const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 21000;
 const BRAKING_BITE = 0.35;
+const FRONT_GRIP = 1.04;
+const TURNING_RESERVE = 0.35;
 const BANK_FIRMNESS = 0.4;
 const BANK_STOPPING = 34000;
 const CRASH_FRICTION = 0.7;
@@ -145,11 +147,12 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       contacts++;
 
       const away = Math.abs(state.offset);
-      const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
+      const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake) * (wheel.isFront ? FRONT_GRIP : 1);
+      const strongest = wheel.isFront && braking > 0 ? grip * (1 - TURNING_RESERVE * Math.abs(controls.steer)) : Number.POSITIVE_INFINITY;
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const skid = (grip * locked) / (Math.hypot(rolling, sliding) + 0.4);
       const wanted = {
-        along: demand * (1 - locked) - rolling * skid * 0.55,
+        along: Math.max(-strongest, Math.min(strongest, demand)) * (1 - locked) - rolling * skid * 0.55,
         across: -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) * (1 - locked) - sliding * skid * 0.45,
       };
       const size = Math.hypot(wanted.along, wanted.across);
