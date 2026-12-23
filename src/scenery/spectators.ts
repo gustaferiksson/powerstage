@@ -138,22 +138,6 @@ const createClothing = (hat: string, clock: Clock) =>
     },
   });
 
-const paintFlag = (colors: { field: string; cross: string }) =>
-  paintTexture({
-    width: 512,
-    height: 320,
-    colors: 'srgb',
-    paint: (context) => {
-      context.fillStyle = colors.field;
-      context.fillRect(0, 0, 512, 320);
-      context.fillStyle = colors.cross;
-      context.fillRect(160, 0, 64, 320);
-      context.fillRect(0, 128, 512, 64);
-      context.fillStyle = '#6b5136';
-      context.fillRect(0, 0, 8, 320);
-    },
-  });
-
 const sewFlag = () => {
   const cloth = createPlane({ width: 1.05, height: 0.69, columns: 20, rows: 6 }).translate(0.955, 2.42, 0.14);
   const pole = createCylinder({ top: 0.011, bottom: 0.011, height: 1.3, sides: 6 }).translate(0.43, 2.12, 0.14);
@@ -174,6 +158,41 @@ const paintBanner = (context: CanvasRenderingContext2D) => {
   context.textBaseline = 'middle';
   context.fillText('POWERSTAGE', width / 2, height * 0.42, width * 0.88);
 };
+
+const paintCross = (field: string, cross: string) => (context: CanvasRenderingContext2D) => {
+  context.fillStyle = field;
+  context.fillRect(0, 0, 512, 320);
+  context.fillStyle = cross;
+  context.fillRect(160, 0, 64, 320);
+  context.fillRect(0, 128, 512, 64);
+};
+
+const paintChequers = (context: CanvasRenderingContext2D) => {
+  context.fillStyle = '#f3f4f6';
+  context.fillRect(0, 0, 512, 320);
+  context.fillStyle = '#14171c';
+  for (let square = 0; square < 40; square++) {
+    const row = Math.floor(square / 8);
+    if ((square + row) % 2 === 0) context.fillRect((square % 8) * 64, row * 64, 64, 64);
+  }
+};
+
+const FLAGS = {
+  snow: [paintCross('#0a5a9c', '#f5c400'), paintCross('#f3f4f6', '#0b3a82')],
+  sand: [paintBanner, paintChequers],
+};
+
+const printFlag = (paint: (context: CanvasRenderingContext2D) => void) =>
+  paintTexture({
+    width: 512,
+    height: 320,
+    colors: 'srgb',
+    paint: (context) => {
+      paint(context);
+      context.fillStyle = '#6b5136';
+      context.fillRect(0, 0, 8, 320);
+    },
+  });
 
 const stretchTape = () => {
   const geometry = createPlane({ width: 1, height: 0.075, columns: 16 });
@@ -213,12 +232,9 @@ export const createSpectators = (options: { grain: Texture; stage: StageId; cloc
   const stakeGeometry = createCylinder({ top: 0.018, bottom: 0.022, height: 1.5, sides: 8 });
   const stakeMaterial = createMaterial({ color: new Color(0x7a6248), roughness: 0.9, bumpMap: grain });
   const flagGeometry = sewFlag();
-  const flagMaterials = [
-    { field: '#0a5a9c', cross: '#f5c400' },
-    { field: '#f3f4f6', cross: '#0b3a82' },
-  ].map((colors) =>
+  const flagMaterials = FLAGS[stage].map((paint) =>
     createMaterial({
-      map: paintFlag(colors),
+      map: printFlag(paint),
       isDoubleSided: true,
       roughness: 0.75,
       hooks: {
