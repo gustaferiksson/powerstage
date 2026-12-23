@@ -1,4 +1,4 @@
-import type { Road } from './road';
+import { type Road, smoothstep } from './road';
 import type { StageDefinition } from './stages';
 import type { TreeCollider } from './trees';
 
@@ -17,7 +17,7 @@ const PEAK_POWER = 330000;
 const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 21000;
 const BRAKING_BITE = 0.35;
-const FRONT_GRIP = 1.04;
+const CORNERING_GRIP = { front: 0.14, rear: 0.12 };
 const TURNING_RESERVE = 0.35;
 const BANK_FIRMNESS = 0.4;
 const BANK_STOPPING = 34000;
@@ -102,6 +102,8 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     const drive = isReversing && controls.throttle < 0.1 ? -controls.brake * 5000 * Math.max(0, 1 + forward / 9) : engineForce;
     const braking = isReversing ? 0 : controls.brake * BRAKE_FORCE;
 
+    const planted = smoothstep(0.3, 0.08, Math.abs(slipAngle));
+
     let totalForward = 0;
     let totalLeft = 0;
     let totalUp = 0;
@@ -147,7 +149,8 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       contacts++;
 
       const away = Math.abs(state.offset);
-      const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake) * (wheel.isFront ? FRONT_GRIP : 1);
+      const surefooted = 1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear);
+      const grip = surefooted * (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const strongest = wheel.isFront && braking > 0 ? grip * (1 - TURNING_RESERVE * Math.abs(controls.steer)) : Number.POSITIVE_INFINITY;
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const skid = (grip * locked) / (Math.hypot(rolling, sliding) + 0.4);
