@@ -86,5 +86,22 @@ export const STAGES = {
   },
 } satisfies Record<string, StageDefinition>;
 
+export const LENGTHS = ['full', 'half'] as const;
+export type Length = (typeof LENGTHS)[number];
+
+export const planRoad = (id: StageId, length: Length): RoadPlan => {
+  const plan: RoadPlan = STAGES[id].road;
+  if (length === 'full') return plan;
+  const kept = Math.ceil(plan.bends.length / 2);
+  return {
+    ...plan,
+    bends: plan.bends.slice(0, kept),
+    jumps: plan.jumps.filter(([afterBend]) => afterBend < kept),
+    chicanes: plan.chicanes.filter(([afterBend]) => afterBend < kept),
+    widths: plan.widths.filter(([fromBend]) => fromBend < kept).map(([fromBend, toBend, halfWidth]) => [fromBend, Math.min(toBend, kept - 1), halfWidth]),
+  };
+};
+
 export type StageId = keyof typeof STAGES;
+export type Course = `${StageId}-${Length}`;
 export const STAGE_IDS = ['snow', 'sand'] as const satisfies StageId[];

@@ -25,7 +25,7 @@ const MESSAGE_MS = 1800;
 const BEND_DEGREES: Record<number, number> = { 1: 160, 2: 135, 3: 105, 4: 75, 5: 50, 6: 28 };
 const GO_MS = 1000;
 const FINISH_GUARD_MS = 800;
-const SETTINGS = [{ id: 'ghost', name: 'Ghost car' }, { id: 'graphics', name: 'Graphics' }, { id: 'sound', name: 'Sound' }] as const;
+const SETTINGS = [{ id: 'length', name: 'Length' }, { id: 'ghost', name: 'Ghost car' }, { id: 'graphics', name: 'Graphics' }, { id: 'sound', name: 'Sound' }] as const;
 export type SettingId = (typeof SETTINGS)[number]['id'];
 
 const LEGENDS = {
@@ -51,7 +51,7 @@ const writeLegend = (legend: (typeof LEGENDS)[keyof typeof LEGENDS]) =>
     })
     .join('');
 
-const SETTING_BUTTONS = `<div class="hud-settings">${SETTINGS
+const writeSettings = (settings: readonly (typeof SETTINGS)[number][]) => `<div class="hud-settings">${settings
   .map(({ id, name }) => `<button type="button" class="hud-setting" data-setting="${id}"><span>${name}</span><b></b></button>`)
   .join('')}</div>`;
 
@@ -90,7 +90,7 @@ const TEMPLATE = `
     <p>Toyota GR Yaris Rally1. Pick a stage.</p>
     <div class="hud-stages" data-ref="stages"></div>
     <button type="button" class="hud-button is-main" data-ref="start">Start</button>
-    ${SETTING_BUTTONS}
+    ${writeSettings(SETTINGS)}
     ${writeLegend(LEGENDS.drive)}
     <small class="hud-credit">Car measured from a model by <a href="https://sketchfab.com/heynic">vecarz</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
   </div>
@@ -99,7 +99,7 @@ const TEMPLATE = `
     <button type="button" class="hud-button is-main" data-ref="resume">Resume</button>
     <button type="button" class="hud-button" data-ref="restart">Restart stage</button>
     <button type="button" class="hud-button" data-ref="quit">Leave stage</button>
-    ${SETTING_BUTTONS}
+    ${writeSettings(SETTINGS.filter(({ id }) => id !== 'length'))}
     ${writeLegend(LEGENDS.paused)}
   </div>
   <div class="hud-finish" data-screen="finished">
@@ -162,7 +162,7 @@ const noteIcon = ({ kind, severity }: PaceNote) => {
   return `<svg${mirror} viewBox="${viewX} ${viewY} ${size} ${size}" aria-label="${kind}"><path class="hud-stroke" d="M0 0 V${-stem} A${radius} ${radius} 0 0 1 ${arcX} ${arcY} L${endX} ${endY}"/><path class="hud-head" d="${head}"/></svg>`;
 };
 
-type StageCard = { id: StageId; name: string; kilometres: number };
+type StageCard = { id: StageId; name: string };
 
 const showDelta = (element: HTMLElement, delta: number | null) => {
   element.dataset.trend = 'none';
@@ -250,15 +250,15 @@ export const createHud = (options: HudOptions) => {
     timers[key] = window.setTimeout(() => element.classList.remove('is-shown'), duration);
   };
 
-  const cards = options.stages.map(({ id, name, kilometres }) => {
+  const cards = options.stages.map(({ id, name }) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'hud-card';
     button.dataset.stage = id;
-    button.innerHTML = `<b>${name}</b><span>${kilometres.toFixed(1)} km</span><span class="hud-best"></span>`;
+    button.innerHTML = `<b>${name}</b><span class="hud-length"></span><span class="hud-best"></span>`;
     button.addEventListener('click', () => options.onSelect(id));
     elements.stages.append(button);
-    return { id, button, best: find('.hud-best', button) };
+    return { id, button, length: find('.hud-length', button), best: find('.hud-best', button) };
   });
   for (const button of [elements.start, elements.again, elements.restart]) button.addEventListener('click', options.onStart);
   for (const button of [elements.leave, elements.quit]) button.addEventListener('click', options.onLeave);
@@ -324,11 +324,13 @@ export const createHud = (options: HudOptions) => {
     for (const { id, value } of settings) value.textContent = values[id];
   };
 
-  const showStages = ({ selected, bests }: { selected: StageId; bests: Record<StageId, number | undefined> }) => {
-    for (const { id, button, best } of cards) {
-      const seconds = bests[id];
+  const showStages = ({ selected, courses }: { selected: StageId; courses: { id: StageId; kilometres: number; best: number | undefined }[] }) => {
+    for (const { id, button, length, best } of cards) {
+      const course = courses.find((candidate) => candidate.id === id);
+      if (!course) continue;
       button.setAttribute('aria-pressed', String(id === selected));
-      best.textContent = seconds === undefined ? 'No time yet' : `Best ${formatTime(seconds)}`;
+      length.textContent = `${course.kilometres.toFixed(1)} km`;
+      best.textContent = course.best === undefined ? 'No time yet' : `Best ${formatTime(course.best)}`;
     }
   };
 

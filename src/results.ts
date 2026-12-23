@@ -1,10 +1,10 @@
 import { decodeTrail, encodeTrail, type Pose } from './ghost';
-import { STAGE_IDS, type StageId } from './stages';
+import { type Course, STAGE_IDS } from './stages';
 import { readStored, removeStored, writeStored } from './storage';
 
 export type Result = { total: number; splits: number[]; trail: Pose[] };
 
-const known = new Map<StageId, Result | null>();
+const known = new Map<Course, Result | null>();
 for (const stage of STAGE_IDS) removeStored(`powerstage.best.${stage}`);
 
 const parseResult = (stored: string): Result | null => {
@@ -14,17 +14,17 @@ const parseResult = (stored: string): Result | null => {
   return { total, splits, trail: decodeTrail(trail, total) };
 };
 
-export const readBest = (stage: StageId): Result | null => {
-  const cached = known.get(stage);
+export const readBest = (course: Course): Result | null => {
+  const cached = known.get(course);
   if (cached !== undefined) return cached;
-  const best = parseResult(readStored(`powerstage.v2.best.${stage}`) ?? '');
-  known.set(stage, best);
+  const best = parseResult(readStored(`powerstage.v3.best.${course}`) ?? '');
+  known.set(course, best);
   return best;
 };
 
-export const saveBest = (stage: StageId, result: Result) => {
-  const key = `powerstage.v2.best.${stage}`;
+export const saveBest = (course: Course, result: Result) => {
+  const key = `powerstage.v3.best.${course}`;
   const times = [result.total, ...result.splits].join();
-  known.set(stage, result);
+  known.set(course, result);
   if (!writeStored(key, `${times};${encodeTrail(result.trail)}`)) writeStored(key, times);
 };

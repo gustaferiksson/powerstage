@@ -16,7 +16,7 @@ import { createPost } from './post';
 import { readBest, saveBest } from './results';
 import { createRoad, type Road } from './road';
 import { GRAPHICS, saveSetting, settings } from './settings';
-import { STAGE_IDS, STAGES, type StageId } from './stages';
+import { type Course, LENGTHS, planRoad, STAGE_IDS, STAGES, type StageId } from './stages';
 
 const START_Z = 20;
 const EXPOSURE = 0.68;
@@ -34,7 +34,7 @@ const options = new URLSearchParams(location.search);
 const post = createPost(renderer);
 const audio = createAudio({ isMuted: !settings.hasSound });
 const adaptive = createAdaptiveQuality();
-const roads = { snow: createRoad(STAGES.snow.road), sand: createRoad(STAGES.sand.road) };
+const roads = new Map<Course, Road>();
 
 const session = {
   mode: 'loading' as 'loading' | 'title' | 'driving' | 'paused' | 'finished',
@@ -54,7 +54,7 @@ const setMode = (mode: typeof session.mode) => {
 };
 
 const hud = createHud({
-  stages: STAGE_IDS.map((id) => ({ id, name: STAGES[id].name, kilometres: roads[id].finishArc / 1000 })),
+  stages: STAGE_IDS.map((id) => ({ id, name: STAGES[id].name })),
   onStart: () => start(),
   onResume: () => resume(),
   onSelect: (id) => selectStage(id),
@@ -62,35 +62,51 @@ const hud = createHud({
   onLeave: () => leave(),
 });
 
-const loadedStages = new Map<StageId, Stage>();
+const loadedStages = new Map<Course, Stage>();
 const rig = createCarRig();
 const ghostCar = createGhostCar(rig.car);
 let ghost: Ghost | null = null;
 const cockpit = createCockpit(rig.car);
 
+const courseOf = (id: StageId): Course => `${id}-${settings.length}`;
+const roadOf = (id: StageId) => {
+  const course = courseOf(id);
+  const road = roads.get(course) ?? createRoad(planRoad(id, settings.length));
+  roads.set(course, road);
+  return road;
+};
+const showStages = (selected: StageId) => {
+  const courses = STAGE_IDS.map((id) => ({ id, kilometres: roadOf(id).finishArc / 1000, best: readBest(courseOf(id))?.total }));
+  hud.showStages({ selected, courses });
+};
+
 const openStage = async (id: StageId) => {
+  const course = courseOf(id);
   hud.setProgress(0.2);
-  const opened = loadedStages.get(id) ?? (await loadStage(id, roads[id]));
-  loadedStages.set(id, opened);
+  const opened = loadedStages.get(course) ?? (await loadStage(id, roadOf(id)));
+  loadedStages.set(course, opened);
   hud.setProgress(0.7);
   opened.vehicle.placeOnRoad(START_Z);
   opened.scene.add(rig.root, ghostCar.root);
   opened.world.update(START_Z, ALL_CHUNKS);
   renderer.prepare(opened.scene);
-  hud.showStages({ selected: id, bests: { snow: readBest('snow')?.total, sand: readBest('sand')?.total } });
+  showStages(id);
   return opened;
 };
 
 let stage = await openStage(options.get('stage') === 'sand' ? 'sand' : 'snow');
 let recorder = createRecorder(stage.vehicle.state);
 
-const selectStage = async (id: StageId) => {
-  if (session.mode !== 'title' || id === stage.id) return;
+const enterStage = async (id: StageId) => {
   setMode('loading');
   stage.scene.remove(rig.root, ghostCar.root);
   stage = await openStage(id);
   resize();
   setMode('title');
+};
+
+const selectStage = (id: StageId) => {
+  if (session.mode === 'title' && id !== stage.id) enterStage(id);
 };
 
 const start = () => {
@@ -99,7 +115,7 @@ const start = () => {
   vehicle.placeOnRoad(START_Z);
   world.update(START_Z, ALL_CHUNKS);
   chase.update({ state: vehicle.state, delta: CAMERA_SETTLE, origin, view: 'chase' });
-  const trail = readBest(stage.id)?.trail ?? [];
+  const trail = readBest(courseOf(stage.id))?.trail ?? [];
   ghost = trail.length > 0 ? createGhost(trail, road) : null;
   recorder = createRecorder(vehicle.state);
   const countdown = options.has('autopilot') ? 0 : COUNTDOWN;
@@ -118,7 +134,7 @@ const leave = () => {
   session.countdown = 0;
   stage.vehicle.placeOnRoad(START_Z);
   stage.world.update(START_Z, ALL_CHUNKS);
-  hud.showStages({ selected: stage.id, bests: { snow: readBest('snow')?.total, sand: readBest('sand')?.total } });
+  showStages(stage.id);
   setMode('title');
 };
 
@@ -137,10 +153,18 @@ const resume = () => {
 const showSettings = () => {
   const ghostLabel = settings.hasGhost ? 'On' : 'Off';
   const soundLabel = settings.hasSound ? 'On' : 'Off';
-  hud.showSettings({ ghost: ghostLabel, graphics: settings.graphics, sound: soundLabel });
+  hud.showSettings({ length: settings.length, ghost: ghostLabel, graphics: settings.graphics, sound: soundLabel });
 };
 
 const changeSetting = (id: SettingId) => {
+  if (id === 'length') {
+    if (session.mode !== 'title') return;
+    settings.length = LENGTHS[(LENGTHS.indexOf(settings.length) + 1) % LENGTHS.length];
+    saveSetting(id);
+    showSettings();
+    enterStage(stage.id);
+    return;
+  }
   if (id === 'sound') {
     settings.hasSound = !settings.hasSound;
     audio.setMuted(!settings.hasSound);
@@ -237,15 +261,15 @@ const resize = () => {
 
 const trackProgress = (delta: number, { arc, halfWidth }: ReturnType<Road['at']>) => {
   const { state } = stage.vehicle;
-  const best = readBest(stage.id);
+  const best = readBest(courseOf(stage.id));
   session.stageTime += delta;
   recorder.record(session.stageTime, state);
   session.distance = Math.max(0, arc - START_Z);
 
   if (arc >= stage.road.finishArc) {
     const result = { total: session.stageTime, splits: session.splits, trail: recorder.trail };
-    if (!best || result.total < best.total) saveBest(stage.id, result);
-    hud.showFinish({ name: STAGES[stage.id].name, seconds: result.total, best: best?.total });
+    if (!best || result.total < best.total) saveBest(courseOf(stage.id), result);
+    hud.showFinish({ name: settings.length === 'half' ? `Half ${STAGES[stage.id].name}` : STAGES[stage.id].name, seconds: result.total, best: best?.total });
     return setMode('finished');
   }
   if (arc >= (session.splits.length + 1) * 1000) {
