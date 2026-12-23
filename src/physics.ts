@@ -28,6 +28,8 @@ const IDLE_RPM = 2200;
 const MAX_RPM = 8400;
 const CAR_RADIUS = 0.95;
 const HANDBRAKE_KICK = 3;
+const HANDBRAKE_PULL = 4;
+const HANDBRAKE_RELEASE = 8;
 const DRIFT_ANGLE = 0.6;
 const DRIFT_PULL = 6;
 const DRIFT_STEER = 2.2;
@@ -61,7 +63,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     yawRate: 0, pitchRate: 0, rollRate: 0,
     steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0,
     gear: 1, rpm: IDLE_RPM, shiftTimer: 0, throttle: 0,
-    offset: 0, impact: 0, isAirborne: false, restCompression: STATIC_COMPRESSION,
+    offset: 0, impact: 0, handbrake: 0, isAirborne: false, restCompression: STATIC_COMPRESSION,
     wheels,
   };
   let leftover = 0;
@@ -71,7 +73,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     Object.assign(state, {
       x: row.x, z, y: road.heightAt(row.x, z, BANK_FIRMNESS) + 0.05, yaw: row.heading, pitch: 0, roll: 0,
       velocityX: 0, velocityY: 0, velocityZ: 0, yawRate: 0, pitchRate: 0, rollRate: 0,
-      steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0, gear: 1, impact: 0,
+      steerAngle: 0, forwardSpeed: 0, lateralSpeed: 0, gear: 1, impact: 0, handbrake: 0,
     });
   };
 
@@ -84,9 +86,12 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     state.forwardSpeed = forward;
     state.lateralSpeed = lateral;
 
+    state.handbrake += Math.max(-HANDBRAKE_RELEASE * STEP, Math.min(HANDBRAKE_PULL * STEP, controls.handbrake - state.handbrake));
+    const lock = state.handbrake ** 2;
+
     const slipAngle = speed > 3 && forward > 0 ? Math.atan2(lateral, forward) : 0;
     const steerLimit = 0.54 / (1 + (speed / 23) ** 2) + 0.08;
-    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (controls.handbrake > 0.5 ? 0.3 : 0.72)));
+    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (0.72 - 0.42 * lock)));
     state.steerAngle += Math.max(-7 * STEP, Math.min(7 * STEP, targetSteer - state.steerAngle));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
@@ -128,12 +133,12 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const localLeft = lateral + state.yawRate * wheel.forward;
       const rolling = localForward * wheelCos + localLeft * wheelSin;
       const sliding = localLeft * wheelCos - localForward * wheelSin;
-      const isLocked = !wheel.isFront && controls.handbrake > 0.5;
+      const locked = wheel.isFront ? 0 : lock;
       const demand = drive * (wheel.isFront ? 0.23 : 0.27) - Math.sign(rolling) * Math.min(1, Math.abs(rolling)) * braking * (wheel.isFront ? 0.3 : 0.2);
 
-      const spinTarget = isLocked ? 0 : rolling / WHEEL_RADIUS;
+      const spinTarget = (rolling / WHEEL_RADIUS) * (1 - locked);
       const excess = load > 0 ? Math.max(0, Math.abs(demand) / (load * surface.road) - 0.8) : controls.throttle * 1.5;
-      const wheelspin = isLocked ? 0 : Math.sign(demand) * Math.min(26, excess * 16);
+      const wheelspin = Math.sign(demand) * Math.min(26, excess * 16) * (1 - locked);
       wheel.spin += (spinTarget + wheelspin) * STEP;
 
       if (load <= 0) {
@@ -146,14 +151,16 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
       const hold = wheel.isFront ? grip : grip * (1 - looseness);
-      const wanted = isLocked
-        ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.55, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.45 }
-        : { along: demand, across: -hold * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) };
+      const skid = (grip * locked) / (Math.hypot(rolling, sliding) + 0.4);
+      const wanted = {
+        along: demand * (1 - locked) - rolling * skid * 0.55,
+        across: -hold * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) * (1 - locked) - sliding * skid * 0.45,
+      };
       const size = Math.hypot(wanted.along, wanted.across);
       const scale = size > grip ? grip / size : 1;
       const along = wanted.along * scale;
       const across = wanted.across * scale;
-      wheel.slip = Math.min(1, Math.abs(sliding) / 7 + Math.abs(wheelspin) / 26 + (isLocked ? Math.min(1, speed / 10) : 0));
+      wheel.slip = Math.min(1, Math.abs(sliding) / 7 + Math.abs(wheelspin) / 26 + locked * Math.min(1, speed / 10));
 
       const bodyForward = along * wheelCos - across * wheelSin;
       const bodyLeft = along * wheelSin + across * wheelCos;
@@ -193,7 +200,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       if (depth < 2.6) state.impact = Math.max(state.impact, outward - HARMLESS_TOUCH);
     }
 
-    const kick = controls.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
+    const kick = lock * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
     const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
     const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
