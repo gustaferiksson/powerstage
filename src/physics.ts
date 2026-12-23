@@ -34,7 +34,6 @@ const DRIFT_ANGLE = 0.6;
 const DRIFT_PULL = 6;
 const DRIFT_STEER = 2.2;
 const DRIFT_SCRUB = 0.3;
-const BRAKE_LOOSENING = 0.6;
 const AIR_DAMPING = 2.5;
 
 const LAYOUT = [
@@ -101,8 +100,6 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     const drive = isReversing && controls.throttle < 0.1 ? -controls.brake * 5000 * Math.max(0, 1 + forward / 9) : engineForce;
     const braking = isReversing ? 0 : controls.brake * BRAKE_FORCE;
 
-    const looseness = isReversing ? 0 : controls.brake * BRAKE_LOOSENING * Math.max(0, controls.steer * Math.max(-1, Math.min(1, state.yawRate * 4)));
-
     let totalForward = 0;
     let totalLeft = 0;
     let totalUp = 0;
@@ -150,11 +147,10 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const away = Math.abs(state.offset);
       const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
-      const hold = wheel.isFront ? grip : grip * (1 - looseness);
       const skid = (grip * locked) / (Math.hypot(rolling, sliding) + 0.4);
       const wanted = {
         along: demand * (1 - locked) - rolling * skid * 0.55,
-        across: -hold * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) * (1 - locked) - sliding * skid * 0.45,
+        across: -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) * (1 - locked) - sliding * skid * 0.45,
       };
       const size = Math.hypot(wanted.along, wanted.across);
       const scale = size > grip ? grip / size : 1;
