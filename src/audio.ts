@@ -193,11 +193,11 @@ export const createAudio = (options: { isMuted: boolean }) => {
     graph.engine.update({ rpm, load: (0.12 + 0.88 * throttle) * (now < cutUntil ? SHIFT_LOAD : 1), now });
 
     graph.whine.frequency.setTargetAtTime(180 + speed * 42, now, 0.04);
-    graph.whineGain.setTargetAtTime(bounded(speed / 25, 1) * (0.012 + 0.014 * throttle), now, 0.08);
+    graph.whineGain.setTargetAtTime(bounded(speed / 25, 1) * (0.005 + 0.006 * throttle), now, 0.08);
     graph.whistle.frequency.setTargetAtTime(2200 + 5200 * boost, now, 0.06);
-    graph.whistleGain.setTargetAtTime(0.028 * boost * boost, now, 0.06);
+    graph.whistleGain.setTargetAtTime(0.006 * boost * boost, now, 0.06);
     graph.turbo.filter.setTargetAtTime(1800 + 4000 * boost, now, 0.06);
-    graph.turbo.gain.setTargetAtTime(0.12 * boost, now, 0.06);
+    graph.turbo.gain.setTargetAtTime(0.07 * boost, now, 0.06);
 
     const isOnTarmac = frame.isPaved && !frame.isOffRoad;
     const screech = isOnTarmac && !frame.isAirborne ? bounded((slip - 0.6) * 2.5, 1) * bounded(speed / 8, 1) : 0;
