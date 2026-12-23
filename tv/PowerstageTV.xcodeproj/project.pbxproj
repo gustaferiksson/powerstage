@@ -1,0 +1,365 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0714829E3A7E16BD4E3784A3 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
+		2D01C5DE6B6793CBB086B40E /* FrameStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02391615CA1970E07EBF9C /* FrameStats.swift */; };
+		55769D7C23D5409B1EAC1D74 /* Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5202E6732A8281B682E4AEE /* Gamepad.swift */; };
+		7587BDFD5E4AEA6F629592A7 /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
+		A50DB74EF523A04146350A02 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
+		C16C554D952842C63F84A270 /* PowerstageCore in Frameworks */ = {isa = PBXBuildFile; productRef = 76F15D364F682BF0361BFCB6 /* PowerstageCore */; };
+		D2E0DFFA50490119EEB9BB51 /* PowerstageGame in Frameworks */ = {isa = PBXBuildFile; productRef = 1A3320C107862C231C3709DE /* PowerstageGame */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		24364B21ECC45434BF08E79A /* Powerstage.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Powerstage.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolutionScale.swift; sourceTree = "<group>"; };
+		3DAC45E411A0DBE164443862 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
+		6D6A7F66BA177477BFD1C499 /* Render */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Render; path = Render; sourceTree = SOURCE_ROOT; };
+		7C02391615CA1970E07EBF9C /* FrameStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameStats.swift; sourceTree = "<group>"; };
+		BC7BD5D1A983A868DE4A68C2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		CE3A342EC1E46A7461E049C4 /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
+		F18666F8F6C009B7EBA02646 /* Core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Core; path = Core; sourceTree = SOURCE_ROOT; };
+		F5202E6732A8281B682E4AEE /* Gamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gamepad.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BA84C03C411288FFCD1B5CB4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C16C554D952842C63F84A270 /* PowerstageCore in Frameworks */,
+				D2E0DFFA50490119EEB9BB51 /* PowerstageGame in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		431D14EDCC4BB382B3E84BAF /* App */ = {
+			isa = PBXGroup;
+			children = (
+				7C02391615CA1970E07EBF9C /* FrameStats.swift */,
+				F5202E6732A8281B682E4AEE /* Gamepad.swift */,
+				3DAC45E411A0DBE164443862 /* GameViewController.swift */,
+				BC7BD5D1A983A868DE4A68C2 /* Info.plist */,
+				CE3A342EC1E46A7461E049C4 /* Main.swift */,
+				380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6A18ED257E5D426735CFCEBD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				24364B21ECC45434BF08E79A /* Powerstage.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		937F485F2294AF20A1DA21BE = {
+			isa = PBXGroup;
+			children = (
+				431D14EDCC4BB382B3E84BAF /* App */,
+				A9F16AD4275305C2A095A91B /* Packages */,
+				6A18ED257E5D426735CFCEBD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A9F16AD4275305C2A095A91B /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				F18666F8F6C009B7EBA02646 /* Core */,
+				6D6A7F66BA177477BFD1C499 /* Render */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E54BB343D4F540E288BA2363 /* Powerstage */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00CE92ED2305E4777CB262A3 /* Build configuration list for PBXNativeTarget "Powerstage" */;
+			buildPhases = (
+				C336F69873AECE74E72E9A4B /* Sources */,
+				BA84C03C411288FFCD1B5CB4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Powerstage;
+			packageProductDependencies = (
+				76F15D364F682BF0361BFCB6 /* PowerstageCore */,
+				1A3320C107862C231C3709DE /* PowerstageGame */,
+			);
+			productName = Powerstage;
+			productReference = 24364B21ECC45434BF08E79A /* Powerstage.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		78062D5311C9C3EEE814219D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					E54BB343D4F540E288BA2363 = {
+						DevelopmentTeam = 82K3YC8HVF;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 3EAA22097AB2D6D6656C5956 /* Build configuration list for PBXProject "PowerstageTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 937F485F2294AF20A1DA21BE;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4490B84DB9E4BDE2F2433FB4 /* XCLocalSwiftPackageReference "Core" */,
+				5F951CE04D9299612E3CA7C0 /* XCLocalSwiftPackageReference "Render" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6A18ED257E5D426735CFCEBD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E54BB343D4F540E288BA2363 /* Powerstage */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C336F69873AECE74E72E9A4B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D01C5DE6B6793CBB086B40E /* FrameStats.swift in Sources */,
+				A50DB74EF523A04146350A02 /* GameViewController.swift in Sources */,
+				55769D7C23D5409B1EAC1D74 /* Gamepad.swift in Sources */,
+				0714829E3A7E16BD4E3784A3 /* Main.swift in Sources */,
+				7587BDFD5E4AEA6F629592A7 /* ResolutionScale.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		562A31F9A8AD91C3BD083874 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 82K3YC8HVF;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		56A1ACF385DE2E96E388EB1C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.tv;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		7B6428EC848254E1597A45FC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 82K3YC8HVF;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		BFB4908FA40615D7272B1840 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.tv;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		00CE92ED2305E4777CB262A3 /* Build configuration list for PBXNativeTarget "Powerstage" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				56A1ACF385DE2E96E388EB1C /* Debug */,
+				BFB4908FA40615D7272B1840 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3EAA22097AB2D6D6656C5956 /* Build configuration list for PBXProject "PowerstageTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				562A31F9A8AD91C3BD083874 /* Debug */,
+				7B6428EC848254E1597A45FC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		4490B84DB9E4BDE2F2433FB4 /* XCLocalSwiftPackageReference "Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Core;
+		};
+		5F951CE04D9299612E3CA7C0 /* XCLocalSwiftPackageReference "Render" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Render;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1A3320C107862C231C3709DE /* PowerstageGame */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageGame;
+		};
+		76F15D364F682BF0361BFCB6 /* PowerstageCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 78062D5311C9C3EEE814219D /* Project object */;
+}

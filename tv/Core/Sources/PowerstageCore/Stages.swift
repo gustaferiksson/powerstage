@@ -1,0 +1,197 @@
+import simd
+
+public struct Grip {
+  let road: Double
+  let loose: Double
+  let frontBite: Double
+  let rearBite: Double
+  let rearGrip: Double
+  let brakeSlide: Double
+  let slide: Double
+  let keepsTraction: Bool
+}
+
+public struct Steering {
+  public let speed: Double
+  public let rate: Double
+  public let recovery: Double
+  public let lock: Double
+}
+
+public struct HandbrakeFeel {
+  let strength: Double
+  let widest: Double
+}
+
+public struct Sides {
+  let hold: Double
+  let stopping: Double
+  let friction: Double
+  let plough: Double
+  let drag: Double
+  let thud: Double
+}
+
+public struct SkyLook {
+  let image: String
+  let sunElevation: Double
+  let sunAzimuthInPanorama: Double
+  let intensity: Double
+  let ambient: Color
+  let sun: Color
+  let fog: Fog
+}
+
+public struct SprayLook {
+  let shade: Color
+  let sunlit: Color
+  let floating: Double
+  let rolling: Double
+  let bank: Double
+  let clouds: Double
+  let fromSlip: Double
+}
+
+public struct TrackLook {
+  let color: Color
+  let opacity: Double
+  let fromSlip: Double
+}
+
+public struct StageDefinition {
+  public let name: String
+  public let road: RoadPlan
+  public let grip: Grip
+  public let steering: Steering
+  public let handbrake: HandbrakeFeel
+  public let sides: Sides
+  public let sky: SkyLook
+  public let spray: SprayLook
+  public let tracks: TrackLook
+  public let isPaved: Bool
+
+  static let snow = StageDefinition(
+    name: "Winter Forest",
+    road: RoadPlan(
+      bends: [
+        [35, 60, 40], [-70, 38, 30], [85, 24, 50], [-40, 70, 25], [-60, 30, 20], [105, 18, 60], [-35, 90, 95], [-60, 70, 40],
+        [50, 50, 125], [45, 55, 20], [-110, 17, 45], [40, 80, 95], [30, 260, 60], [-40, 280, 70], [35, 300, 60], [-25, 260, 80],
+        [-40, 60, 60], [115, 20, 30], [-50, 40, 10], [30, 70, 40], [-90, 22, 25], [40, 240, 60], [30, 300, 70], [-30, 280, 80],
+        [-45, 48, 105], [60, 75, 20], [50, 26, 15], [-105, 19, 50], [95, 27, 20], [-35, 110, 100], [-60, 42, 20], [100, 21, 40],
+        [-50, 45, 10], [40, 40, 10], [-85, 25, 30], [30, 100, 115], [55, 36, 12], [-60, 30, 12], [65, 34, 25], [-50, 80, 30],
+      ],
+      jumps: [(6, 28, 1.15), (11, 26, 1.05), (29, 28, 0.85)],
+      chicanes: [(8, 42, -1), (24, 32, 1), (35, 36, 1)],
+      widths: [(1, 3, 4.6), (7, 7, 3), (8, 9, 4.7), (12, 15, 4.3), (17, 20, 3), (21, 23, 4.3), (24, 25, 4.8), (30, 33, 3), (35, 36, 4.6)],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0, hillside: 0)
+    ),
+    grip: Grip(road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    steering: Steering(speed: 6, rate: 7, recovery: 1, lock: 1),
+    handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
+    sides: Sides(hold: 2500, stopping: 1200, friction: 0.2, plough: 700, drag: 130, thud: 0.4),
+    sky: SkyLook(
+      image: "sky.jpg", sunElevation: 18.4, sunAzimuthInPanorama: 0.6409, intensity: 3,
+      ambient: Color(0.052, 0.082, 0.15), sun: Color(6, 5.16, 4.08),
+      fog: Fog(color: Color(0.42, 0.56, 0.78), sunTint: Color(2.3, 2.1, 1.85), density: 0.0021)
+    ),
+    spray: SprayLook(shade: Color(0.72, 0.84, 1.04), sunlit: Color(1, 0.86, 0.68), floating: 1, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0),
+    tracks: TrackLook(color: Color(0.347, 0.434, 0.565), opacity: 0.34, fromSlip: 0),
+    isPaved: false
+  )
+
+  static let sand = StageDefinition(
+    name: "Desert Dunes",
+    road: RoadPlan(
+      bends: [
+        [-40, 90, 60], [75, 50, 40], [-90, 40, 30], [110, 22, 80], [-55, 120, 100], [-30, 260, 60], [45, 300, 70], [-35, 280, 60],
+        [30, 260, 90], [45, 100, 150], [-115, 18, 40], [60, 70, 95], [55, 45, 60], [-80, 55, 20], [-35, 28, 25], [120, 20, 95],
+        [-60, 140, 50], [35, 280, 70], [-50, 300, 70], [25, 260, 80], [45, 60, 30], [-60, 95, 30], [-50, 25, 20],
+        [110, 24, 95], [-40, 60, 10], [-70, 38, 30], [55, 110, 115], [60, 30, 20], [-120, 16, 50], [60, 80, 40], [50, 28, 12],
+        [-65, 34, 12], [-40, 70, 115], [100, 26, 30], [-45, 60, 40],
+      ],
+      jumps: [(4, 28, 1.05), (11, 26, 0.85), (26, 30, 1.3)],
+      chicanes: [(9, 54, -1), (23, 26, -1), (32, 36, 1)],
+      widths: [(5, 8, 4.3), (9, 10, 4.8), (15, 16, 4.6), (17, 19, 4.3), (21, 24, 4.7), (24, 25, 3.1), (26, 27, 5), (29, 31, 3), (32, 33, 4.6)],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17, hillside: 0)
+    ),
+    grip: Grip(road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    steering: Steering(speed: 11, rate: 7, recovery: 1, lock: 1.3),
+    handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
+    sides: Sides(hold: 2000, stopping: 900, friction: 0.15, plough: 550, drag: 110, thud: 0.3),
+    sky: SkyLook(
+      image: "sand-sky.jpg", sunElevation: 46.5, sunAzimuthInPanorama: 0.6785, intensity: 5.5,
+      ambient: Color(0.09, 0.08, 0.085), sun: Color(6.6, 5.9, 4.7),
+      fog: Fog(color: Color(0.74, 0.66, 0.58), sunTint: Color(1.7, 1.45, 1.1), density: 0.0013)
+    ),
+    spray: SprayLook(shade: Color(0.62, 0.42, 0.26), sunlit: Color(0.62, 0.45, 0.28), floating: 0.16, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0),
+    tracks: TrackLook(color: Color(0.2, 0.12, 0.065), opacity: 0.3, fromSlip: 0),
+    isPaved: false
+  )
+
+  static let tarmac = StageDefinition(
+    name: "Alpine Pass",
+    road: RoadPlan(
+      bends: [
+        [30, 110, 40], [-60, 70, 50], [50, 90, 90], [-65, 45, 30], [100, 19, 60], [-50, 280, 60], [-30, 320, 70], [35, 300, 60],
+        [40, 120, 120], [-105, 18, 50], [65, 50, 25], [-40, 90, 20], [70, 38, 30], [-30, 130, 90], [40, 100, 25], [-100, 22, 40],
+        [55, 60, 30], [50, 75, 110], [-110, 17, 45], [60, 240, 60], [25, 320, 70], [-40, 300, 70], [-35, 280, 60], [95, 24, 40],
+        [-60, 48, 25], [-45, 95, 110], [110, 18, 45], [-65, 55, 20], [45, 80, 20], [-35, 120, 40],
+      ],
+      jumps: [],
+      chicanes: [],
+      widths: [(4, 4, 4.3), (9, 9, 4.3), (15, 15, 4.3), (18, 18, 4.3), (26, 26, 4.3)],
+      rails: (valley: 62, hillside: 30),
+      relief: Relief(climb: 0.85, bank: 0.1, rolling: 0.7, hills: 35, dunes: 0, hillside: 26)
+    ),
+    grip: Grip(road: 1.5, loose: 0.7, frontBite: 14, rearBite: 20, rearGrip: 1.2, brakeSlide: 0.8, slide: 0.35, keepsTraction: true),
+    steering: Steering(speed: 5, rate: 0.8, recovery: 3.5, lock: 0.8),
+    handbrake: HandbrakeFeel(strength: 0.7, widest: 0.4),
+    sides: Sides(hold: 300, stopping: 200, friction: 0.1, plough: 130, drag: 90, thud: 0.1),
+    sky: SkyLook(
+      image: "green-sky.jpg", sunElevation: 42.8, sunAzimuthInPanorama: 0.6274, intensity: 3.3,
+      ambient: Color(0.075, 0.095, 0.12), sun: Color(6.4, 5.9, 5),
+      fog: Fog(color: Color(0.27, 0.36, 0.42), sunTint: Color(1.6, 1.5, 1.4), density: 0.0008)
+    ),
+    spray: SprayLook(shade: Color(0.4, 0.42, 0.44), sunlit: Color(0.45, 0.44, 0.42), floating: 0, rolling: 0.03, bank: 0.35, clouds: 0.92, fromSlip: 0.55),
+    tracks: TrackLook(color: Color(0.012, 0.012, 0.013), opacity: 0.5, fromSlip: 0.6),
+    isPaved: true
+  )
+}
+
+public enum StageId: String, CaseIterable {
+  case snow, sand, tarmac
+
+  public var definition: StageDefinition {
+    switch self {
+    case .snow: .snow
+    case .sand: .sand
+    case .tarmac: .tarmac
+    }
+  }
+}
+
+public enum StageLength: String, CaseIterable { case full, half }
+
+public struct Course: Hashable {
+  public let stage: StageId
+  public let length: StageLength
+
+  public init(stage: StageId, length: StageLength) { (self.stage, self.length) = (stage, length) }
+
+  public var name: String { "\(stage.rawValue)-\(length.rawValue)" }
+
+  public var road: RoadPlan {
+    let plan = stage.definition.road
+    if length == .full { return plan }
+    let kept = (plan.bends.count + 1) / 2
+    return RoadPlan(
+      bends: Array(plan.bends.prefix(kept)),
+      jumps: plan.jumps.filter { $0.afterBend < kept },
+      chicanes: plan.chicanes.filter { $0.afterBend < kept },
+      widths: plan.widths.filter { $0.fromBend < kept }.map { ($0.fromBend, min($0.toBend, kept - 1), $0.halfWidth) },
+      rails: plan.rails, relief: plan.relief
+    )
+  }
+}
