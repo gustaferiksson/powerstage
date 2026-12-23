@@ -1,28 +1,30 @@
-import type { StageId } from './stages';
+import { decodeTrail, encodeTrail, type Pose } from './ghost';
+import { STAGE_IDS, type StageId } from './stages';
+import { readStored, removeStored, writeStored } from './storage';
 
-export type Result = { total: number; splits: number[] };
+export type Result = { total: number; splits: number[]; trail: Pose[] };
 
-const saved = new Map<StageId, string>();
+const known = new Map<StageId, Result | null>();
+for (const stage of STAGE_IDS) removeStored(`powerstage.best.${stage}`);
 
-// Reading localStorage throws in a sandboxed iframe, so times then last until the page closes.
-const openStorage = () => {
-  try {
-    return localStorage;
-  } catch {
-    return null;
-  }
+const parseResult = (stored: string): Result | null => {
+  const [times, trail = ''] = stored.split(';');
+  const [total, ...splits] = times.split(',').map(Number);
+  if (![total, ...splits].every((seconds) => seconds > 0 && Number.isFinite(seconds))) return null;
+  return { total, splits, trail: decodeTrail(trail, total) };
 };
-const storage = openStorage();
 
 export const readBest = (stage: StageId): Result | null => {
-  const stored = saved.get(stage) ?? storage?.getItem(`powerstage.best.${stage}`) ?? '';
-  const [total, ...splits] = stored.split(',').map(Number);
-  if (![total, ...splits].every((seconds) => seconds > 0)) return null;
-  return { total, splits };
+  const cached = known.get(stage);
+  if (cached !== undefined) return cached;
+  const best = parseResult(readStored(`powerstage.v2.best.${stage}`) ?? '');
+  known.set(stage, best);
+  return best;
 };
 
-export const saveBest = (stage: StageId, { total, splits }: Result) => {
-  const times = [total, ...splits].join();
-  saved.set(stage, times);
-  storage?.setItem(`powerstage.best.${stage}`, times);
+export const saveBest = (stage: StageId, result: Result) => {
+  const key = `powerstage.v2.best.${stage}`;
+  const times = [result.total, ...result.splits].join();
+  known.set(stage, result);
+  if (!writeStored(key, `${times};${encodeTrail(result.trail)}`)) writeStored(key, times);
 };

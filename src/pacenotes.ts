@@ -1,6 +1,6 @@
 import type { Road } from './road';
 
-export type PaceNote = { id: number; start: number; end: number; kind: 'left' | 'right' | 'crest'; severity: number; isLong: boolean };
+export type PaceNote = { id: number; start: number; end: number; kind: 'left' | 'right' | 'crest' | 'jump'; severity: number; isLong: boolean };
 
 const LOOKAHEAD = 320;
 const CORNER_RADII = [21, 31, 44, 62, 95];

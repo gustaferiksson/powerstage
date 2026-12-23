@@ -1,4 +1,5 @@
 import './hud.css';
+import type { Device, Direction } from './input';
 import type { PaceNote } from './pacenotes';
 import type { StageId } from './stages';
 
@@ -22,20 +23,45 @@ const NOTE_SLOTS = 3;
 const SPLIT_MS = 4000;
 const MESSAGE_MS = 1800;
 const BEND_DEGREES: Record<number, number> = { 1: 160, 2: 135, 3: 105, 4: 75, 5: 50, 6: 28 };
-const LEGEND = [
-  ['WASD / Arrows', 'Drive'],
-  ['Space', 'Handbrake'],
-  ['C', 'Camera'],
-  ['R', 'Back to road'],
-  ['M', 'Mute'],
-  ['P', 'Pause'],
-];
+const GO_MS = 1000;
+const FINISH_GUARD_MS = 800;
+const SETTINGS = [{ id: 'ghost', name: 'Ghost car' }, { id: 'graphics', name: 'Graphics' }, { id: 'sound', name: 'Sound' }] as const;
+export type SettingId = (typeof SETTINGS)[number]['id'];
+
+const LEGENDS = {
+  drive: {
+    keyboard: [['WASD / Arrows', 'Drive'], ['Space', 'Handbrake'], ['C', 'Camera'], ['R', 'Back to road'], ['Backspace', 'Restart'], ['G', 'Ghost'], ['M', 'Mute'], ['P', 'Pause']],
+    gamepad: [['LS', 'Steer'], ['RT', 'Throttle'], ['LT', 'Brake'], ['A', 'Handbrake'], ['Y', 'Camera'], ['X', 'Back to road'], ['View', 'Restart'], ['Menu', 'Pause']],
+  },
+  paused: {
+    keyboard: [['Arrows', 'Move'], ['Enter', 'Select'], ['Esc', 'Resume']],
+    gamepad: [['A', 'Select'], ['B', 'Resume']],
+  },
+  finished: {
+    keyboard: [['Enter', 'Select'], ['Esc', 'Change stage']],
+    gamepad: [['A', 'Select'], ['B', 'Change stage']],
+  },
+};
+
+const writeLegend = (legend: (typeof LEGENDS)[keyof typeof LEGENDS]) =>
+  Object.entries(legend)
+    .map(([device, hints]) => {
+      const items = hints.map(([key, action]) => `<div><dt><kbd>${key}</kbd></dt><dd>${action}</dd></div>`);
+      return `<dl class="hud-legend" data-device="${device}">${items.join('')}</dl>`;
+    })
+    .join('');
+
+const SETTING_BUTTONS = `<div class="hud-settings">${SETTINGS
+  .map(({ id, name }) => `<button type="button" class="hud-setting" data-setting="${id}"><span>${name}</span><b></b></button>`)
+  .join('')}</div>`;
 
 const TEMPLATE = `
+  <div class="hud-cut" data-ref="cut"></div>
   <div class="hud-drive">
     <div class="hud-stage hud-panel">
       <div class="hud-cell"><span class="hud-label">Distance</span><span class="hud-figure"><b data-ref="distance"></b><small>km</small></span></div>
       <div class="hud-cell"><span class="hud-label">Stage time</span><span class="hud-figure"><b data-ref="time"></b></span></div>
+      <div class="hud-cell" data-ref="gap" hidden><span class="hud-label">Ghost</span><span class="hud-figure"><b data-ref="gapTime"></b></span></div>
       <div class="hud-offroad" data-ref="offroad">Off road</div>
     </div>
     <div class="hud-top">
@@ -43,9 +69,10 @@ const TEMPLATE = `
         { length: NOTE_SLOTS },
         () => '<div class="hud-note hud-panel" hidden><div class="hud-icon"></div><b class="hud-severity"></b><span class="hud-long">Long</span><span class="hud-metres"></span></div>',
       ).join('')}</div>
+      <div class="hud-count hud-panel" data-ref="count" role="status"></div>
       <div class="hud-split hud-panel" data-ref="split"><span class="hud-label" data-ref="splitName"></span><b data-ref="splitTime"></b><span class="hud-delta" data-ref="splitDelta"></span></div>
+      <div class="hud-message" data-ref="message" role="status"></div>
     </div>
-    <div class="hud-message" data-ref="message" role="status"></div>
     <div class="hud-dash hud-panel">
       <div class="hud-rpm" data-ref="rpm">${'<i></i>'.repeat(RPM_SEGMENTS)}</div>
       <div class="hud-readout">
@@ -58,23 +85,32 @@ const TEMPLATE = `
       </div>
     </div>
   </div>
-  <div class="hud-title">
+  <div class="hud-title" data-screen="title">
     <h1>POWERSTAGE</h1>
     <p>Toyota GR Yaris Rally1. Pick a stage.</p>
     <div class="hud-stages" data-ref="stages"></div>
-    <button type="button" class="hud-button is-main" data-ref="start">Start<kbd>Enter</kbd></button>
-    <dl class="hud-legend">${LEGEND.map(([key, action]) => `<div><dt>${key}</dt><dd>${action}</dd></div>`).join('')}<div><dd>Gamepad supported</dd></div></dl>
+    <button type="button" class="hud-button is-main" data-ref="start">Start</button>
+    ${SETTING_BUTTONS}
+    ${writeLegend(LEGENDS.drive)}
     <small class="hud-credit">Car measured from a model by <a href="https://sketchfab.com/heynic">vecarz</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
   </div>
-  <div class="hud-paused hud-panel"><b>Paused</b><span>P to resume, T to leave the stage</span></div>
-  <div class="hud-finish">
+  <div class="hud-paused hud-panel" data-screen="paused">
+    <h2>Paused</h2>
+    <button type="button" class="hud-button is-main" data-ref="resume">Resume</button>
+    <button type="button" class="hud-button" data-ref="restart">Restart stage</button>
+    <button type="button" class="hud-button" data-ref="quit">Leave stage</button>
+    ${SETTING_BUTTONS}
+    ${writeLegend(LEGENDS.paused)}
+  </div>
+  <div class="hud-finish" data-screen="finished">
     <span class="hud-label" data-ref="finishName"></span>
     <div class="hud-result"><b data-ref="finishTime"></b><span class="hud-delta" data-ref="finishDelta"></span></div>
     <p data-ref="finishBest"></p>
     <div class="hud-actions">
-      <button type="button" class="hud-button is-main" data-ref="again">Run again<kbd>Enter</kbd></button>
-      <button type="button" class="hud-button" data-ref="leave">Change stage<kbd>T</kbd></button>
+      <button type="button" class="hud-button is-main" data-ref="again">Run again</button>
+      <button type="button" class="hud-button" data-ref="leave">Change stage</button>
     </div>
+    ${writeLegend(LEGENDS.finished)}
   </div>
   <div class="hud-loading">
     <div class="hud-loading-name">POWERSTAGE</div>
@@ -92,6 +128,10 @@ const formatTime = (seconds: number) => {
 const noteIcon = ({ kind, severity }: PaceNote) => {
   if (kind === 'crest') {
     return '<svg viewBox="0 0 100 100" aria-label="crest"><path class="hud-stroke" d="M8 72 C28 72 32 34 50 34 S72 72 92 72"/><path class="hud-head" d="M50 10 L64 25 H36 Z"/></svg>';
+  }
+
+  if (kind === 'jump') {
+    return '<svg viewBox="0 0 100 100" aria-label="jump"><path class="hud-head" d="M4 90 V80 L44 58 V90 Z"/><path class="hud-stroke" d="M28 46 C42 20 62 16 78 38"/><path class="hud-head" d="M92 58 L64 46 L86 28 Z"/></svg>';
   }
 
   const angle = ((BEND_DEGREES[Math.round(severity)] ?? 75) * Math.PI) / 180;
@@ -127,10 +167,20 @@ const showDelta = (element: HTMLElement, delta: number | null) => {
   element.textContent = `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(2)}`;
 };
 
-export const createHud = (options: { stages: StageCard[]; onStart: () => void; onSelect: (id: StageId) => void; onLeave: () => void }) => {
+type HudOptions = {
+  stages: StageCard[];
+  onStart: () => void;
+  onResume: () => void;
+  onLeave: () => void;
+  onSelect: (id: StageId) => void;
+  onSetting: (id: SettingId) => void;
+};
+
+export const createHud = (options: HudOptions) => {
   const root = document.createElement('div');
   root.className = 'hud';
   root.dataset.mode = 'loading';
+  root.dataset.device = 'keyboard';
   root.innerHTML = TEMPLATE;
   document.body.append(root);
 
@@ -143,6 +193,10 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
   const elements = {
     distance: find('[data-ref="distance"]'),
     time: find('[data-ref="time"]'),
+    gap: find('[data-ref="gap"]'),
+    gapTime: find('[data-ref="gapTime"]'),
+    count: find('[data-ref="count"]'),
+    cut: find('[data-ref="cut"]'),
     offroad: find('[data-ref="offroad"]'),
     speed: find('[data-ref="speed"]'),
     gear: find('[data-ref="gear"]'),
@@ -163,6 +217,9 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
     finishBest: find('[data-ref="finishBest"]'),
     again: find('[data-ref="again"]'),
     leave: find('[data-ref="leave"]'),
+    resume: find('[data-ref="resume"]'),
+    restart: find('[data-ref="restart"]'),
+    quit: find('[data-ref="quit"]'),
   };
   const segments = [...elements.rpm.children];
   const slots = [...root.querySelectorAll<HTMLElement>('.hud-note')].map((element) => ({
@@ -181,7 +238,7 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
     element.textContent = value;
   };
 
-  const timers = { split: 0, message: 0 };
+  const timers = { split: 0, message: 0, count: 0 };
   const flash = (element: HTMLElement, key: keyof typeof timers, duration: number) => {
     clearTimeout(timers[key]);
     element.classList.add('is-shown');
@@ -198,19 +255,68 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
     elements.stages.append(button);
     return { id, button, best: find('.hud-best', button) };
   });
-  elements.start.addEventListener('click', options.onStart);
-  elements.again.addEventListener('click', options.onStart);
-  elements.leave.addEventListener('click', options.onLeave);
-  const buttons = [...root.querySelectorAll('button')];
-  for (const button of buttons) {
-    button.addEventListener('keydown', (event) => {
-      if (event.code === 'Enter' || event.code === 'Space') event.stopPropagation();
-    });
-  }
+  for (const button of [elements.start, elements.again, elements.restart]) button.addEventListener('click', options.onStart);
+  for (const button of [elements.leave, elements.quit]) button.addEventListener('click', options.onLeave);
+  elements.resume.addEventListener('click', options.onResume);
+  const settings = SETTINGS.flatMap(({ id }) =>
+    [...root.querySelectorAll<HTMLElement>(`[data-setting="${id}"]`)].map((button) => ({ id, button, value: find('b', button) })),
+  );
+  for (const { id, button } of settings) button.addEventListener('click', () => options.onSetting(id));
+
+  let selected: HTMLElement | null = null;
+  let modeSince = 0;
+  const select = (button: HTMLElement | null) => {
+    if (button === selected) return;
+    selected?.classList.remove('is-selected');
+    selected?.blur();
+    selected = button;
+    button?.classList.add('is-selected');
+    button?.focus({ preventScroll: true });
+  };
+  root.addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLButtonElement) select(target);
+  });
 
   const setMode = (mode: HudMode) => {
     root.dataset.mode = mode;
-    for (const button of buttons) button.blur();
+    modeSince = performance.now();
+    select(root.querySelector<HTMLElement>(`[data-screen="${mode}"] .is-main`));
+  };
+
+  const setDevice = (device: Device) => {
+    root.dataset.device = device;
+  };
+
+  const move = (direction: Direction) => {
+    if (!selected) return;
+    const isVertical = direction === 'up' || direction === 'down';
+    const sign = direction === 'up' || direction === 'left' ? -1 : 1;
+    const from = selected.getBoundingClientRect();
+    const neighbours = [...root.querySelectorAll<HTMLElement>(`[data-screen="${root.dataset.mode}"] button`)]
+      .map((button) => {
+        const box = button.getBoundingClientRect();
+        const right = (box.left + box.right - from.left - from.right) / 2;
+        const down = (box.top + box.bottom - from.top - from.bottom) / 2;
+        if (isVertical) return { button, ahead: down * sign, aside: Math.abs(right) };
+        return { button, ahead: right * sign, aside: Math.abs(down) };
+      })
+      .filter(({ ahead, aside }) => ahead > 4 && (isVertical || aside < from.height / 2))
+      .sort((a, b) => a.ahead * 10 + a.aside - (b.ahead * 10 + b.aside));
+    if (neighbours.length > 0) return select(neighbours[0].button);
+
+    const other = cards.find(({ button }) => button.getAttribute('aria-pressed') === 'false');
+    if (selected === elements.start && !isVertical && other) options.onSelect(other.id);
+  };
+
+  const confirm = () => {
+    const isTooSoon = root.dataset.mode === 'finished' && performance.now() - modeSince < FINISH_GUARD_MS;
+    if (isTooSoon) return;
+    if (selected?.getAttribute('aria-pressed') === 'true') return options.onStart();
+    selected?.click();
+  };
+
+  const showSettings = (values: Record<SettingId, string>) => {
+    for (const { id, value } of settings) value.textContent = values[id];
   };
 
   const showStages = ({ selected, bests }: { selected: StageId; bests: Record<StageId, number | undefined> }) => {
@@ -262,8 +368,9 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
         if (!entry) return;
         const { note } = entry;
         slot.icon.innerHTML = noteIcon(note);
-        slot.severity.textContent = note.kind === 'crest' ? 'Crest' : String(note.severity);
-        slot.severity.classList.toggle('is-word', note.kind === 'crest');
+        const isWord = note.kind === 'crest' || note.kind === 'jump';
+        slot.severity.textContent = isWord ? note.kind : String(note.severity);
+        slot.severity.classList.toggle('is-word', isWord);
         slot.long.hidden = !note.isLong;
         slot.element.dataset.severity = String(note.severity);
       });
@@ -279,10 +386,33 @@ export const createHud = (options: { stages: StageCard[]; onStart: () => void; o
     flash(elements.split, 'split', SPLIT_MS);
   };
 
+  const showGap = (gap: number | null) => {
+    elements.gap.hidden = gap === null;
+    if (gap === null) return;
+    const tenths = Math.round(gap * 10);
+    const sign = ['−', '', '+'][Math.sign(tenths) + 1];
+    write(elements.gapTime, `${sign}${(Math.abs(tenths) / 10).toFixed(1)}`);
+    elements.gapTime.dataset.trend = ['faster', 'none', 'slower'][Math.sign(tenths) + 1];
+  };
+
+  const showCount = (secondsLeft: number) => {
+    elements.count.textContent = secondsLeft === 0 ? 'Go' : String(secondsLeft);
+    if (secondsLeft === 0) return flash(elements.count, 'count', GO_MS);
+    clearTimeout(timers.count);
+    elements.count.classList.add('is-shown');
+  };
+
+  const reset = () => {
+    elements.split.classList.remove('is-shown');
+    elements.message.classList.remove('is-shown');
+    elements.count.classList.remove('is-shown');
+    elements.cut.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-in' });
+  };
+
   const showMessage = (text: string) => {
     elements.message.textContent = text;
     flash(elements.message, 'message', MESSAGE_MS);
   };
 
-  return { setMode, showStages, showFinish, setProgress, update, showSplit, showMessage };
+  return { setMode, setDevice, move, confirm, showStages, showSettings, showFinish, setProgress, update, showSplit, showGap, showCount, reset, showMessage };
 };
