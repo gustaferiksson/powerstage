@@ -387,7 +387,7 @@ const step = (delta: number) => {
   const speed = Math.hypot(state.velocityX, state.velocityZ);
   const slip = state.wheels.reduce((sum, wheel) => sum + wheel.slip, 0) / 4;
   const isOffRoad = Math.abs(state.offset) > row.halfWidth;
-  audio.update({ rpm: state.rpm, throttle: controls.throttle, speed, slip, impact: state.impact, isAirborne: state.isAirborne, isOffRoad, isPaved: STAGES[stage.id].isPaved });
+  audio.update({ rpm: state.rpm, gear: state.gear, throttle: controls.throttle, speed, slip, impact: state.impact, isAirborne: state.isAirborne, isOffRoad, isPaved: STAGES[stage.id].isPaved });
   if (session.mode === 'finished') return;
   const landing = state.isAirborne ? 0 : session.airTime * 1.5;
   session.airTime = state.isAirborne ? session.airTime + delta : 0;

@@ -4,7 +4,7 @@ export type PaceNote = { id: number; start: number; end: number; kind: 'left' | 
 
 const LOOKAHEAD = 320;
 const CORNER_RADII = [21, 31, 44, 62, 95];
-const FLAT_OUT_RADIUS = 125;
+const FLAT_OUT_RADIUS = 400;
 const LONG_CORNER = 62;
 const CREST_STEP = 6;
 const CREST_BEND = 0.0055;
