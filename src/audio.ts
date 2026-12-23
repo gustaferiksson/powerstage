@@ -256,7 +256,7 @@ export const createAudio = (options: { isMuted: boolean }) => {
     graph.turbo.gain.setTargetAtTime(0.12 * boost, now, 0.06);
 
     const isOnTarmac = frame.isPaved && !frame.isOffRoad;
-    const screech = isOnTarmac && !frame.isAirborne ? bounded((slip - 0.18) * 1.6, 1) * bounded(speed / 8, 1) : 0;
+    const screech = isOnTarmac && !frame.isAirborne ? bounded((slip - 0.6) * 2.5, 1) * bounded(speed / 8, 1) : 0;
     graph.squeal.setTargetAtTime(720 + speed * 5 + slip * 160, now, 0.05);
     graph.squealGain.setTargetAtTime(0.09 * screech, now, 0.05);
 

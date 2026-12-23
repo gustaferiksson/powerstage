@@ -20,7 +20,9 @@ const BRAKING_BITE = 0.35;
 const CORNERING_GRIP = { front: 0.14, rear: 0.12 };
 const POWER_SLIDE = 0.35;
 const TURNING_RESERVE = 0.35;
-const ANTILOCK = { front: 0.95, rear: 0.8 };
+const LEAST_TRACTION = 0.35;
+const FRONT_AXLE = 1.315;
+const GRIPPING_SLIP = 1.5;
 const BANK_FIRMNESS = 0.4;
 const CRASH_FRICTION = 0.7;
 const BANK_WIDTH = 2.6;
@@ -92,10 +94,14 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
 
     state.handbrake += Math.max(-HANDBRAKE_RELEASE * STEP, Math.min(HANDBRAKE_PULL * STEP, controls.handbrake - state.handbrake));
 
+    const isGripping = surface.keepsTraction && state.handbrake < 0.05;
     const slipAngle = speed > 3 && forward > 0 ? Math.atan2(lateral, forward) : 0;
     const steerLimit = 0.54 / (1 + (speed / 23) ** 2) + 0.08;
-    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (0.72 - 0.42 * state.handbrake)));
-    state.steerAngle += Math.max(-7 * STEP, Math.min(7 * STEP, targetSteer - state.steerAngle));
+    const wantedSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (0.72 - 0.42 * state.handbrake)));
+    const frontPath = Math.atan2(lateral + state.yawRate * FRONT_AXLE, Math.abs(forward) + 0.9);
+    const steerRoom = isGripping && forward > 0 ? GRIPPING_SLIP / surface.frontBite : Number.POSITIVE_INFINITY;
+    const targetSteer = Math.max(frontPath - steerRoom, Math.min(frontPath + steerRoom, wantedSteer));
+    state.steerAngle += Math.max(-steering.rate * STEP, Math.min(steering.rate * STEP, targetSteer - state.steerAngle));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
     const available = Math.min(PEAK_DRIVE, PEAK_POWER / Math.max(Math.abs(forward), 5));
@@ -141,8 +147,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
 
       const spinTarget = (rolling / WHEEL_RADIUS) * (1 - locked);
       const excess = load > 0 ? Math.max(0, Math.abs(demand) / (load * surface.road) - 0.8) : controls.throttle * 1.5;
-      const hasAntilock = surface.hasAntilock && braking > 0;
-      const wheelspin = hasAntilock ? 0 : Math.sign(demand) * Math.min(26, excess * 16) * (1 - locked);
+      const wheelspin = isGripping ? 0 : Math.sign(demand) * Math.min(26, excess * 16) * (1 - locked);
       wheel.spin += (spinTarget + wheelspin) * STEP;
 
       if (load <= 0) {
@@ -152,16 +157,17 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
       contacts++;
 
       const away = Math.abs(state.offset);
-      const surefooted = 1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear * (1 - POWER_SLIDE * controls.throttle));
+      const surefooted = (wheel.isFront ? 1 : surface.rearGrip) * (1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear * (1 - POWER_SLIDE * controls.throttle)));
       const grip = surefooted * (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
-      const brakes = hasAntilock ? ANTILOCK : { front: 1, rear: Number.POSITIVE_INFINITY };
-      const brakeShare = (wheel.isFront ? brakes.front : brakes.rear) - TURNING_RESERVE * Math.abs(controls.steer);
-      const strongest = braking > 0 ? grip * brakeShare : Number.POSITIVE_INFINITY;
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
+      const cornering = -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip));
+      const spare = Math.max(grip * LEAST_TRACTION, Math.sqrt(Math.max(0, grip ** 2 - cornering ** 2)));
+      const brakeLimit = wheel.isFront && braking > 0 ? grip * (1 - TURNING_RESERVE * Math.abs(controls.steer)) : Number.POSITIVE_INFINITY;
+      const strongest = isGripping ? spare : brakeLimit;
       const skid = (grip * locked) / (Math.hypot(rolling, sliding) + 0.4);
       const wanted = {
         along: Math.max(-strongest, Math.min(strongest, demand)) * (1 - locked) - rolling * skid * 0.55,
-        across: -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) * (1 - locked) - sliding * skid * 0.45,
+        across: cornering * (1 - locked) - sliding * skid * 0.45,
       };
       const size = Math.hypot(wanted.along, wanted.across);
       const scale = size > grip ? grip / size : 1;

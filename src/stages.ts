@@ -8,8 +8,8 @@ type Shade = [number, number, number];
 export type StageDefinition = {
   name: string;
   road: RoadPlan;
-  grip: { road: number; loose: number; frontBite: number; rearBite: number; slide: number; hasAntilock: boolean };
-  steering: { speed: number; lock: number };
+  grip: { road: number; loose: number; frontBite: number; rearBite: number; rearGrip: number; slide: number; keepsTraction: boolean };
+  steering: { speed: number; rate: number; lock: number };
   sides: { hold: number; stopping: number; friction: number; plough: number; drag: number; thud: number };
   sky: {
     url: string;
@@ -42,8 +42,8 @@ export const STAGES = {
         [-50, 45, 10], [40, 40, 10], [-85, 25, 30], [30, 100, 115], [55, 36, 12], [-60, 30, 12], [65, 34, 25], [-50, 80, 30],
       ],
     },
-    grip: { road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, slide: 1, hasAntilock: false },
-    steering: { speed: 6, lock: 1 },
+    grip: { road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, rearGrip: 1, slide: 1, keepsTraction: false },
+    steering: { speed: 6, rate: 7, lock: 1 },
     sides: { hold: 2500, stopping: 1200, friction: 0.2, plough: 700, drag: 130, thud: 0.4 },
     sky: {
       url: snowSkyUrl,
@@ -74,8 +74,8 @@ export const STAGES = {
         [-65, 34, 12], [-40, 70, 115], [100, 26, 30], [-45, 60, 40],
       ],
     },
-    grip: { road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, slide: 1, hasAntilock: false },
-    steering: { speed: 11, lock: 1.3 },
+    grip: { road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, rearGrip: 1, slide: 1, keepsTraction: false },
+    steering: { speed: 11, rate: 7, lock: 1.3 },
     sides: { hold: 2000, stopping: 900, friction: 0.15, plough: 550, drag: 110, thud: 0.3 },
     sky: {
       url: sandSkyUrl,
@@ -105,8 +105,8 @@ export const STAGES = {
         [-60, 48, 25], [-45, 95, 110], [110, 18, 45], [-65, 55, 20], [45, 80, 20], [-35, 120, 40],
       ],
     },
-    grip: { road: 1.5, loose: 0.7, frontBite: 12, rearBite: 10, slide: 0.35, hasAntilock: true },
-    steering: { speed: 9, lock: 1.15 },
+    grip: { road: 1.5, loose: 0.7, frontBite: 14, rearBite: 20, rearGrip: 1.2, slide: 0.35, keepsTraction: true },
+    steering: { speed: 5, rate: 0.8, lock: 0.8 },
     sides: { hold: 300, stopping: 200, friction: 0.1, plough: 130, drag: 90, thud: 0.1 },
     sky: {
       url: greenSkyUrl,
@@ -117,8 +117,8 @@ export const STAGES = {
       sun: [6.4, 5.9, 5],
       fog: { color: [0.27, 0.36, 0.42], sunTint: [1.6, 1.5, 1.4], density: 0.0008 },
     },
-    spray: { shade: [0.4, 0.42, 0.44], sunlit: [0.45, 0.44, 0.42], floating: 0, rolling: 0.03, bank: 0.35, clouds: 0.92, fromSlip: 0.15 },
-    tracks: { color: [0.012, 0.012, 0.013], opacity: 0.5, fromSlip: 0.24 },
+    spray: { shade: [0.4, 0.42, 0.44], sunlit: [0.45, 0.44, 0.42], floating: 0, rolling: 0.03, bank: 0.35, clouds: 0.92, fromSlip: 0.55 },
+    tracks: { color: [0.012, 0.012, 0.013], opacity: 0.5, fromSlip: 0.6 },
     isPaved: true,
   },
 } satisfies Record<string, StageDefinition>;
