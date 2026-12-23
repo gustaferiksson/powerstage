@@ -755,6 +755,7 @@
   position: absolute;
   bottom: var(--bottom);
   display: grid;
+  grid-auto-flow: column;
   gap: 12px;
 }
 
@@ -917,6 +918,10 @@
 
   .hud-top {
     top: var(--top);
+  }
+
+  .hud-notes {
+    --u: 0.42px;
   }
 
   .hud-dash {

@@ -78,10 +78,10 @@ const TEMPLATE = `
     <div class="hud-tilt"><i data-ref="tilt"></i></div>
     <button type="button" class="hud-pause" data-ref="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="hud-pads is-left">
+      <div class="hud-pad is-brake" data-ref="brakePad"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Brake</div>
       <div class="hud-pad" data-ref="handbrakePad"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 16V8h3a2.4 2.4 0 0 1 0 4.8h-3"/></svg>Handbrake</div>
     </div>
     <div class="hud-pads is-right">
-      <div class="hud-pad is-brake" data-ref="brakePad"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Brake</div>
       <div class="hud-pad" data-ref="throttlePad"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6M6 20l6-6 6 6"/></svg>Gas</div>
     </div>
     <div class="hud-dash hud-panel">
