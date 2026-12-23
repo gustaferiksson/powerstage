@@ -221,7 +221,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
 
     const kick = state.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
-    const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
+    const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction * surface.slide : 0;
     const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
     const scrub = drift * DRIFT_SCRUB * (1 - controls.throttle) * MASS;
     totalForward -= (pull * lateral + scrub * forward) / Math.max(speed, 1);
