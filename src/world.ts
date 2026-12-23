@@ -17,7 +17,7 @@ const ANISOTROPY = 6;
 export const createWorld = async (road: Road, stage: StageId) => {
   const clock = { time: 0 };
   const [terrainMaterial, plants, scenery] = await Promise.all([
-    createGroundMaterial({ stage, anisotropy: ANISOTROPY, clock }),
+    createGroundMaterial(stage, ANISOTROPY),
     stage === 'snow' ? createForest(road) : createDesert(road),
     createScenery(road, stage, clock),
   ]);

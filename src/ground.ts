@@ -4,7 +4,6 @@ import snowColorUrl from './assets/snow-color.webp';
 import snowNormalUrl from './assets/snow-normal.webp';
 import { createMaterial } from './engine/material';
 import { loadImage, Texture } from './engine/texture';
-import type { Clock } from './scenery/sculpt';
 import type { StageId } from './stages';
 
 const SNOW = {
@@ -21,9 +20,7 @@ const SNOW = {
         vec3 freshSnow = vec3( 0.86, 0.89, 0.93 ) * mix( 1.0, detail, 0.35 );
         vec3 roadSnow = vec3( 0.74, 0.78, 0.84 ) * mix( 1.0, ( streaks * 0.5 + streaksFine * 0.5 ) / 0.42, 0.6 );
         vec3 ice = vec3( 0.36, 0.43, 0.52 ) * mix( 1.0, streaksFine / 0.42, 0.7 );
-        float powder = smoothstep( 0.392, 0.425, blowing( 7.0 ) );
-        iceAmount *= 1.0 - powder * 0.7;
-        diffuseColor.rgb = min( mix( mix( mix( freshSnow, roadSnow, packed ), ice, iceAmount * 0.92 ), vec3( 0.9, 0.92, 0.95 ), powder * 0.85 ), vec3( 0.95 ) );
+        diffuseColor.rgb = min( mix( mix( freshSnow, roadSnow, packed ), ice, iceAmount * 0.92 ), vec3( 0.95 ) );
       `,
   roughness: `
         roughnessFactor = mix( mix( 0.9, 0.68, packed ), 0.3, iceAmount * 0.8 );
@@ -59,8 +56,7 @@ const SAND = {
         float drifted = packed * smoothstep( 0.95, 1.35, streaks * 0.6 + wobble * 0.4 );
         vec3 dune = vec3( 0.62, 0.385, 0.2 ) * mix( 1.0, grain, 0.35 );
         vec3 track = mix( fine, broad, 0.35 ) * vec3( 0.98, 1.0, 1.08 ) * mix( 1.0, streaks, 0.5 );
-        float veil = smoothstep( 0.18, 0.24, blowing( 9.0 ) );
-        diffuseColor.rgb = min( mix( mix( dune, mix( track, dune * 0.92, drifted * 0.7 ), packed ), vec3( 0.74, 0.5, 0.29 ), veil * 0.6 ), vec3( 0.9 ) );
+        diffuseColor.rgb = min( mix( dune, mix( track, dune * 0.92, drifted * 0.7 ), packed ), vec3( 0.9 ) );
       `,
   roughness: `
         roughnessFactor = mix( 0.95, 0.86, packed );
@@ -83,7 +79,7 @@ const GROUNDS = {
   sand: { colorUrl: sandColorUrl, normalUrl: sandNormalUrl, shader: SAND },
 };
 
-export const createGroundMaterial = async ({ stage, anisotropy, clock }: { stage: StageId; anisotropy: number; clock: Clock }) => {
+export const createGroundMaterial = async (stage: StageId, anisotropy: number) => {
   const { colorUrl, normalUrl, shader } = GROUNDS[stage];
   const [colorImage, normalImage] = await Promise.all([loadImage(colorUrl), loadImage(normalUrl)]);
 
@@ -94,9 +90,6 @@ export const createGroundMaterial = async ({ stage, anisotropy, clock }: { stage
       uniforms: {
         groundColor: new Texture(colorImage, { isSrgb: true, isRepeating: true, anisotropy }),
         groundNormal: new Texture(normalImage, { isRepeating: true, anisotropy }),
-        get time() {
-          return clock.time;
-        },
       },
       vertexDeclarations: `
         attribute float roadOffset;
@@ -112,17 +105,11 @@ export const createGroundMaterial = async ({ stage, anisotropy, clock }: { stage
       declarations: `
         uniform sampler2D groundColor;
         uniform sampler2D groundNormal;
-        uniform float time;
         varying float vRoadOffset;
         varying float vRoadAlong;
         varying vec2 vGround;
         float packed;
         float iceAmount;
-        float blowing( float speed ) {
-          float bend = sin( vGround.x * 0.2094395 - time ) * 0.12;
-          float gust = sin( ( vGround.x - time * speed * 0.7 ) * 0.1047198 + 1.6 * sin( vGround.y * 0.1570796 ) );
-          return texture2D( groundColor, vec2( ( vGround.x - time * speed ) / 24.0, vGround.y / 3.0 + bend ) ).g * ( 1.0 + 0.09 * gust );
-        }
         vec3 hash3( vec2 p ) {
           vec3 q = vec3( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ), dot( p, vec2( 419.2, 371.9 ) ) );
           return fract( sin( q ) * 43758.5453 );
