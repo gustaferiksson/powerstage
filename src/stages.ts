@@ -8,7 +8,7 @@ type Shade = [number, number, number];
 export type StageDefinition = {
   name: string;
   road: RoadPlan;
-  grip: { road: number; loose: number; frontBite: number; rearBite: number; slide: number };
+  grip: { road: number; loose: number; frontBite: number; rearBite: number; slide: number; hasAntilock: boolean };
   steering: { speed: number; lock: number };
   sides: { hold: number; stopping: number; friction: number; plough: number; drag: number; thud: number };
   sky: {
@@ -42,7 +42,7 @@ export const STAGES = {
         [-50, 45, 10], [40, 40, 10], [-85, 25, 30], [30, 100, 115], [55, 36, 12], [-60, 30, 12], [65, 34, 25], [-50, 80, 30],
       ],
     },
-    grip: { road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, slide: 1 },
+    grip: { road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, slide: 1, hasAntilock: false },
     steering: { speed: 6, lock: 1 },
     sides: { hold: 2500, stopping: 1200, friction: 0.2, plough: 700, drag: 130, thud: 0.4 },
     sky: {
@@ -74,7 +74,7 @@ export const STAGES = {
         [-65, 34, 12], [-40, 70, 115], [100, 26, 30], [-45, 60, 40],
       ],
     },
-    grip: { road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, slide: 1 },
+    grip: { road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, slide: 1, hasAntilock: false },
     steering: { speed: 11, lock: 1.3 },
     sides: { hold: 2000, stopping: 900, friction: 0.15, plough: 550, drag: 110, thud: 0.3 },
     sky: {
@@ -105,7 +105,7 @@ export const STAGES = {
         [-60, 48, 25], [-45, 95, 110], [110, 18, 45], [-65, 55, 20], [45, 80, 20], [-35, 120, 40],
       ],
     },
-    grip: { road: 1.5, loose: 0.7, frontBite: 12, rearBite: 10, slide: 0.35 },
+    grip: { road: 1.5, loose: 0.7, frontBite: 12, rearBite: 10, slide: 0.35, hasAntilock: true },
     steering: { speed: 9, lock: 1.15 },
     sides: { hold: 300, stopping: 200, friction: 0.1, plough: 130, drag: 90, thud: 0.1 },
     sky: {
