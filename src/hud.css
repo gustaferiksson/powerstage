@@ -918,6 +918,15 @@
 
   .hud-top {
     top: var(--top);
+    right: 0;
+    left: 0;
+    translate: none;
+  }
+
+  .hud-split {
+    position: absolute;
+    top: 86px;
+    left: var(--left);
   }
 
   .hud-notes {
