@@ -42,6 +42,11 @@ export const createTouch = (pedals: Record<Pedal, HTMLElement>) => {
   addEventListener('pointermove', track);
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
+  // iOS opens its text magnifier on a long press unless touchstart is cancelled.
+  addEventListener('touchstart', (event) => {
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
+    event.preventDefault();
+  }, { passive: false });
   addEventListener('contextmenu', (event) => {
     if (fingers.size > 0) event.preventDefault();
   });
