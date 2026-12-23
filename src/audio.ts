@@ -9,7 +9,8 @@ const BEEPS = { count: { frequency: 520, seconds: 0.16 }, go: { frequency: 1040,
 const VOLUME = 0.6;
 const DUCKING = 0.5;
 const ENGINE_VOLUME = 1.5;
-const SHIFT_CUT = 0.07;
+const SHIFT_CUT = 0.09;
+const SHIFT_LOAD = 0.55;
 
 const bounded = (value: number, max: number) => {
   if (!Number.isFinite(value)) return 0;
@@ -173,10 +174,7 @@ export const createAudio = (options: { isMuted: boolean }) => {
       for (let bang = 0; bang < bangs; bang += 1) engine.bang(now + 0.06 + bang * 0.09 + Math.random() * 0.06, 0.2 + Math.random() * 0.35);
     }
 
-    if (gear > lastGear && throttle > 0.5) {
-      cutUntil = now + SHIFT_CUT;
-      graph.engine.bang(now + 0.015, 0.15 + 0.15 * boost);
-    }
+    if (gear > lastGear && throttle > 0.5) cutUntil = now + SHIFT_CUT;
     lastGear = gear;
 
     if (impact > 1 && impact > lastImpact + 0.5) {
@@ -192,7 +190,7 @@ export const createAudio = (options: { isMuted: boolean }) => {
     lastImpact = impact;
     lastTime = now;
 
-    graph.engine.update({ rpm, load: now < cutUntil ? 0 : 0.12 + 0.88 * throttle, now });
+    graph.engine.update({ rpm, load: (0.12 + 0.88 * throttle) * (now < cutUntil ? SHIFT_LOAD : 1), now });
 
     graph.whine.frequency.setTargetAtTime(180 + speed * 42, now, 0.04);
     graph.whineGain.setTargetAtTime(bounded(speed / 25, 1) * (0.012 + 0.014 * throttle), now, 0.08);

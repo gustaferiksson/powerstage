@@ -150,8 +150,8 @@ export const createEngineSound = (context: AudioContext, target: AudioNode, { lo
     for (const loop of players) {
       const near = loop.index === upper ? share : loop.index === upper - 1 ? 1 - share : 0;
       const side = loop.isOnPower ? load : (1 - load) * 0.5;
-      loop.rate.setTargetAtTime(wobbling / loop.rpm, now, 0.012);
-      loop.gain.setTargetAtTime(near * side * loudness, now, 0.02);
+      loop.rate.setTargetAtTime(wobbling / loop.rpm, now, 0.03);
+      loop.gain.setTargetAtTime(near * side * loudness, now, 0.035);
     }
   };
 
