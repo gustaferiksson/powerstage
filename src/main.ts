@@ -1,5 +1,6 @@
 import { createAudio } from './audio';
 import { createCarRig } from './car-rig';
+import { createCockpit } from './car/cockpit';
 import { CAMERA_VIEWS, type CameraView } from './chase-camera';
 import { driveAlongRoad } from './driver';
 import { Vector3 } from './engine/math';
@@ -16,6 +17,7 @@ import { STAGE_IDS, STAGES, type StageId } from './stages';
 const START_Z = 20;
 const EXPOSURE = 0.68;
 const ALL_CHUNKS = 40;
+const CABIN_SPEED_BLUR = 0.45;
 
 const renderer = createRenderer();
 const { canvas } = renderer;
@@ -51,6 +53,7 @@ const hud = createHud({
 
 const loadedStages = new Map<StageId, Stage>();
 const rig = createCarRig();
+const cockpit = createCockpit(rig.car);
 
 const openStage = async (id: StageId) => {
   hud.setProgress(0.2);
@@ -121,8 +124,9 @@ const input = createInput(handleKey);
 
 const render = (delta: number) => {
   const { scene, chase, vehicle } = stage;
+  const blurScale = session.view === 'driver' ? CABIN_SPEED_BLUR : 1;
   const hasSpeedBlur = session.mode === 'driving' && session.view !== 'trackside';
-  post.render({ scene, camera: chase.camera, delta, speed: hasSpeedBlur ? Math.abs(vehicle.state.forwardSpeed) : 0, exposure: EXPOSURE });
+  post.render({ scene, camera: chase.camera, delta, speed: hasSpeedBlur ? Math.abs(vehicle.state.forwardSpeed) * blurScale : 0, exposure: EXPOSURE });
 };
 
 const resize = () => {
@@ -200,6 +204,8 @@ const step = (delta: number) => {
   tracks.update(state, origin);
 
   const view = session.mode === 'driving' ? session.view : 'orbit';
+  cockpit.setVisible(view === 'driver');
+  if (view === 'driver') cockpit.update({ state, delta, handbrake: controls.handbrake });
   chase.update({ state, delta, origin, view });
   const pixelScale = canvas.height / (2 * Math.tan((chase.camera.fov * Math.PI) / 360));
   spray.update({ state, delta, origin, camera: chase.camera.position, pixelScale });

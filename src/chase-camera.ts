@@ -1,9 +1,10 @@
+import { createDriverHead } from './driver-head';
 import { PerspectiveCamera } from './engine/camera';
 import { Vector3 } from './engine/math';
 import type { VehicleState } from './physics';
 import type { Road } from './road';
 
-export const CAMERA_VIEWS = ['chase', 'far', 'bonnet', 'trackside'] as const;
+export const CAMERA_VIEWS = ['chase', 'far', 'bonnet', 'driver', 'trackside'] as const;
 export type CameraView = (typeof CAMERA_VIEWS)[number] | 'orbit';
 
 const CHASE = {
@@ -13,6 +14,7 @@ const CHASE = {
 
 export const createChaseCamera = (road: Road) => {
   const camera = new PerspectiveCamera(0.12, 6000);
+  const head = createDriverHead();
   const trackside = new Vector3();
   let tracksideArc = Number.NEGATIVE_INFINITY;
   let heading = 0;
@@ -67,6 +69,14 @@ export const createChaseCamera = (road: Road) => {
       camera.position.set(carX + sin * forward + jitterX, carY + 1.2 - state.pitch * forward + jitterY, carZ + cos * forward);
       camera.lookAt(carX + sin * 12, carY + 0.95 - state.pitch * 12, carZ + cos * 12);
       fov = 62 + Math.min(1, speed / 50) * 14;
+    }
+
+    if (view === 'driver') {
+      const { eye, target, up } = head.update({ state, delta, drift, position: new Vector3(carX, carY, carZ) });
+      camera.up.copy(up);
+      camera.position.copy(eye);
+      camera.lookAt(target.x, target.y, target.z);
+      fov = 56 + Math.min(1, speed / 50) * 5;
     }
 
     if (view === 'trackside') {
