@@ -17,7 +17,7 @@ const GHOST_SHADER: ShaderHooks = {
   tint: 'if ( diffuseColor.a < 0.5 ) discard;',
   light: `
     float brightness = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
-    outgoingLight = mix( outgoingLight, vec3( 0.06, 0.4, 1.1 ) * ( 0.3 + 0.7 * min( brightness, 1.4 ) ), 0.88 );
+    outgoingLight = mix( outgoingLight, vec3( 0.23, 0.49, 0.89 ) * ( 0.3 + 0.7 * min( brightness, 1.4 ) ), 0.75 );
     float rim = 1.0 - abs( dot( normal, view ) );
     diffuseColor.a = ghostOpacity * mix( 0.6, 1.0, rim );`,
 };
