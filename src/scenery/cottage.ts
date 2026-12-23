@@ -1,6 +1,6 @@
 import { type BufferGeometry, createBox, createPlane, creaseNormals, extrude, mergeGeometries } from '../engine/geometry';
 import { createMaterial } from '../engine/material';
-import { Color } from '../engine/math';
+import { Color, Vector3 } from '../engine/math';
 import { Group, Mesh } from '../engine/scene';
 import type { Texture } from '../engine/texture';
 import { noise } from '../road';
@@ -253,7 +253,7 @@ export const createCottages = (grain: Texture) => {
       const corners = [[0, 0], [-4.5, -3.5], [4.5, -3.5], [-4.5, 3.5], [4.5, 3.5]].map(([along, out]) => ({ z: z + along, offset: offset + out }));
       if (corners.some((corner) => site.forestDensity(corner.z, corner.offset) > 0.05)) continue;
       const footprint = corners.map((corner) => site.placeAt(corner.z, corner.offset));
-      if (footprint.some((corner) => site.clearance(corner) < 13)) continue;
+      if (footprint.some((corner) => site.clearance(corner) < 9.3)) continue;
       const heights = footprint.map(({ y }) => y);
       if (Math.max(...heights) - Math.min(...heights) > 1.3) continue;
       return { side, z, offset, floor: heights.reduce((sum, height) => sum + height, 0) / heights.length };
@@ -263,7 +263,7 @@ export const createCottages = (grain: Texture) => {
 
   const settle = (site: Site, colliders: TreeCollider[]) => {
     const plot = findPlot(site);
-    if (!plot) return [];
+    if (!plot) return null;
     const cottage = new Group();
     cottage.name = 'cottage';
     const { heading } = site.road.at(plot.z);
@@ -278,7 +278,8 @@ export const createCottages = (grain: Texture) => {
         radius: 2.9,
       });
     }
-    return [cottage];
+    const chimney = new Vector3(1.7, WALL + RISE + 1.2, -0.5).applyAxisAngle(new Vector3(0, 1, 0), cottage.rotation.y).add(cottage.position);
+    return { objects: [cottage], chimney };
   };
 
   return { settle };

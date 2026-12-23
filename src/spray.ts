@@ -114,9 +114,10 @@ export const createSpray = (look: SprayLook) => {
     flakes.opacity.setX(flake, (0.35 + Math.random() * 0.5) * look.spray.floating);
   }
 
-  const emit = (state: VehicleState, delta: number, origin: Vector3) => {
+  const emit = (options: { state: VehicleState; delta: number; origin: Vector3; halfWidth: number }) => {
+    const { state, delta, origin, halfWidth } = options;
     const speed = Math.hypot(state.velocityX, state.velocityZ);
-    const isInBank = Math.abs(state.offset) > 3.1;
+    const isInBank = Math.abs(state.offset) > halfWidth - 0.6;
     state.wheels.forEach((wheel, index) => {
       if (wheel.load <= 0 || (speed < 1.5 && wheel.slip < 0.2)) return;
       const amount = Math.min(1, speed / 32) * 0.55 + wheel.slip * 1.1 + (isInBank ? Math.min(1.2, speed / 14) : 0);
@@ -146,9 +147,9 @@ export const createSpray = (look: SprayLook) => {
     });
   };
 
-  const update = (options: { state: VehicleState; delta: number; origin: Vector3; camera: Vector3; pixelScale: number }) => {
-    const { state, delta, origin, camera, pixelScale } = options;
-    emit(state, delta, origin);
+  const update = (options: { state: VehicleState; delta: number; origin: Vector3; halfWidth: number; camera: Vector3; pixelScale: number }) => {
+    const { delta, camera, pixelScale } = options;
+    emit(options);
     for (let particle = 0; particle < SPRAY_COUNT; particle++) {
       const life = lifetimes[particle];
       if (ages[particle] >= life) {

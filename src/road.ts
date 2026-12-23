@@ -8,6 +8,10 @@ const Z_STEP = 0.5;
 const ARC_STEP = 0.1;
 const CELL = 8;
 const SIDE_ROOM = 470;
+const WIDTH_FADE = 22;
+const NARROWEST = 2.9;
+const WIDEST = 5.2;
+const OPEN_GROUND = 24;
 
 const lattice = (x: number, y: number) => {
   const a = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
@@ -34,10 +38,42 @@ export const smoothstep = (from: number, to: number, value: number) => {
 
 export type RoadPlan = {
   bends: [turn: number, radius: number, straight: number][];
+  jumps: [afterBend: number, run: number, height: number][];
+  chicanes: [afterBend: number, run: number, firstSide: 1 | -1][];
+  widths: [fromBend: number, toBend: number, halfWidth: number][];
   relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number };
 };
 
 type Bend = { start: number; end: number; middle: number; sign: number; radius: number };
+type Jump = { lip: number; height: number; ramp: number; landing: number };
+
+type Chicane = { gates: { arc: number; side: number }[] };
+
+const GATE_SPACING = 24;
+const LINE_OFFSET = 2.7;
+const LIP_ROUNDING = [-1.2, -0.6, 0, 0.6, 1.2];
+
+const liftAt = (arc: number, jumps: Jump[]) => {
+  const jump = jumps.find(({ lip, ramp, landing }) => arc > lip - ramp - 5 && arc < lip + landing + 50);
+  if (!jump) return 0;
+  const { lip, height, ramp, landing } = jump;
+  let lift = 0;
+  for (const shift of LIP_ROUNDING) {
+    const past = arc + shift - lip;
+    const climb = Math.max(0, 1 + Math.min(0, past) / ramp) ** 2;
+    lift += height * (climb - 1.5 * smoothstep(0, landing, past) + 0.5 * smoothstep(landing, landing + 45, past));
+  }
+  return lift / LIP_ROUNDING.length;
+};
+
+const widthAt = (arc: number, { bends, widths }: { bends: Bend[]; widths: RoadPlan['widths'] }) => {
+  const within = (start: number, end: number) => smoothstep(start - WIDTH_FADE, start, arc) * smoothstep(end + WIDTH_FADE, end, arc);
+  const section = widths.reduce((sum, [from, to, halfWidth]) => sum + (halfWidth - ROAD_HALF_WIDTH) * within(bends[from].middle, bends[to].middle), 0);
+  const corner = Math.max(...bends.map(({ start, end, radius }) => (0.5 + 0.6 * smoothstep(50, 20, radius)) * within(start, end)));
+  const tightness = Math.max(...bends.map(({ start, end, radius }) => smoothstep(50, 25, radius) * within(start, end)));
+  const narrowing = Math.min(0, section) * (1 - tightness);
+  return Math.max(NARROWEST, Math.min(WIDEST, ROAD_HALF_WIDTH + Math.max(0, section) + narrowing + corner * (1 + 0.8 * narrowing)));
+};
 
 const traceRoad = (plan: RoadPlan['bends']) => {
   const table = { x: [0], heading: [0], curvature: [0], arc: [-LEAD] };
@@ -120,11 +156,23 @@ const findNearest = (table: { x: number[] }) => {
   };
 };
 
-export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
+export const createRoad = ({ bends: plan, jumps: jumpPlan, chicanes: chicanePlan, widths, relief }: RoadPlan) => {
   const { table, bends, finishArc } = traceRoad(plan);
+  const jumps = jumpPlan.map(([afterBend, run, height]): Jump => ({
+    lip: bends[afterBend].end + run,
+    height,
+    ramp: 10 + 10 * height,
+    landing: 16 + 14 * height,
+  }));
+  const chicanes = chicanePlan.map(([afterBend, run, firstSide]): Chicane => ({
+    gates: [firstSide, -firstSide, firstSide].map((side, gate) => ({ arc: bends[afterBend].end + run + gate * GATE_SPACING, side })),
+  }));
+  const halfWidths = table.arc.map((arc) => widthAt(arc, { bends, widths }));
   const nearestZ = findNearest(table);
   const last = table.x.length - 2;
-  const elevations = table.arc.map((arc) => relief.climb * (15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)));
+  const elevations = table.arc.map(
+    (arc) => relief.climb * (15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)) + liftAt(arc, jumps),
+  );
 
   const at = (z: number) => {
     const place = (z + LEAD) / Z_STEP;
@@ -142,8 +190,8 @@ export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
       sin: Math.sin(heading),
       arc: between(table.arc) + (place - index - t) * Z_STEP,
       elevation: between(elevations),
+      halfWidth: between(halfWidths),
       camber: Math.max(-0.07, Math.min(0.07, curvature * 2.4)),
-      halfWidth: ROAD_HALF_WIDTH,
     };
   };
 
@@ -173,16 +221,17 @@ export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
 
   const heightFrom = (place: ReturnType<typeof locate>, x: number, z: number, bankScale: number) => {
     const { row, offset, distance } = place;
+    const spread = distance + ROAD_HALF_WIDTH - row.halfWidth;
+    const reach = row.halfWidth + 1.3;
     const hold = 1 - smoothstep(6, 16, distance);
     const base = hold === 1 ? row.elevation : at(z).elevation;
-    const rut = -0.045 * Math.exp(-(((distance - 0.8) / 0.26) ** 2));
-    const surface = base + (row.elevation - base + row.camber * Math.max(-5, Math.min(5, offset)) + rut) * hold;
-    if (distance < 3) return surface;
+    const surface = base + (row.elevation - base + row.camber * Math.max(-reach, Math.min(reach, offset))) * hold;
+    if (spread < 3) return surface;
 
     const lumps = 0.8 + 0.35 * noise(x / 2.6, z / 2.6) + 0.18 * noise(x / 0.9, z / 0.9);
-    const bank = relief.bank * lumps * smoothstep(3.5, 4.7, distance) * (1 - 0.55 * smoothstep(5.2, 9, distance));
-    const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, distance);
-    const rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, distance);
+    const bank = relief.bank * lumps * smoothstep(3.5, 4.7, spread) * (1 - 0.55 * smoothstep(5.2, 9, spread));
+    const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread);
+    const rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread);
     const hills = relief.hills * Math.max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance);
     if (relief.dunes === 0) return surface + bank * bankScale + drifts + rolling + hills;
 
@@ -200,7 +249,17 @@ export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
     return { row, x: row.x + offset * row.cos, z: row.z - offset * row.sin };
   };
 
-  return { at, zAtArc, locate, heightFrom, heightAt, place, bends, finishArc };
+  const lineAt = (arc: number) => {
+    const gates = chicanes.find((chicane) => Math.abs(arc - chicane.gates[1].arc) < GATE_SPACING * 2)?.gates ?? [];
+    return gates.reduce((offset, gate) => offset - gate.side * LINE_OFFSET * smoothstep(GATE_SPACING, 0, Math.abs(arc - gate.arc)), 0);
+  };
+
+  const isOpenGround = ({ row: { arc }, distance }: ReturnType<typeof locate>) => {
+    if (distance > OPEN_GROUND) return false;
+    return Math.abs(arc - 10) < 50 || Math.abs(arc - finishArc) < 45 || jumps.some(({ lip }) => arc > lip - 22 && arc < lip + 34) || chicanes.some(({ gates }) => Math.abs(arc - gates[1].arc) < 32);
+  };
+
+  return { at, zAtArc, locate, heightFrom, heightAt, place, lineAt, isOpenGround, bends, jumps, chicanes, finishArc };
 };
 
 export type Road = ReturnType<typeof createRoad>;

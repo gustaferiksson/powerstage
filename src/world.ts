@@ -10,17 +10,19 @@ import { createForest, type TreeCollider } from './trees';
 
 const CHUNKS_AHEAD = 17;
 const CHUNKS_BEHIND = 3;
-const BOULDER_DISTANCE = 170;
+const LONGEST_FRAME = 0.05;
 
 const ANISOTROPY = 6;
 
 export const createWorld = async (road: Road, stage: StageId) => {
+  const clock = { time: 0 };
   const [terrainMaterial, plants, scenery] = await Promise.all([
-    createGroundMaterial(stage, ANISOTROPY),
+    createGroundMaterial({ stage, anisotropy: ANISOTROPY, clock }),
     stage === 'snow' ? createForest(road) : createDesert(road),
-    createScenery(road, stage),
+    createScenery(road, stage, clock),
   ]);
   const root = new Group();
+  let lastUpdate = performance.now();
 
   const buildChunk = (index: number) => {
     const terrain = createTerrainChunk(road, index, terrainMaterial);
@@ -36,16 +38,19 @@ export const createWorld = async (road: Road, stage: StageId) => {
       roadside.dispose();
       sights.dispose();
     };
-    const boulders = sights.group.children.find((object) => object.name === 'boulders');
     const setDistance = (distance: number) => {
       trees.setDistance(distance);
-      if (boulders) boulders.visible = distance < BOULDER_DISTANCE;
+      sights.setDistance(distance);
     };
     return { colliders: [...trees.colliders, ...sights.colliders], setDistance, dispose };
   };
   const chunks = new Map<number, ReturnType<typeof buildChunk>>();
 
   const update = (z: number, maxBuilds: number) => {
+    const now = performance.now();
+    clock.time += Math.min(LONGEST_FRAME, (now - lastUpdate) / 1000);
+    lastUpdate = now;
+
     const current = Math.floor(z / CHUNK_LENGTH);
     for (const [index, chunk] of chunks) {
       if (index >= current - CHUNKS_BEHIND && index <= current + CHUNKS_AHEAD) continue;

@@ -199,7 +199,7 @@ export const createForest = async (road: Road) => {
       const spin = random() * Math.PI * 2;
       const x = road.at(z).x + offset * 1.25;
       const place = road.locate(x, z);
-      if (place.distance < 7.2) continue;
+      if (place.distance < place.row.halfWidth + 3.5 || road.isOpenGround(place)) continue;
       if (forestDensityAt(x, z) < random() * 0.6) continue;
 
       const edge = smoothstep(7, 20, place.distance);

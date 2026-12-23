@@ -225,7 +225,7 @@ export const createBirches = () => {
     for (let tree = 0; tree < count; tree++) {
       const offset = side * Math.min(45, Math.max(8, centreOffset + (random() - 0.5) * 11));
       const position = site.placeAt(centreZ + (random() - 0.5) * 12, offset);
-      if (site.clearance(position) < 7) continue;
+      if (site.clearance(position) < 3.3) continue;
       const size = 0.65 + random() * 0.5;
       const lean = new Quaternion().setFromAxisAngle(new Vector3(random() - 0.5, 0, random() - 0.5).normalize(), random() * 0.08);
       const rotation = new Quaternion().setFromAxisAngle(UP, random() * Math.PI * 2).premultiply(lean);

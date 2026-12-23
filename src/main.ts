@@ -324,7 +324,7 @@ const step = (delta: number) => {
   chase.update({ state, delta, origin, view });
   placeGhost();
   const pixelScale = canvas.height / (2 * Math.tan((chase.camera.fov * Math.PI) / 360));
-  spray.update({ state, delta, origin, camera: chase.camera.position, pixelScale });
+  spray.update({ state, delta, origin, halfWidth: row.halfWidth, camera: chase.camera.position, pixelScale });
 
   const gaze = chase.camera.getWorldDirection();
   focus.set(state.x - origin.x + gaze.x * 45, state.y - origin.y, state.z - origin.z + gaze.z * 45);

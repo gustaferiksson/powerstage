@@ -85,7 +85,8 @@ export const createChaseCamera = (road: Road) => {
       if (gap < -30 || gap > 90) {
         tracksideArc = arc + 48;
         const side = Math.floor(arc / 48) % 2 === 0 ? 1 : -1;
-        const { x, z } = road.place(tracksideArc, side * 6.3);
+        const { halfWidth } = road.at(road.zAtArc(tracksideArc));
+        const { x, z } = road.place(tracksideArc, side * (halfWidth + 2.6));
         trackside.set(x, road.heightAt(x, z) + 3.6, z);
       }
       camera.position.copy(trackside).sub(origin);
