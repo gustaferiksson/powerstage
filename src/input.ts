@@ -1,8 +1,9 @@
 import type { Controls } from './physics';
+import type { createTouch } from './touch';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Action = Direction | 'confirm' | 'back' | 'start' | 'pause' | 'leave' | 'restart' | 'recover' | 'camera' | 'ghost' | 'mute';
-export type Device = 'keyboard' | 'gamepad';
+export type Device = 'keyboard' | 'gamepad' | 'touch';
 
 const DEADZONE = 0.12;
 const REPEAT_DELAY = 400;
@@ -50,18 +51,20 @@ const readPressed = (pad: Gamepad, before: Set<number>) => {
 };
 
 type InputOptions = {
+  touch: ReturnType<typeof createTouch>;
   isMenuOpen: () => boolean;
   onAction: (action: Action) => void;
   onDevice: (device: Device) => void;
   onDisconnect: () => void;
 };
 
-export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: InputOptions) => {
+export const createInput = ({ touch, isMenuOpen, onAction, onDevice, onDisconnect }: InputOptions) => {
   const held = new Set<string>();
   const smooth = { steer: 0, throttle: 0, brake: 0 };
   const latched = new Set<number>();
   const repeat = { button: -1, at: 0 };
-  let device: Device = 'keyboard';
+  const resting: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
+  let device: Device = resting;
   let pad: Gamepad | undefined;
   let pressed = new Set<number>();
   let nextSlideRumble = 0;
@@ -71,6 +74,8 @@ export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: In
     device = next;
     onDevice(next);
   };
+
+  onDevice(device);
 
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -88,7 +93,7 @@ export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: In
     held.delete(event.code);
   });
   addEventListener('blur', () => held.clear());
-  addEventListener('pointerdown', () => setDevice('keyboard'));
+  addEventListener('pointerdown', ({ pointerType }) => setDevice(pointerType === 'touch' ? 'touch' : 'keyboard'));
 
   const choosePad = () => {
     const pads = readPads();
@@ -103,7 +108,7 @@ export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: In
     pressed = pad ? readPressed(pad, before.pressed) : new Set();
     for (const button of latched) if (!pressed.has(button)) latched.delete(button);
     if (before.pad && pad?.index !== before.pad.index && device === 'gamepad' && pressed.size === 0) {
-      setDevice('keyboard');
+      setDevice(resting);
       onDisconnect();
     }
 
@@ -130,8 +135,8 @@ export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: In
     const right = held.has('ArrowRight') || held.has('KeyD');
     const wanted = {
       steer: Number(left) - Number(right),
-      throttle: Number(held.has('ArrowUp') || held.has('KeyW')),
-      brake: Number(held.has('ArrowDown') || held.has('KeyS')),
+      throttle: Number(held.has('ArrowUp') || held.has('KeyW') || touch.isPressed('throttle')),
+      brake: Number(held.has('ArrowDown') || held.has('KeyS') || touch.isPressed('brake')),
     };
     const isReturning = wanted.steer === 0 || Math.sign(wanted.steer) !== Math.sign(smooth.steer);
     const steerRate = delta * (isReturning ? Math.max(11, steerSpeed * 1.4) : steerSpeed);
@@ -141,11 +146,12 @@ export const createInput = ({ isMenuOpen, onAction, onDevice, onDisconnect }: In
 
     const stick = pad?.axes[0] ?? 0;
     const padSteer = Math.abs(stick) < DEADZONE ? 0 : -Math.sign(stick) * ((Math.abs(stick) - DEADZONE) / (1 - DEADZONE)) ** 1.4;
+    const tiltSteer = device === 'touch' ? touch.steer() : 0;
     return {
-      steer: Math.max(-1, Math.min(1, smooth.steer + padSteer)),
+      steer: Math.max(-1, Math.min(1, smooth.steer + padSteer + tiltSteer)),
       throttle: Math.max(smooth.throttle, pad?.buttons[7]?.value ?? 0),
       brake: Math.max(smooth.brake, pad?.buttons[6]?.value ?? 0),
-      handbrake: Math.max(Number(held.has('Space')), Number(pressed.has(0) && !latched.has(0))),
+      handbrake: Math.max(Number(held.has('Space') || touch.isPressed('handbrake')), Number(pressed.has(0) && !latched.has(0))),
     };
   };
 
