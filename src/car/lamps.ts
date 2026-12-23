@@ -174,7 +174,7 @@ const buildHeadlights = () => {
   const { left, bottom, width, height } = HEADLIGHT;
   const [across, up] = [range(0, 1, 36), range(0, 1, 20)];
   const rows = up.map((v) => across.map((u) => nosePoint(left + u * width, bottom + v * height)));
-  return buildLens(rows, { uv: up.map((v) => across.map((u) => [u, v])), lift: 0.012 });
+  return buildLens(rows, { uv: up.map((v) => across.map((u) => [u, v])), lift: 0.005 });
 };
 
 const buildTailLamps = () => {

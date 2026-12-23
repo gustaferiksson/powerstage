@@ -1,9 +1,9 @@
-import { type Road, ROAD_HALF_WIDTH } from './road';
+import type { Road } from './road';
 import type { StageDefinition } from './stages';
 import type { TreeCollider } from './trees';
 
 export const WHEEL_RADIUS = 0.325;
-const GRAVITY = 9.81;
+export const GRAVITY = 9.81;
 const MASS = 1360;
 const YAW_INERTIA = 1500;
 const PITCH_INERTIA = 1900;
@@ -18,6 +18,10 @@ const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 21000;
 const BRAKING_BITE = 0.35;
 const BANK_FIRMNESS = 0.4;
+const BANK_STOPPING = 34000;
+const CRASH_FRICTION = 0.7;
+const BANK_PLOUGH = 2000;
+const HARMLESS_TOUCH = 1;
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
 const IDLE_RPM = 2200;
@@ -27,6 +31,9 @@ const HANDBRAKE_KICK = 3;
 const DRIFT_ANGLE = 0.6;
 const DRIFT_PULL = 6;
 const DRIFT_STEER = 2.2;
+const DRIFT_SCRUB = 0.3;
+const BRAKE_LOOSENING = 0.6;
+const AIR_DAMPING = 2.5;
 
 const LAYOUT = [
   { id: 'fl', left: 0.8, forward: 1.315, isFront: true },
@@ -68,7 +75,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     });
   };
 
-  const integrate = (controls: Controls) => {
+  const integrate = (controls: Controls, halfWidth: number) => {
     const sin = Math.sin(state.yaw);
     const cos = Math.cos(state.yaw);
     const forward = state.velocityX * sin + state.velocityZ * cos;
@@ -88,6 +95,8 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     const engineForce = isShifting ? 0 : controls.throttle * available;
     const drive = isReversing && controls.throttle < 0.1 ? -controls.brake * 5000 * Math.max(0, 1 + forward / 9) : engineForce;
     const braking = isReversing ? 0 : controls.brake * BRAKE_FORCE;
+
+    const looseness = isReversing ? 0 : controls.brake * BRAKE_LOOSENING * Math.max(0, controls.steer * Math.max(-1, Math.min(1, state.yawRate * 4)));
 
     let totalForward = 0;
     let totalLeft = 0;
@@ -134,11 +143,12 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       contacts++;
 
       const away = Math.abs(state.offset);
-      const grip = (away > ROAD_HALF_WIDTH + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
+      const grip = (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
+      const hold = wheel.isFront ? grip : grip * (1 - looseness);
       const wanted = isLocked
         ? { along: -(rolling / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.55, across: -(sliding / (Math.hypot(rolling, sliding) + 0.4)) * grip * 0.45 }
-        : { along: demand, across: -grip * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) };
+        : { along: demand, across: -hold * Math.sin(1.42 * Math.atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)) };
       const size = Math.hypot(wanted.along, wanted.across);
       const scale = size > grip ? grip / size : 1;
       const along = wanted.along * scale;
@@ -165,27 +175,31 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const x = state.x + sin * end;
       const z = state.z + cos * end;
       const { row, offset } = road.locate(x, z);
-      const depth = Math.abs(offset) - (ROAD_HALF_WIDTH - 0.75);
+      const depth = Math.abs(offset) - (row.halfWidth - 0.75);
       if (depth <= 0 || contacts === 0) continue;
-      const push = depth < 2.6 ? -Math.sign(offset) * Math.min(depth * 11000, 10500) : 0;
-      const outward = (state.velocityX * row.cos - state.velocityZ * row.sin) * Math.sign(offset);
-      const cushion = depth < 2.6 ? -Math.sign(offset) * Math.max(0, outward) * 1500 : 0;
-      const forceX = (push + cushion) * row.cos;
-      const forceZ = -(push + cushion) * row.sin;
-      const plough = Math.min(1.6, depth) * 210;
-      const endForward = forceX * sin + forceZ * cos - forward * plough;
-      const endLeft = forceX * cos - forceZ * sin - lateral * plough;
-      totalForward += endForward;
-      totalLeft += endLeft;
-      yawTorque += endLeft * end * 0.5;
+      const side = Math.sign(offset);
+      const endX = state.velocityX + state.yawRate * cos * end;
+      const endZ = state.velocityZ - state.yawRate * sin * end;
+      const outward = Math.max(0, (endX * row.cos - endZ * row.sin) * side);
+      const along = endX * row.sin + endZ * row.cos;
+      const push = depth < 2.6 ? Math.min(depth * 11000, 10500) + outward * BANK_STOPPING * Math.min(1, depth / 0.3) : 0;
+      const scrape = push * CRASH_FRICTION * Math.max(-1, Math.min(1, along));
+      const plough = Math.min(0.5, depth) * BANK_PLOUGH;
+      const forceX = -side * push * row.cos - scrape * row.sin - state.velocityX * plough;
+      const forceZ = side * push * row.sin - scrape * row.cos - state.velocityZ * plough;
+      totalForward += forceX * sin + forceZ * cos;
+      totalLeft += forceX * cos - forceZ * sin;
+      yawTorque -= side * push * Math.cos(state.yaw - row.heading) * end * 0.5;
+      if (depth < 2.6) state.impact = Math.max(state.impact, outward - HARMLESS_TOUCH);
     }
 
     const kick = controls.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
     const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
     const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
-    totalForward -= (pull * lateral) / Math.max(speed, 1);
-    totalLeft += (pull * forward) / Math.max(speed, 1);
+    const scrub = drift * DRIFT_SCRUB * MASS;
+    totalForward -= (pull * lateral + scrub * forward) / Math.max(speed, 1);
+    totalLeft += (pull * forward - scrub * lateral) / Math.max(speed, 1);
     yawTorque += (kick + controls.steer * drift * DRIFT_STEER - state.yawRate * Math.min(12, overshoot * 24)) * YAW_INERTIA * traction;
 
     state.velocityX += ((totalForward * sin + totalLeft * cos) / MASS) * STEP;
@@ -195,8 +209,9 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     state.yawRate *= 1 - 0.9 * STEP;
     state.pitchRate += (pitchTorque / PITCH_INERTIA) * STEP;
     state.rollRate += (rollTorque / ROLL_INERTIA) * STEP;
-    state.pitchRate *= 1 - 1.2 * STEP;
-    state.rollRate *= 1 - 1.2 * STEP;
+    const tumbleDamping = 1.2 + (contacts === 0 ? AIR_DAMPING : 0);
+    state.pitchRate *= 1 - tumbleDamping * STEP;
+    state.rollRate *= 1 - tumbleDamping * STEP;
 
     state.x += state.velocityX * STEP;
     state.y += state.velocityY * STEP;
@@ -210,6 +225,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       state.y = floor;
       state.velocityY = Math.max(0, state.velocityY);
     }
+    if (state.isAirborne && contacts > 0) state.impact = Math.max(state.impact, slopeForward * forward - state.velocityY);
     state.isAirborne = contacts === 0;
   };
 
@@ -229,10 +245,9 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
         state.z += normalZ * overlap;
         const closing = state.velocityX * normalX + state.velocityZ * normalZ;
         if (closing >= 0) continue;
-        state.velocityX -= normalX * closing * 1.25;
-        state.velocityZ -= normalZ * closing * 1.25;
-        state.velocityX *= 0.8;
-        state.velocityZ *= 0.8;
+        const kept = Math.max(0, Math.min(0.8, 1 + (CRASH_FRICTION * closing) / Math.hypot(state.velocityX, state.velocityZ)));
+        state.velocityX = (state.velocityX - normalX * closing * 1.25) * kept;
+        state.velocityZ = (state.velocityZ - normalZ * closing * 1.25) * kept;
         const lever = end * (Math.cos(state.yaw) * normalX - Math.sin(state.yaw) * normalZ);
         state.yawRate -= closing * lever * 0.22;
         state.impact = Math.max(state.impact, -closing);
@@ -260,8 +275,9 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     state.impact = 0;
     leftover = Math.min(0.1, leftover + delta);
     while (leftover >= STEP) {
-      state.offset = road.locate(state.x, state.z).offset;
-      integrate(controls);
+      const { row, offset } = road.locate(state.x, state.z);
+      state.offset = offset;
+      integrate(controls, row.halfWidth);
       leftover -= STEP;
     }
     collide(trees);

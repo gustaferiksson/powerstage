@@ -143,6 +143,7 @@ export const createRoad = ({ bends: plan, relief }: RoadPlan) => {
       arc: between(table.arc) + (place - index - t) * Z_STEP,
       elevation: between(elevations),
       camber: Math.max(-0.07, Math.min(0.07, curvature * 2.4)),
+      halfWidth: ROAD_HALF_WIDTH,
     };
   };
 

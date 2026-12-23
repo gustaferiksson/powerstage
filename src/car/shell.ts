@@ -50,13 +50,13 @@ const easeAt = (values: number[], index: number) => {
   }, 0);
 };
 const ROOF_COLUMN = 12;
-const smoothRoof = (sections: number[][]) =>
-  sections.map((section, row) => section.map((radius, column) => (column < ROOF_COLUMN ? radius : easeAt(sections.map((other) => other[column]), row))));
-const SURFACE = smoothRoof(smoothRoof(smoothRoof(SECTIONS))).map((section) => {
+const smoothAlong = (sections: number[][]) => sections.map((section, row) => section.map((_, column) => easeAt(sections.map((other) => other[column]), row)));
+const SURFACE = smoothAlong(smoothAlong(smoothAlong(SECTIONS))).map((section) => {
   const mirrored = [...section, ...section.slice(0, -1).toReversed()];
   return section.map((radius, column) => (column < ROOF_COLUMN + 3 ? radius : easeAt(mirrored, column)));
 });
 const LAST_Z = FIRST_Z + (SECTIONS.length - 1) * Z_STEP;
+const NOSE_CENTRE = 0.3;
 
 const FACE_COLUMNS = [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.98];
 const NOSE = {
@@ -132,7 +132,16 @@ export const flankPoint = (y: number, z: number) => shellPoint(bisect(0, 60, (de
 export const nosePoint = (x: number, y: number) => {
   const degrees = (Math.atan2(y - AXIS_HEIGHT, x) * 180) / Math.PI;
   const z = bisect(1.2, LAST_Z, (candidate) => shellPoint(degrees, candidate, 0).x > x);
-  return new Vector3(x, y, Math.max(z, faceDepth(NOSE, x, y)));
+  if (z < LAST_Z - 0.001) return new Vector3(x, y, z);
+
+  const share = bisect(0.9, 1, (candidate) => {
+    const edgeX = x / candidate;
+    const edgeY = NOSE_CENTRE + (y - NOSE_CENTRE) / candidate;
+    return shellPoint((Math.atan2(edgeY - AXIS_HEIGHT, edgeX) * 180) / Math.PI, LAST_Z, 0).x < edgeX;
+  });
+  const seam = Math.max(0, (share - 0.94) / 0.06);
+  const depth = faceDepth(NOSE, x, y);
+  return new Vector3(x, y, depth + (LAST_Z - depth) * seam);
 };
 
 export const hatchPoint = (x: number, y: number) => new Vector3(x, y, faceDepth(TAIL, x, y));
@@ -213,7 +222,7 @@ const createBumper = () => {
 
 export const createShell = (): BufferGeometry => {
   const body = projectLivery(createGrid(range(FIRST_Z, LAST_Z, ROWS).map((z) => anglesAcross(z).map((angle) => shellPoint(angle, z, 0)))), flankOrTop);
-  const nose = projectLivery(createFace(NOSE, { z: LAST_Z, centre: 0.3 }), () => 'front');
+  const nose = projectLivery(createFace(NOSE, { z: LAST_Z, centre: NOSE_CENTRE }), () => 'front');
   const tail = projectLivery(createFace(TAIL, { z: FIRST_Z, centre: 0.5 }), () => 'rear');
   return mergeGeometries([body, nose, tail, createBumper()]);
 };
