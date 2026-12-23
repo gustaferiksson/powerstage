@@ -9,6 +9,7 @@ export type StageDefinition = {
   road: RoadPlan;
   grip: { road: number; loose: number; frontBite: number; rearBite: number };
   steering: { speed: number; lock: number };
+  sides: { spring: number; stopping: number; friction: number; plough: number; thud: number };
   sky: {
     url: string;
     sunElevation: number;
@@ -40,6 +41,7 @@ export const STAGES = {
     },
     grip: { road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5 },
     steering: { speed: 6, lock: 1 },
+    sides: { spring: 7000, stopping: 9000, friction: 0.2, plough: 1200, thud: 0.4 },
     sky: {
       url: snowSkyUrl,
       sunElevation: 18.4,
@@ -69,6 +71,7 @@ export const STAGES = {
     },
     grip: { road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 8.5 },
     steering: { speed: 11, lock: 1.3 },
+    sides: { spring: 5000, stopping: 7000, friction: 0.15, plough: 1000, thud: 0.3 },
     sky: {
       url: sandSkyUrl,
       sunElevation: 46.5,

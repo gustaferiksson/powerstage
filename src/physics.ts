@@ -20,9 +20,8 @@ const BRAKING_BITE = 0.35;
 const CORNERING_GRIP = { front: 0.14, rear: 0.12 };
 const TURNING_RESERVE = 0.35;
 const BANK_FIRMNESS = 0.4;
-const BANK_STOPPING = 34000;
 const CRASH_FRICTION = 0.7;
-const BANK_PLOUGH = 2000;
+const DEEPEST_FURROW = 1;
 const HARMLESS_TOUCH = 1;
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
@@ -47,7 +46,7 @@ const LAYOUT = [
 
 export type Controls = { throttle: number; brake: number; steer: number; handbrake: number };
 
-export const createVehicle = (road: Road, { grip: surface, steering }: Pick<StageDefinition, 'grip' | 'steering'>) => {
+export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pick<StageDefinition, 'grip' | 'steering' | 'sides'>) => {
   const wheels = LAYOUT.map((layout) => ({
     ...layout,
     ground: 0,
@@ -190,15 +189,15 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const endZ = state.velocityZ - state.yawRate * sin * end;
       const outward = Math.max(0, (endX * row.cos - endZ * row.sin) * side);
       const along = endX * row.sin + endZ * row.cos;
-      const push = depth < 2.6 ? Math.min(depth * 11000, 10500) + outward * BANK_STOPPING * Math.min(1, depth / 0.3) : 0;
-      const scrape = push * CRASH_FRICTION * Math.max(-1, Math.min(1, along));
-      const plough = Math.min(0.5, depth) * BANK_PLOUGH;
+      const push = depth < 2.6 ? Math.min(depth * sides.spring, 10500) + outward * sides.stopping * Math.min(1, depth / 0.3) : 0;
+      const scrape = push * sides.friction * Math.max(-1, Math.min(1, along));
+      const plough = Math.min(DEEPEST_FURROW, depth) * sides.plough;
       const forceX = -side * push * row.cos - scrape * row.sin - state.velocityX * plough;
       const forceZ = side * push * row.sin - scrape * row.cos - state.velocityZ * plough;
       totalForward += forceX * sin + forceZ * cos;
       totalLeft += forceX * cos - forceZ * sin;
       yawTorque -= side * push * Math.cos(state.yaw - row.heading) * end * 0.5;
-      if (depth < 2.6) state.impact = Math.max(state.impact, outward - HARMLESS_TOUCH);
+      if (depth < 2.6) state.impact = Math.max(state.impact, (outward - HARMLESS_TOUCH) * sides.thud);
     }
 
     const kick = state.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
