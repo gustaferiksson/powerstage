@@ -13,6 +13,7 @@ private let SIDE_ROOM = 470.0
 private let WIDTH_FADE = 22.0
 private let NARROWEST = 2.9
 private let WIDEST = 5.2
+private let CORNER_BANKS = (gentlest: 130.0, sharpest: 18.0, run: 20.0, fade: 12.0, outside: 0.65)
 private let OPEN_GROUND = 24.0
 private let VALLEY_SIDE = -1.0
 let RAIL_GAP = 1.4
@@ -43,6 +44,7 @@ public func smoothstep(_ from: Double, _ to: Double, _ value: Double) -> Double 
 public struct Relief {
   let climb: Double
   let bank: Double
+  let cornerCut: Double
   let rolling: Double
   let hills: Double
   let dunes: Double
@@ -113,6 +115,19 @@ private func widthAt(_ arc: Double, bends: [Bend], turns: [Bend], widths: [(from
   }
   let narrowing = min(0, section) * (1 - tightness)
   return max(NARROWEST, min(WIDEST, ROAD_HALF_WIDTH + max(0, section) + narrowing + corner * (1 + 0.8 * narrowing)))
+}
+
+private func bankAt(_ arc: Double, turns: [Bend], side: Double, cornerCut: Double) -> Double {
+  let (gentlest, sharpest, run, fade, outside) = CORNER_BANKS
+  func within(_ from: Double, _ to: Double) -> Double {
+    smoothstep(from - fade, from, arc) * smoothstep(to + fade, to, arc)
+  }
+  let cut = turns.reduce(0.0) { deepest, turn in
+    let sharpness = max(0, min(1, (gentlest - turn.radius) / (gentlest - sharpest)))
+    if turn.sign == side { return max(deepest, sharpness * within(turn.start, turn.end)) }
+    return max(deepest, sharpness * outside * max(within(turn.start - run, turn.start), within(turn.end, turn.end + run)))
+  }
+  return 1 - cornerCut * cut
 }
 
 private struct RoadTable {
@@ -243,6 +258,8 @@ public struct RoadRow {
   public let arc: Double
   public let elevation: Double
   public let halfWidth: Double
+  let leftBank: Double
+  let rightBank: Double
   public let camber: Double
 }
 
@@ -263,6 +280,8 @@ public final class Road {
   private let nearest: NearestGrid
   private let elevations: [Double]
   private let halfWidths: [Double]
+  private let leftBanks: [Double]
+  private let rightBanks: [Double]
   private let last: Int
 
   public init(_ plan: RoadPlan) {
@@ -278,6 +297,8 @@ public final class Road {
       .filter { $0.radius <= ($0.sign == -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside) }
       .map { Rail(start: $0.start - 8, end: $0.end + 8, side: -$0.sign) }
     halfWidths = table.arc.map { widthAt($0, bends: bends, turns: turns, widths: plan.widths) }
+    leftBanks = table.arc.map { bankAt($0, turns: turns, side: 1, cornerCut: relief.cornerCut) }
+    rightBanks = table.arc.map { bankAt($0, turns: turns, side: -1, cornerCut: relief.cornerCut) }
     nearest = NearestGrid(table.x)
     last = table.x.count - 2
     elevations = table.arc.map { arc in
@@ -303,6 +324,8 @@ public final class Road {
       arc: between(table.arc) + (place - Double(index) - t) * Z_STEP,
       elevation: between(elevations),
       halfWidth: between(halfWidths),
+      leftBank: between(leftBanks),
+      rightBank: between(rightBanks),
       camber: max(-0.07, min(0.07, curvature * 2.4))
     )
   }
@@ -340,7 +363,8 @@ public final class Road {
     if spread < 3 { return surface }
 
     let lumps = 0.8 + 0.35 * noise(x / 2.6, z / 2.6) + 0.18 * noise(x / 0.9, z / 0.9)
-    let bank = relief.bank * lumps * smoothstep(3.5, 4.7, spread) * (1 - 0.55 * smoothstep(5.2, 9, spread))
+    let cornerBank = offset > 0 ? row.leftBank : row.rightBank
+    let bank = relief.bank * cornerBank * lumps * smoothstep(3.5, 4.7, spread) * (1 - 0.55 * smoothstep(5.2, 9, spread))
     let drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread)
     let rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread)
     let hills = relief.hills * max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance)

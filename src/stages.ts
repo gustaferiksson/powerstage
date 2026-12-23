@@ -31,7 +31,7 @@ export const STAGES = {
     name: 'Winter Forest',
     road: {
       rails: { valley: 0, hillside: 0 },
-      relief: { climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0, hillside: 0 },
+      relief: { climb: 1, bank: 0.72, cornerCut: 0.9, rolling: 1, hills: 60, dunes: 0, hillside: 0 },
       jumps: [[6, 28, 1.15], [11, 26, 1.05], [29, 28, 0.85]],
       chicanes: [[8, 42, -1], [24, 32, 1], [35, 36, 1]],
       widths: [[1, 3, 4.6], [7, 7, 3], [8, 9, 4.7], [12, 15, 4.3], [17, 20, 3], [21, 23, 4.3], [24, 25, 4.8], [30, 33, 3], [35, 36, 4.6]],
@@ -64,7 +64,7 @@ export const STAGES = {
     name: 'Desert Dunes',
     road: {
       rails: { valley: 0, hillside: 0 },
-      relief: { climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17, hillside: 0 },
+      relief: { climb: 1.15, bank: 0.34, cornerCut: 0, rolling: 0.7, hills: 25, dunes: 17, hillside: 0 },
       jumps: [[4, 28, 1.05], [11, 26, 0.85], [26, 30, 1.3]],
       chicanes: [[9, 54, -1], [23, 26, -1], [32, 36, 1]],
       widths: [[5, 8, 4.3], [9, 10, 4.8], [15, 16, 4.6], [17, 19, 4.3], [21, 24, 4.7], [24, 25, 3.1], [26, 27, 5], [29, 31, 3], [32, 33, 4.6]],
@@ -97,7 +97,7 @@ export const STAGES = {
     name: 'Alpine Pass',
     road: {
       rails: { valley: 62, hillside: 30 },
-      relief: { climb: 0.85, bank: 0.1, rolling: 0.7, hills: 35, dunes: 0, hillside: 26 },
+      relief: { climb: 0.85, bank: 0.1, cornerCut: 0, rolling: 0.7, hills: 35, dunes: 0, hillside: 26 },
       jumps: [],
       chicanes: [],
       widths: [[4, 4, 4.3], [9, 9, 4.3], [15, 15, 4.3], [18, 18, 4.3], [26, 26, 4.3]],
