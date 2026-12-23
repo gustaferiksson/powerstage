@@ -12,6 +12,8 @@ const WIDTH_FADE = 22;
 const NARROWEST = 2.9;
 const WIDEST = 5.2;
 const OPEN_GROUND = 24;
+const VALLEY_SIDE = -1;
+export const RAIL_GAP = 1.4;
 
 const lattice = (x: number, y: number) => {
   const a = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263);
@@ -41,7 +43,8 @@ export type RoadPlan = {
   jumps: [afterBend: number, run: number, height: number][];
   chicanes: [afterBend: number, run: number, firstTurn: 1 | -1][];
   widths: [fromBend: number, toBend: number, halfWidth: number][];
-  relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number };
+  rails: { valley: number; hillside: number };
+  relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number; hillside: number };
 };
 
 type Bend = { start: number; end: number; middle: number; sign: number; radius: number };
@@ -175,6 +178,9 @@ export const createRoad = (plan: RoadPlan) => {
     ramp: 10 + 10 * height,
     landing: 16 + 14 * height,
   }));
+  const rails = bends
+    .filter(({ sign, radius }) => radius <= (sign === -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside))
+    .map(({ start, end, sign }) => ({ start: start - 8, end: end + 8, side: -sign }));
   const halfWidths = table.arc.map((arc) => widthAt(arc, { bends, chicanes, widths }));
   const nearestZ = findNearest(table);
   const last = table.x.length - 2;
@@ -241,7 +247,8 @@ export const createRoad = (plan: RoadPlan) => {
     const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread);
     const rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread);
     const hills = relief.hills * Math.max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance);
-    if (relief.dunes === 0) return surface + bank * bankScale + drifts + rolling + hills;
+    const hillside = relief.hillside * -VALLEY_SIDE * Math.sign(offset) * smoothstep(4, 130, distance);
+    if (relief.dunes === 0) return surface + bank * bankScale + drifts + rolling + hills + hillside;
 
     const warp = 14 * noise(x / 60, z / 60 + 9);
     const ridge = noise((x + warp) / 95, (z - x * 0.35) / 170 + 5);
@@ -257,12 +264,14 @@ export const createRoad = (plan: RoadPlan) => {
     return { row, x: row.x + offset * row.cos, z: row.z - offset * row.sin };
   };
 
+  const isRailed = (arc: number, side: number) => rails.some((rail) => rail.side === side && arc > rail.start && arc < rail.end);
+
   const isOpenGround = ({ row: { arc }, distance }: ReturnType<typeof locate>) => {
     if (distance > OPEN_GROUND) return false;
     return Math.abs(arc - 10) < 50 || Math.abs(arc - finishArc) < 45 || jumps.some(({ lip }) => arc > lip - 22 && arc < lip + 34) || chicanes.some(([entry, exit]) => arc > entry.start - 15 && arc < exit.end + 10);
   };
 
-  return { at, zAtArc, locate, heightFrom, heightAt, place, isOpenGround, bends, jumps, chicanes, finishArc };
+  return { at, zAtArc, locate, heightFrom, heightAt, place, isOpenGround, isRailed, bends, jumps, chicanes, rails, finishArc };
 };
 
 export type Road = ReturnType<typeof createRoad>;

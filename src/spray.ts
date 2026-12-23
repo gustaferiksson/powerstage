@@ -120,13 +120,13 @@ export const createSpray = (look: SprayLook) => {
     const isInBank = Math.abs(state.offset) > halfWidth - 0.6;
     state.wheels.forEach((wheel, index) => {
       if (wheel.load <= 0 || (speed < 1.5 && wheel.slip < 0.2)) return;
-      const amount = Math.min(1, speed / 32) * 0.55 + wheel.slip * 1.1 + (isInBank ? Math.min(1.2, speed / 14) : 0);
+      const amount = Math.min(1, speed / 32) * look.spray.rolling + Math.max(0, wheel.slip - look.spray.fromSlip) * 1.1 + (isInBank ? Math.min(1.2, speed / 14) * look.spray.bank : 0);
       debts[index] += amount * delta * (wheel.isFront ? 420 : 900);
       while (debts[index] >= 1) {
         debts[index] -= 1;
         const particle = next;
         next = (next + 1) % SPRAY_COUNT;
-        const isCloud = Math.random() < 0.36;
+        const isCloud = Math.random() < look.spray.clouds;
         const outward = Math.sign(wheel.left) * (0.4 + Math.random() * 1.5) * (0.5 + amount);
         const throwBack = 0.12 + Math.random() * 0.5;
         spray.position.setXYZ(

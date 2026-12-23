@@ -22,7 +22,7 @@ export const createScenery = async (road: Road, stage: StageId, clock: Clock) =>
   const boulders = await createBoulders(stage);
   const birches = stage === 'snow' ? createBirches() : null;
   const grain = paintRoughGrain();
-  const cottages = stage === 'snow' ? createCottages(grain) : null;
+  const cottages = stage === 'sand' ? null : createCottages(grain, { hasSnow: stage === 'snow' });
   const spectators = createSpectators({ grain, stage, clock });
   const barriers = stage === 'sand' ? createBarriers() : null;
   const herd = createHerd(stage, clock);

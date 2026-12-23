@@ -94,7 +94,7 @@ const openStage = async (id: StageId) => {
   return opened;
 };
 
-let stage = await openStage(options.get('stage') === 'sand' ? 'sand' : 'snow');
+let stage = await openStage(STAGE_IDS.find((id) => id === options.get('stage')) ?? 'snow');
 let recorder = createRecorder(stage.vehicle.state);
 
 const enterStage = async (id: StageId) => {
@@ -358,7 +358,7 @@ const step = (delta: number) => {
   const speed = Math.hypot(state.velocityX, state.velocityZ);
   const slip = state.wheels.reduce((sum, wheel) => sum + wheel.slip, 0) / 4;
   const isOffRoad = Math.abs(state.offset) > row.halfWidth;
-  audio.update({ rpm: state.rpm, throttle: controls.throttle, speed, slip, impact: state.impact, isAirborne: state.isAirborne, isOffRoad });
+  audio.update({ rpm: state.rpm, throttle: controls.throttle, speed, slip, impact: state.impact, isAirborne: state.isAirborne, isOffRoad, isPaved: STAGES[stage.id].isPaved });
   if (session.mode === 'finished') return;
   const landing = state.isAirborne ? 0 : session.airTime * 1.5;
   session.airTime = state.isAirborne ? session.airTime + delta : 0;

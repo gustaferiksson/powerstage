@@ -1,4 +1,5 @@
 import { createDesert } from './desert';
+import { Color } from './engine/math';
 import { Group } from './engine/scene';
 import { createGroundMaterial } from './ground';
 import type { Road } from './road';
@@ -13,12 +14,16 @@ const CHUNKS_BEHIND = 3;
 const LONGEST_FRAME = 0.05;
 
 const ANISOTROPY = 6;
+const FORESTS = {
+  snow: { snowfall: 420, foliage: new Color(1, 1, 1) },
+  tarmac: { snowfall: 0, foliage: new Color(1.15, 1.6, 0.95) },
+};
 
 export const createWorld = async (road: Road, stage: StageId) => {
   const clock = { time: 0 };
   const [terrainMaterial, plants, scenery] = await Promise.all([
     createGroundMaterial(stage, ANISOTROPY),
-    stage === 'snow' ? createForest(road) : createDesert(road),
+    stage === 'sand' ? createDesert(road) : createForest(road, FORESTS[stage]),
     createScenery(road, stage, clock),
   ]);
   const root = new Group();
@@ -27,7 +32,7 @@ export const createWorld = async (road: Road, stage: StageId) => {
   const buildChunk = (index: number) => {
     const terrain = createTerrainChunk(road, index, terrainMaterial);
     const trees = plants.createChunk(index);
-    const roadside = createRoadsideChunk(road, index);
+    const roadside = createRoadsideChunk(road, index, stage);
     const sights = scenery.createSceneryChunk(index);
     root.add(terrain, trees.group, roadside.group, sights.group);
     const dispose = () => {

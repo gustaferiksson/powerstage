@@ -7,9 +7,15 @@ import type { StageId } from '../stages';
 import type { Site } from './shared';
 
 const SNOW_LINE = 0.24;
-const BARE_ROCK = {
+const DESERT_ROCK = {
   tint: `
         diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.4 ) * vec3( 1.75, 1.12, 0.74 );
+      `,
+};
+
+const MOUNTAIN_ROCK = {
+  tint: `
+        diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.3 ) * vec3( 1.15, 1.13, 1.08 );
       `,
 };
 
@@ -43,7 +49,7 @@ export const createBoulders = async (stage: StageId) => {
       `,
   };
 
-  material.hooks = stage === 'snow' ? frostedRock : BARE_ROCK;
+  material.hooks = { snow: frostedRock, sand: DESERT_ROCK, tarmac: MOUNTAIN_ROCK }[stage];
 
   const scatter = (site: Site, colliders: TreeCollider[]) => {
     const random = randomFrom(site.index * 5231 + 71);

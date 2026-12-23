@@ -1,6 +1,6 @@
 import type { PaceNote } from './pacenotes';
 
-export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: number; impact: number; isAirborne: boolean; isOffRoad: boolean };
+export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: number; impact: number; isAirborne: boolean; isOffRoad: boolean; isPaved: boolean };
 
 const SEVERITY_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 const CALLS: Partial<Record<PaceNote['kind'], string>> = { crest: 'over crest', jump: 'jump', 'chicane-left': 'chicane left', 'chicane-right': 'chicane right' };
@@ -120,6 +120,10 @@ const createGraph = (context: AudioContext, volume: number) => {
   const whistleGain = createGain(context, 0, compressor);
   const whistle = createOscillator(context, { shape: 'sine', frequency: 2200 }, whistleGain);
 
+  const squealGain = createGain(context, 0, compressor);
+  const squeal = createOscillator(context, { shape: createWave(context, [1, 0.5, 0.35, 0.12, 0.08]), frequency: 800 }, squealGain);
+  noise.connect(createFilter(context, { type: 'lowpass', frequency: 40, q: 0.7 }, createGain(context, 900, squeal.frequency)));
+
   const createNoiseBand = (type: BiquadFilterType, frequency: number, q: number) => {
     const gain = createGain(context, 0, compressor);
     const filter = createFilter(context, { type, frequency, q }, gain);
@@ -147,6 +151,8 @@ const createGraph = (context: AudioContext, volume: number) => {
     whineGain: whineGain.gain,
     whistle,
     whistleGain: whistleGain.gain,
+    squeal: squeal.frequency,
+    squealGain: squealGain.gain,
     turbo: createNoiseBand('bandpass', 3000, 6),
     roll: createNoiseBand('lowpass', 500, 0.8),
     studs: createNoiseBand('bandpass', 4200, 1.4),
@@ -249,10 +255,16 @@ export const createAudio = (options: { isMuted: boolean }) => {
     graph.turbo.filter.setTargetAtTime(1800 + 4000 * boost, now, 0.06);
     graph.turbo.gain.setTargetAtTime(0.12 * boost, now, 0.06);
 
+    const isOnTarmac = frame.isPaved && !frame.isOffRoad;
+    const screech = isOnTarmac && !frame.isAirborne ? bounded((slip - 0.18) * 1.6, 1) * bounded(speed / 8, 1) : 0;
+    graph.squeal.setTargetAtTime(720 + speed * 5 + slip * 160, now, 0.05);
+    graph.squealGain.setTargetAtTime(0.09 * screech, now, 0.05);
+
     const contact = frame.isAirborne ? 0 : bounded(speed / 30, 1);
     graph.roll.filter.setTargetAtTime(frame.isOffRoad ? 260 + speed * 4 : 600 + speed * 22, now, 0.1);
     graph.roll.gain.setTargetAtTime(contact * (frame.isOffRoad ? 0.55 : 0.2) * (1 + 1.2 * slip), now, 0.06);
-    graph.studs.gain.setTargetAtTime(contact * (frame.isOffRoad ? 0.02 : 0.045) + (frame.isAirborne ? 0 : 0.16 * slip * bounded(speed / 8, 1)), now, 0.05);
+    const looseness = isOnTarmac ? 0.12 : 1;
+    graph.studs.gain.setTargetAtTime(looseness * (contact * (frame.isOffRoad ? 0.02 : 0.045) + (frame.isAirborne ? 0 : 0.16 * slip * bounded(speed / 8, 1))), now, 0.05);
     graph.studs.filter.setTargetAtTime(3200 + speed * 30 - slip * 800, now, 0.08);
 
     graph.wind.filter.setTargetAtTime(300 + speed * 14, now, 0.15);

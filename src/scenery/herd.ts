@@ -50,7 +50,38 @@ const reindeerDistance = ([signedX, y, z]: Point) => {
   return smoothUnion(smoothUnion(body, Math.min(front, back), 0.07), Math.min(beam, tines), 0.015);
 };
 
+const cowDistance = ([signedX, y, z]: Point) => {
+  const point: Point = [Math.abs(signedX), y, z];
+  const barrel = ellipsoid(point, [0, 1, -0.05], [0.33, 0.37, 0.82]);
+  const rump = ellipsoid(point, [0, 1.12, -0.58], [0.27, 0.27, 0.3]);
+  const shoulder = ellipsoid(point, [0, 1.06, 0.48], [0.24, 0.35, 0.3]);
+  const neck = taperedCapsule(point, [0, 1.12, 0.6], [0, 1.2, 1.02], [0.21, 0.14]);
+  const head = taperedCapsule(point, [0, 1.24, 1.06], [0, 0.98, 1.4], [0.13, 0.085]);
+  const ear = taperedCapsule(point, [0.1, 1.29, 1.02], [0.26, 1.25, 0.98], [0.035, 0.04]);
+  const horn = taperedCapsule(point, [0.08, 1.35, 1.03], [0.19, 1.47, 1.07], [0.03, 0.017]);
+  const front = leg(point, [[0.16, 0.85, 0.5], [0.16, 0.44, 0.53], [0.16, 0.06, 0.5]], [0.13, 0.066, 0.058]);
+  const back = leg(point, [[0.17, 0.95, -0.62], [0.17, 0.5, -0.76], [0.17, 0.06, -0.7]], [0.18, 0.07, 0.058]);
+  const udder = ellipsoid(point, [0, 0.66, -0.42], [0.15, 0.13, 0.19]);
+  const tail = taperedCapsule(point, [0, 1.25, -0.88], [0, 0.55, -0.94], [0.026, 0.036]);
+  const body = smoothUnion(smoothUnion(smoothUnion(barrel, rump, 0.12), shoulder, 0.14), smoothUnion(neck, smoothUnion(head, ear, 0.02), 0.08), 0.12);
+  return Math.min(smoothUnion(smoothUnion(body, Math.min(front, back), 0.08), udder, 0.05), horn, tail);
+};
+
 const ANIMALS = {
+  tarmac: {
+    shape: { cell: 0.036, from: [-0.5, -0.08, -1.1], to: [0.5, 1.6, 1.6], distance: cowDistance },
+    tint: `
+        vec3 seed = vShape * vec3( 1.0, 3.1, 2.7 ) + vMood * 20.0;
+        float spots = sin( seed.z + 1.7 * sin( seed.y * 1.3 ) ) + sin( seed.y * 1.1 + 2.1 * sin( seed.z * 0.8 + vMood.y * 6.0 ) );
+        vec3 brown = mix( vec3( 0.2, 0.07, 0.03 ), vec3( 0.33, 0.17, 0.08 ), vMood.x );
+        float pale = max( smoothstep( 0.35, 0.5, spots ), max( smoothstep( 0.6, 0.5, vShape.y ), smoothstep( 1.1, 1.16, vShape.z ) ) );
+        vec3 coat = mix( brown, vec3( 0.6, 0.55, 0.47 ), pale );
+        float udder = smoothstep( 0.68, 0.62, vShape.y ) * step( abs( vShape.z + 0.4 ), 0.2 ) * step( abs( vShape.x ), 0.13 );
+        coat = mix( coat, vec3( 0.5, 0.27, 0.22 ), max( smoothstep( 1.4, 1.44, vShape.z ), udder ) );
+        float bone = smoothstep( 1.37, 1.4, vShape.y ) * step( 0.9, vShape.z );
+        float eye = smoothstep( 0.03, 0.02, length( vShape.yz - vec2( 1.24, 1.15 ) ) );
+        diffuseColor.rgb = mix( mix( coat, vec3( 0.45, 0.4, 0.3 ), bone ), vec3( 0.012 ), max( eye, smoothstep( 0.1, 0.08, vShape.y ) ) );`,
+  },
   sand: {
     shape: { cell: 0.042, from: [-0.5, -0.1, -1.15], to: [0.5, 2.35, 2.05], distance: camelDistance },
     tint: `
@@ -101,7 +132,7 @@ export const createHerd = (stage: StageId, clock: Clock) => {
       const z = centre.z + (animal - (count - 1) / 2) * 3.4 * Math.cos(facing) + (random() - 0.5) * 2.4;
       const offset = centre.offset + (animal - (count - 1) / 2) * 3.4 * Math.sin(facing) + (random() - 0.5) * 2.4;
       const position = site.placeAt(z, offset);
-      const isCrowded = stage === 'snow' && site.forestDensity(z, offset) > 0.02;
+      const isCrowded = stage !== 'sand' && site.forestDensity(z, offset) > 0.02;
       if (isCrowded || site.clearance(position) < 6) continue;
       const size = 0.86 + random() * 0.24;
       position.y -= 0.03;

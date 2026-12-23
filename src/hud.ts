@@ -309,8 +309,9 @@ export const createHud = (options: HudOptions) => {
       .sort((a, b) => a.ahead * 10 + a.aside - (b.ahead * 10 + b.aside));
     if (neighbours.length > 0) return select(neighbours[0].button);
 
-    const other = cards.find(({ button }) => button.getAttribute('aria-pressed') === 'false');
-    if (selected === elements.start && !isVertical && other) options.onSelect(other.id);
+    if (selected !== elements.start || isVertical) return;
+    const current = cards.findIndex(({ button }) => button.getAttribute('aria-pressed') === 'true');
+    options.onSelect(cards[(current + sign + cards.length) % cards.length].id);
   };
 
   const confirm = () => {

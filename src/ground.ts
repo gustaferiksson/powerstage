@@ -1,3 +1,7 @@
+import asphaltColorUrl from './assets/asphalt-color.webp';
+import asphaltNormalUrl from './assets/asphalt-normal.webp';
+import grassColorUrl from './assets/grass-color.webp';
+import grassNormalUrl from './assets/grass-normal.webp';
 import sandColorUrl from './assets/sand-color.webp';
 import sandNormalUrl from './assets/sand-normal.webp';
 import snowColorUrl from './assets/snow-color.webp';
@@ -74,23 +78,72 @@ const SAND = {
   light: '',
 };
 
+const TARMAC = {
+  albedo: `
+        float away = abs( vRoadOffset );
+        vec3 fine = texture2D( groundColor, vGround / 1.4 ).rgb / 0.19;
+        float middling = texture2D( groundColor, vGround / 6.1, 2.0 ).r / 0.19;
+        float broad = texture2D( groundColor, vGround / 23.0, 4.0 ).r / 0.19;
+        float ragged = middling - 1.0;
+        packed = 1.0 - smoothstep( 3.66, 3.72, away + ragged * 0.16 );
+
+        float side = vRoadOffset < 0.0 ? - 1.0 : 1.0;
+        vec3 dice = hash3( vec2( floor( vRoadAlong / 19.0 ), side + 3.0 ) );
+        vec2 reach = vec2( 0.4 + dice.y * 0.6, 0.5 + dice.z * 2.2 );
+        vec2 inset = reach - abs( vec2( vRoadOffset - side * 1.75, mod( vRoadAlong, 19.0 ) - 5.0 - dice.x * 9.0 ) );
+        float blur = fwidth( away ) + 0.006;
+        float mended = step( 0.72, fract( dice.x * 7.0 ) );
+        float patched = mended * smoothstep( 0.0, blur, min( inset.x, inset.y ) );
+        float seam = mended * smoothstep( 0.02 + blur, 0.01, abs( min( inset.x, inset.y ) ) ) * min( 1.0, 0.04 / blur );
+        vec3 asphalt = vec3( 0.128, 0.13, 0.134 ) * mix( vec3( 1.0 ), fine, 0.7 ) * mix( 1.0, broad, 0.45 ) * mix( 1.0, middling, 0.15 );
+        asphalt *= mix( 1.0, 0.7, patched ) * mix( 1.0, 0.5, seam );
+
+        float dash = step( mod( vRoadAlong, 9.0 ), 3.0 );
+        vec2 stripes = clamp( ( vec2( 0.06, 0.055 ) - abs( vec2( away - 3.4, vRoadOffset ) ) ) / blur + 0.5, 0.0, 1.0 ) * min( 1.0, 0.11 / blur );
+        float paint = max( stripes.x, stripes.y * dash * ( 1.0 - patched ) ) * smoothstep( 0.35, 0.75, fine.g * 0.5 + middling * 0.5 ) * 0.88;
+        asphalt = mix( asphalt, vec3( 0.56, 0.56, 0.53 ), paint );
+        float dirt = smoothstep( 2.7, 3.8, away + ragged * 1.3 );
+        asphalt = mix( asphalt, vec3( 0.2, 0.17, 0.125 ) * fine, dirt * 0.42 );
+
+        vec3 blades = texture2D( grassColor, vGround / 1.6 ).rgb;
+        vec3 tufts = texture2D( grassColor, vGround / 11.0 ).rgb;
+        float meadow = texture2D( grassColor, vGround / 60.0 ).g / 0.155;
+        vec3 grass = mix( blades, tufts, 0.4 ) * mix( vec3( 0.6, 0.76, 0.66 ), vec3( 0.96, 0.9, 0.78 ), clamp( meadow * 1.5 - 1.0, 0.0, 1.0 ) );
+        vec3 gravel = vec3( 0.25, 0.22, 0.175 ) * mix( vec3( 1.0 ), fine, 1.2 );
+        vec3 verge = mix( gravel, grass, smoothstep( 3.85, 4.5, away + ( tufts.g / 0.155 - 1.0 ) * 0.7 + ragged ) );
+        diffuseColor.rgb = mix( verge, asphalt, packed );
+      `,
+  roughness: `
+        roughnessFactor = mix( 0.95, 0.84, packed );
+      `,
+  normal: `
+        vec2 grit = ( texture2D( groundNormal, vGround / 1.4 ).xy - 0.5 ) * 1.1;
+        vec2 turf = ( texture2D( grassNormal, vGround / 1.6 ).xy - 0.5 ) * 1.2 + ( texture2D( grassNormal, vGround / 11.0 ).xy - 0.5 ) * 0.9;
+        vec2 bump = mix( turf, grit, packed );
+        normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz * 0.6 );
+      `,
+  light: '',
+};
+
 const GROUNDS = {
-  snow: { colorUrl: snowColorUrl, normalUrl: snowNormalUrl, shader: SNOW },
-  sand: { colorUrl: sandColorUrl, normalUrl: sandNormalUrl, shader: SAND },
+  snow: { textures: { groundColor: snowColorUrl, groundNormal: snowNormalUrl }, shader: SNOW },
+  sand: { textures: { groundColor: sandColorUrl, groundNormal: sandNormalUrl }, shader: SAND },
+  tarmac: { textures: { groundColor: asphaltColorUrl, groundNormal: asphaltNormalUrl, grassColor: grassColorUrl, grassNormal: grassNormalUrl }, shader: TARMAC },
 };
 
 export const createGroundMaterial = async (stage: StageId, anisotropy: number) => {
-  const { colorUrl, normalUrl, shader } = GROUNDS[stage];
-  const [colorImage, normalImage] = await Promise.all([loadImage(colorUrl), loadImage(normalUrl)]);
+  const { textures, shader } = GROUNDS[stage];
+  const loading = Object.entries(textures).map(async ([name, url]): Promise<[string, Texture]> => {
+    const image = await loadImage(url);
+    return [name, new Texture(image, { isSrgb: name.endsWith('Color'), isRepeating: true, anisotropy })];
+  });
+  const samplers = await Promise.all(loading);
 
   return createMaterial({
     roughness: 0.85,
     hooks: {
       ...shader,
-      uniforms: {
-        groundColor: new Texture(colorImage, { isSrgb: true, isRepeating: true, anisotropy }),
-        groundNormal: new Texture(normalImage, { isRepeating: true, anisotropy }),
-      },
+      uniforms: Object.fromEntries(samplers),
       vertexDeclarations: `
         attribute float roadOffset;
         attribute float roadAlong;
@@ -103,8 +156,7 @@ export const createGroundMaterial = async (stage: StageId, anisotropy: number) =
         vRoadAlong = roadAlong;
         vGround = ground;`,
       declarations: `
-        uniform sampler2D groundColor;
-        uniform sampler2D groundNormal;
+        ${samplers.map(([name]) => `uniform sampler2D ${name};`).join(' ')}
         varying float vRoadOffset;
         varying float vRoadAlong;
         varying vec2 vGround;

@@ -75,7 +75,7 @@ export const createTyreTracks = (road: Road, look: StageDefinition['tracks']) =>
     state.wheels.forEach((wheel, index) => {
       const ribbon = ribbons[index];
       const { last } = ribbon;
-      if (wheel.load <= 0) {
+      if (wheel.load <= 0 || wheel.slip < look.fromSlip) {
         last.isDown = false;
         return;
       }

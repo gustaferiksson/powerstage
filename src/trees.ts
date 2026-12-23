@@ -34,7 +34,7 @@ export const randomFrom = (seed: number) => {
   };
 };
 
-const paintBough = (twigs: HTMLImageElement) => {
+const paintBough = (twigs: HTMLImageElement, snowfall: number) => {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 1024;
@@ -69,7 +69,7 @@ const paintBough = (twigs: HTMLImageElement) => {
   }
 
   context.globalCompositeOperation = 'source-atop';
-  for (let blob = 0; blob < 420; blob++) {
+  for (let blob = 0; blob < snowfall; blob++) {
     const along = random();
     const spread = (1 - along) * 330 + 70;
     const x = 512 + (random() + random() - 1) * spread;
@@ -147,12 +147,13 @@ const SPECIES = [
   { seed: 37, slenderness: 0.14 },
 ];
 
-export const createForest = async (road: Road) => {
+export const createForest = async (road: Road, { snowfall, foliage }: { snowfall: number; foliage: Color }) => {
   const [twigs, barkImage] = await Promise.all([loadImage(twigUrl), loadImage(barkUrl)]);
   const bark = new Texture(barkImage, { isSrgb: true, isRepeating: true, repeat: [1, 7] });
 
   const needles = createMaterial({
-    map: paintBough(twigs),
+    map: paintBough(twigs, snowfall),
+    color: foliage,
     alphaTest: 0.5,
     hasAlphaToCoverage: true,
     isDoubleSided: true,

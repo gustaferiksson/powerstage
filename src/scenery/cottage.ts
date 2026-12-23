@@ -155,7 +155,7 @@ const buildGableTrim = () => {
   );
 };
 
-export const createCottages = (grain: Texture) => {
+export const createCottages = (grain: Texture, { hasSnow }: { hasSnow: boolean }) => {
   const gable: [number, number][] = [
     [-DEPTH / 2, 0],
     [DEPTH / 2, 0],
@@ -203,6 +203,8 @@ export const createCottages = (grain: Texture) => {
   chimneySnow.rotateX(-Math.PI / 2);
   chimneySnow.translate(1.7, WALL + RISE + 1.12, -0.5);
 
+  const snow = hasSnow ? [drapeSnow(), chimneySnow] : [];
+
   const merge = (parts: BufferGeometry[]) => {
     const merged = mergeGeometries(parts);
     return projectMetreUvs(merged);
@@ -224,7 +226,7 @@ export const createCottages = (grain: Texture) => {
       material: createMaterial({ color: new Color(0xdedbd2), roughness: 0.7, bumpMap: grain, bumpScale: 0.6 }),
     },
     {
-      geometry: merge([drapeSnow(), chimneySnow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
+      geometry: merge([...snow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
       material: createMaterial({ color: new Color(0xe2e7ee), roughness: 0.9, bumpMap: grain, bumpScale: 1.2 }),
     },
     { geometry: merge(roof), material: createMaterial({ color: new Color(0x2c2723), roughness: 0.9 }) },

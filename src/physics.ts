@@ -1,4 +1,4 @@
-import { type Road, smoothstep } from './road';
+import { RAIL_GAP, type Road, smoothstep } from './road';
 import type { StageDefinition } from './stages';
 import type { TreeCollider } from './trees';
 
@@ -24,6 +24,8 @@ const BANK_FIRMNESS = 0.4;
 const CRASH_FRICTION = 0.7;
 const BANK_WIDTH = 2.6;
 const HARMLESS_TOUCH = 1;
+const FLANK = 0.9;
+const RAIL = { spring: 80000, damping: 60000, friction: 0.05, thud: 0.6 };
 const STEP = 1 / 240;
 const GEAR_TOP_SPEEDS = [15, 24, 34, 44, 57];
 const IDLE_RPM = 2200;
@@ -183,11 +185,26 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
       const x = state.x + sin * end;
       const z = state.z + cos * end;
       const { row, offset } = road.locate(x, z);
-      const depth = Math.abs(offset) - (row.halfWidth - 0.75);
-      if (depth <= 0 || contacts === 0) continue;
       const side = Math.sign(offset);
       const endX = state.velocityX + state.yawRate * cos * end;
       const endZ = state.velocityZ - state.yawRate * sin * end;
+
+      const beyondRail = Math.abs(offset) - row.halfWidth - RAIL_GAP;
+      if (Math.abs(beyondRail) < FLANK && road.isRailed(row.arc, side)) {
+        const face = side * (beyondRail < 0 ? 1 : -1);
+        const closing = Math.max(0, (endX * row.cos - endZ * row.sin) * face);
+        const press = (FLANK - Math.abs(beyondRail)) * RAIL.spring + closing * RAIL.damping;
+        const rub = press * RAIL.friction * Math.max(-1, Math.min(1, endX * row.sin + endZ * row.cos));
+        const railX = -face * press * row.cos - rub * row.sin;
+        const railZ = face * press * row.sin - rub * row.cos;
+        totalForward += railX * sin + railZ * cos;
+        totalLeft += railX * cos - railZ * sin;
+        yawTorque -= face * press * Math.cos(state.yaw - row.heading) * end * 0.5;
+        state.impact = Math.max(state.impact, (closing - HARMLESS_TOUCH) * RAIL.thud);
+      }
+
+      const depth = Math.abs(offset) - (row.halfWidth - 0.75);
+      if (depth <= 0 || contacts === 0) continue;
       const outward = Math.max(0, (endX * row.cos - endZ * row.sin) * side);
       const along = endX * row.sin + endZ * row.cos;
       const bank = Math.min(1, depth / 0.4) * (1 - smoothstep(BANK_WIDTH - 1, BANK_WIDTH, depth));

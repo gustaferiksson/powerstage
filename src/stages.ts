@@ -1,3 +1,4 @@
+import greenSkyUrl from './assets/green-sky.jpg';
 import sandSkyUrl from './assets/sand-sky.jpg';
 import snowSkyUrl from './assets/sky.jpg';
 import type { RoadPlan } from './road';
@@ -19,15 +20,17 @@ export type StageDefinition = {
     sun: Shade;
     fog: { color: Shade; sunTint: Shade; density: number };
   };
-  spray: { shade: Shade; sunlit: Shade; floating: number };
-  tracks: { color: Shade; opacity: number };
+  spray: { shade: Shade; sunlit: Shade; floating: number; rolling: number; bank: number; clouds: number; fromSlip: number };
+  tracks: { color: Shade; opacity: number; fromSlip: number };
+  isPaved: boolean;
 };
 
 export const STAGES = {
   snow: {
     name: 'Winter Forest',
     road: {
-      relief: { climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0 },
+      rails: { valley: 0, hillside: 0 },
+      relief: { climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0, hillside: 0 },
       jumps: [[6, 28, 1.15], [13, 26, 1.05], [29, 28, 0.85]],
       chicanes: [[10, 42, -1], [24, 32, 1], [35, 36, 1]],
       widths: [[1, 3, 4.6], [7, 9, 3], [10, 11, 4.7], [17, 21, 3], [24, 25, 4.8], [30, 33, 3], [35, 36, 4.6]],
@@ -51,13 +54,15 @@ export const STAGES = {
       sun: [6, 5.16, 4.08],
       fog: { color: [0.42, 0.56, 0.78], sunTint: [2.3, 2.1, 1.85], density: 0.0021 },
     },
-    spray: { shade: [0.72, 0.84, 1.04], sunlit: [1, 0.86, 0.68], floating: 1 },
-    tracks: { color: [0.347, 0.434, 0.565], opacity: 0.34 },
+    spray: { shade: [0.72, 0.84, 1.04], sunlit: [1, 0.86, 0.68], floating: 1, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0 },
+    tracks: { color: [0.347, 0.434, 0.565], opacity: 0.34, fromSlip: 0 },
+    isPaved: false,
   },
   sand: {
     name: 'Desert Dunes',
     road: {
-      relief: { climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17 },
+      rails: { valley: 0, hillside: 0 },
+      relief: { climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17, hillside: 0 },
       jumps: [[4, 28, 1.05], [11, 26, 0.85], [27, 30, 1.3]],
       chicanes: [[9, 54, -1], [24, 26, -1], [33, 36, 1]],
       widths: [[5, 7, 3], [9, 10, 4.8], [15, 16, 4.6], [17, 20, 3], [22, 25, 4.7], [25, 26, 3.1], [27, 28, 5], [30, 32, 3], [33, 34, 4.6]],
@@ -81,8 +86,40 @@ export const STAGES = {
       sun: [6.6, 5.9, 4.7],
       fog: { color: [0.74, 0.66, 0.58], sunTint: [1.7, 1.45, 1.1], density: 0.0013 },
     },
-    spray: { shade: [0.62, 0.42, 0.26], sunlit: [0.62, 0.45, 0.28], floating: 0.16 },
-    tracks: { color: [0.2, 0.12, 0.065], opacity: 0.3 },
+    spray: { shade: [0.62, 0.42, 0.26], sunlit: [0.62, 0.45, 0.28], floating: 0.16, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0 },
+    tracks: { color: [0.2, 0.12, 0.065], opacity: 0.3, fromSlip: 0 },
+    isPaved: false,
+  },
+  tarmac: {
+    name: 'Alpine Pass',
+    road: {
+      rails: { valley: 62, hillside: 30 },
+      relief: { climb: 1.1, bank: 0.1, rolling: 0.7, hills: 35, dunes: 0, hillside: 26 },
+      jumps: [[13, 26, 0.7], [21, 28, 0.85]],
+      chicanes: [[8, 44, -1], [17, 40, -1], [25, 40, 1]],
+      widths: [[0, 2, 4.4], [4, 5, 4.8], [6, 7, 3.2], [8, 9, 4.6], [10, 12, 3.2], [13, 14, 4.6], [16, 18, 4.5], [19, 20, 3.1], [21, 22, 4.8], [23, 24, 3.2], [25, 26, 4.6], [28, 29, 4.4]],
+      bends: [
+        [30, 110, 40], [-60, 70, 50], [50, 90, 90], [-65, 45, 30], [100, 19, 60], [-70, 60, 30], [-35, 80, 25], [60, 55, 20],
+        [40, 120, 120], [-105, 18, 50], [65, 50, 25], [-40, 90, 20], [70, 38, 30], [-30, 130, 150], [40, 100, 25], [-100, 22, 40],
+        [55, 60, 30], [50, 75, 110], [-110, 17, 45], [75, 42, 20], [-50, 65, 20], [30, 140, 150], [-45, 85, 30], [95, 24, 40],
+        [-60, 48, 25], [-45, 95, 110], [110, 18, 45], [-65, 55, 20], [45, 80, 20], [-35, 120, 40],
+      ],
+    },
+    grip: { road: 1.5, loose: 0.7, frontBite: 12, rearBite: 5.5 },
+    steering: { speed: 9, lock: 1.15 },
+    sides: { hold: 300, stopping: 200, friction: 0.1, plough: 130, drag: 90, thud: 0.1 },
+    sky: {
+      url: greenSkyUrl,
+      sunElevation: 42.8,
+      sunAzimuthInPanorama: 0.6274,
+      intensity: 3.3,
+      ambient: [0.075, 0.095, 0.12],
+      sun: [6.4, 5.9, 5],
+      fog: { color: [0.27, 0.36, 0.42], sunTint: [1.6, 1.5, 1.4], density: 0.0008 },
+    },
+    spray: { shade: [0.4, 0.42, 0.44], sunlit: [0.45, 0.44, 0.42], floating: 0, rolling: 0.03, bank: 0.35, clouds: 0.92, fromSlip: 0.15 },
+    tracks: { color: [0.012, 0.012, 0.013], opacity: 0.5, fromSlip: 0.24 },
+    isPaved: true,
   },
 } satisfies Record<string, StageDefinition>;
 
@@ -104,4 +141,4 @@ export const planRoad = (id: StageId, length: Length): RoadPlan => {
 
 export type StageId = keyof typeof STAGES;
 export type Course = `${StageId}-${Length}`;
-export const STAGE_IDS = ['snow', 'sand'] as const satisfies StageId[];
+export const STAGE_IDS = ['snow', 'sand', 'tarmac'] as const satisfies StageId[];
