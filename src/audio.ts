@@ -10,6 +10,7 @@ const VOLUME = 0.6;
 const DUCKING = 0.5;
 const ENGINE_VOLUME = 1.5;
 const SHIFT_CUT = 0.09;
+const BACKFIRE_CHANCE = 0.35;
 const SHIFT_LOAD = 0.55;
 
 const bounded = (value: number, max: number) => {
@@ -170,8 +171,8 @@ export const createAudio = (options: { isMuted: boolean }) => {
         blowOff.gain.setTargetAtTime(0.32 * (0.4 + boost) * 0.75 ** pulse, at, 0.004);
         blowOff.gain.setTargetAtTime(0, at + 0.018, 0.008);
       }
-      const bangs = 2 + Math.floor(Math.random() * 4);
-      for (let bang = 0; bang < bangs; bang += 1) engine.bang(now + 0.06 + bang * 0.09 + Math.random() * 0.06, 0.2 + Math.random() * 0.35);
+      const bangs = Math.random() < BACKFIRE_CHANCE ? 1 + Math.floor(Math.random() * 2) : 0;
+      for (let bang = 0; bang < bangs; bang += 1) engine.bang(now + 0.06 + bang * 0.09 + Math.random() * 0.06, 0.1 + Math.random() * 0.12);
     }
 
     if (gear > lastGear && throttle > 0.5) cutUntil = now + SHIFT_CUT;
