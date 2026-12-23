@@ -30,7 +30,7 @@ const IDLE_RPM = 2200;
 const MAX_RPM = 8400;
 const CAR_RADIUS = 0.95;
 const HANDBRAKE_KICK = 3;
-const HANDBRAKE_PULL = 4;
+const HANDBRAKE_PULL = 6;
 const HANDBRAKE_RELEASE = 8;
 const DRIFT_ANGLE = 0.6;
 const DRIFT_PULL = 6;
@@ -88,11 +88,10 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
     state.lateralSpeed = lateral;
 
     state.handbrake += Math.max(-HANDBRAKE_RELEASE * STEP, Math.min(HANDBRAKE_PULL * STEP, controls.handbrake - state.handbrake));
-    const lock = state.handbrake ** 2;
 
     const slipAngle = speed > 3 && forward > 0 ? Math.atan2(lateral, forward) : 0;
     const steerLimit = 0.54 / (1 + (speed / 23) ** 2) + 0.08;
-    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (0.72 - 0.42 * lock)));
+    const targetSteer = Math.max(-0.62, Math.min(0.62, controls.steer * steerLimit * steering.lock + slipAngle * (0.72 - 0.42 * state.handbrake)));
     state.steerAngle += Math.max(-7 * STEP, Math.min(7 * STEP, targetSteer - state.steerAngle));
 
     const isReversing = controls.brake > 0.1 && forward < 1.5;
@@ -134,7 +133,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       const localLeft = lateral + state.yawRate * wheel.forward;
       const rolling = localForward * wheelCos + localLeft * wheelSin;
       const sliding = localLeft * wheelCos - localForward * wheelSin;
-      const locked = wheel.isFront ? 0 : lock;
+      const locked = wheel.isFront ? 0 : state.handbrake;
       const demand = drive * (wheel.isFront ? 0.23 : 0.27) - Math.sign(rolling) * Math.min(1, Math.abs(rolling)) * braking * (wheel.isFront ? 0.3 : 0.2);
 
       const spinTarget = (rolling / WHEEL_RADIUS) * (1 - locked);
@@ -202,7 +201,7 @@ export const createVehicle = (road: Road, { grip: surface, steering }: Pick<Stag
       if (depth < 2.6) state.impact = Math.max(state.impact, outward - HARMLESS_TOUCH);
     }
 
-    const kick = lock * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
+    const kick = state.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
     const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
     const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
