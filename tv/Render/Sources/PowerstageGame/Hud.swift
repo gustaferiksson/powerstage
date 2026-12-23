@@ -1,0 +1,179 @@
+import Foundation
+import Observation
+import PowerstageCore
+
+public enum MenuItem: Hashable { case stage(StageId), start, length, ghost, sound, resume, restart, leave }
+
+struct StageCard: Equatable {
+  let id: StageId
+  let name: String
+  let kilometres: Double
+  let best: Double?
+}
+
+struct ShownNote {
+  let note: PaceNote
+  let metres: Double
+}
+
+struct Split: Equatable {
+  let name: String
+  let time: String
+  let delta: Delta
+}
+
+struct Finish {
+  let name: String
+  let seconds: Double
+  let best: Double?
+}
+
+struct Delta: Equatable {
+  let text: String
+  /// Negative is faster. Nil without a time to compare with.
+  let sign: Int?
+
+  init(_ seconds: Double, best: Double?) {
+    guard let best else {
+      (text, sign) = ("First run", nil)
+      return
+    }
+    let delta = seconds - best
+    text = (delta > 0 ? "+" : "−") + String(format: "%.2f", abs(delta))
+    sign = delta > 0 ? 1 : -1
+  }
+}
+
+func formatTime(_ seconds: Double) -> String {
+  let tenths = Int(seconds * 10)
+  return String(format: "%d:%04.1f", tenths / 600, Double(tenths % 600) / 10)
+}
+
+private let rpmLimit = 8400.0
+private let finishGuard = 0.8
+
+/// Everything the HUD shows. Each value is written only when it changes, so that a frame redraws only what moved.
+@Observable
+public final class Hud {
+  public private(set) var mode = GameMode.loading
+  public var failure: String?
+  public var hasPad = false
+  var progress = 0.0
+
+  var cards: [StageCard] = []
+  var stage = StageId.snow
+  var length = StageLength.full
+  var hasGhost = true
+  var hasSound = true
+  var finish = Finish(name: "", seconds: 0, best: nil)
+  private(set) var selection: MenuItem?
+
+  private(set) var distance = "0.00"
+  private(set) var time = "0:00.0"
+  private(set) var gapTenths: Int?
+  private(set) var isOffRoad = false
+  private(set) var notes: [PaceNote] = []
+  private(set) var metres: [Int] = []
+  private(set) var speed = 0
+  private(set) var gear = 1
+  private(set) var lit = 0
+  private(set) var throttle = 0.0
+  private(set) var brake = 0.0
+
+  private(set) var count: String?
+  private(set) var split: Split?
+  private(set) var message: String?
+  private(set) var cut = 0.0
+  @ObservationIgnored private var secondsLeft: [PartialKeyPath<Hud>: Double] = [:]
+  @ObservationIgnored private var secondsInMode = 0.0
+
+  static let segments = 30
+
+  public init() {}
+
+  var isTooSoonToConfirm: Bool { mode == .finished && secondsInMode < finishGuard }
+
+  /// The buttons of the open screen, row by row.
+  private var menu: [[MenuItem]] {
+    switch mode {
+    case .title: [StageId.allCases.map(MenuItem.stage), [.start], [.length, .ghost, .sound]]
+    case .paused: [[.resume], [.restart], [.leave], [.ghost, .sound]]
+    case .finished: [[.restart, .leave]]
+    case .loading, .driving: []
+    }
+  }
+
+  /// False when there is no button that way.
+  func move(_ direction: Action) -> Bool {
+    let menu = menu
+    guard let selection, let row = menu.firstIndex(where: { $0.contains(selection) }), let column = menu[row].firstIndex(of: selection) else { return false }
+    let nextRow = row + (direction == .up ? -1 : direction == .down ? 1 : 0)
+    let nextColumn = column + (direction == .left ? -1 : direction == .right ? 1 : 0)
+    guard menu.indices.contains(nextRow) else { return false }
+    if nextRow == row && !menu[row].indices.contains(nextColumn) { return false }
+    self.selection = menu[nextRow][min(nextColumn, menu[nextRow].count - 1)]
+    return true
+  }
+
+  func setMode(_ next: GameMode) {
+    mode = next
+    secondsInMode = 0
+    selection = switch next {
+    case .title: .start
+    case .paused: .resume
+    case .finished: .restart
+    case .loading, .driving: nil
+    }
+  }
+
+  func beginRun() {
+    (count, split, message, cut) = (nil, nil, nil, 1)
+    secondsLeft.removeAll()
+  }
+
+  func showCount(_ left: Int) {
+    count = left == 0 ? "Go" : String(left)
+    secondsLeft[\Hud.count] = left == 0 ? 1 : nil
+  }
+
+  func showSplit(kilometre: Int, seconds: Double, best: Double?) {
+    split = Split(name: "Kilometre \(kilometre)", time: formatTime(seconds), delta: Delta(seconds, best: best))
+    secondsLeft[\Hud.split] = 4
+  }
+
+  func showMessage(_ text: String) {
+    message = text
+    secondsLeft[\Hud.message] = 1.8
+  }
+
+  /// Lets shown things run out.
+  func pass(_ delta: Double) {
+    secondsInMode += delta
+    if cut > 0 { cut = max(0, cut - delta / 0.45) }
+    for (key, seconds) in secondsLeft {
+      secondsLeft[key] = seconds > delta ? seconds - delta : nil
+      if seconds > delta { continue }
+      if key == \Hud.count { count = nil }
+      if key == \Hud.split { split = nil }
+      if key == \Hud.message { message = nil }
+    }
+  }
+
+  func show(state: VehicleState, controls: Controls, distance: Double, time: Double, gap: Double?, notes: [ShownNote], halfWidth: Double) {
+    write(\.distance, String(format: "%.2f", distance / 1000))
+    write(\.time, formatTime(time))
+    write(\.gapTenths, gap.map { Int(($0 * 10).rounded()) })
+    write(\.isOffRoad, abs(state.offset) > halfWidth)
+    if self.notes.map(\.id) != notes.map(\.note.id) { self.notes = notes.map(\.note) }
+    write(\.metres, notes.map { max(0, Int(($0.metres / 10).rounded()) * 10) })
+    write(\.speed, Int((abs(state.forwardSpeed) * 3.6).rounded()))
+    write(\.gear, state.gear)
+    write(\.lit, Int((min(max(state.rpm / rpmLimit, 0), 1) * Double(Self.segments)).rounded()))
+    write(\.throttle, (min(max(controls.throttle, 0), 1) * 50).rounded() / 50)
+    write(\.brake, (min(max(controls.brake, 0), 1) * 50).rounded() / 50)
+  }
+
+  private func write<Value: Equatable>(_ key: ReferenceWritableKeyPath<Hud, Value>, _ value: Value) {
+    if self[keyPath: key] != value { self[keyPath: key] = value }
+  }
+}
