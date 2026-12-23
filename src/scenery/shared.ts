@@ -1,14 +1,17 @@
 import { BufferAttribute, type BufferGeometry } from '../engine/geometry';
-import { Vector3 } from '../engine/math';
+import { Matrix4, Quaternion, Vector3 } from '../engine/math';
 import { Texture } from '../engine/texture';
 import { noise, type Road } from '../road';
 import { CHUNK_LENGTH } from '../terrain';
 import { forestDensityAt, randomFrom } from '../trees';
 
+const UP = new Vector3(0, 1, 0);
+
 export type Site = ReturnType<typeof createSite>;
 
 export const createSite = (road: Road, index: number) => {
   const startZ = index * CHUNK_LENGTH;
+  const endZ = startZ + CHUNK_LENGTH;
   const originX = road.at(startZ).x;
 
   const placeAt = (z: number, offset: number) => {
@@ -16,14 +19,25 @@ export const createSite = (road: Road, index: number) => {
     return new Vector3(x - originX, road.heightAt(x, placedZ), placedZ - startZ);
   };
 
-  const clearance = ({ x, z }: Vector3) => road.locate(x + originX, z + startZ).distance;
+  const settleAt = (z: number, offset: number, yaw: number) => {
+    const middle = placeAt(z, offset);
+    const slopeX = road.heightAt(middle.x + originX + 1.6, middle.z + startZ) - road.heightAt(middle.x + originX - 1.6, middle.z + startZ);
+    const slopeZ = road.heightAt(middle.x + originX, middle.z + startZ + 1.6) - road.heightAt(middle.x + originX, middle.z + startZ - 1.6);
+    const tilt = new Quaternion().setFromUnitVectors(UP, new Vector3(-slopeX / 3.2, 1, -slopeZ / 3.2).normalize());
+    return new Matrix4().compose(middle, new Quaternion().setFromAxisAngle(UP, yaw).premultiply(tilt), new Vector3(1, 1, 1));
+  };
+
+  const clearance = ({ x, z }: Vector3) => {
+    const place = road.locate(x + originX, z + startZ);
+    return road.isOpenGround(place) ? 0 : place.distance - place.row.halfWidth;
+  };
 
   const forestDensity = (z: number, offset: number) => {
     const place = road.place(road.at(z).arc, offset);
     return forestDensityAt(place.x, place.z);
   };
 
-  return { road, index, startZ, originX, placeAt, clearance, forestDensity };
+  return { road, index, startZ, endZ, originX, placeAt, settleAt, clearance, forestDensity };
 };
 
 export const paintTexture = (options: {

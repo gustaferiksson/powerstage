@@ -4,7 +4,7 @@ import { paintLivery } from './car/livery';
 import { createGlass, createShell } from './car/shell';
 import { createWheels } from './car/wheels';
 import { createMaterial } from './engine/material';
-import { Color } from './engine/math';
+import { Color, Vector3 } from './engine/math';
 import { Group, Mesh } from './engine/scene';
 import { WHEEL_RADIUS } from './physics';
 
@@ -14,9 +14,12 @@ const FRONT_AXLE = 1.563;
 const REAR_AXLE = -0.982;
 const HALF_TRACK = 0.79;
 
+export const CHASSIS_OFFSET = new Vector3(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
+
 export type CarWheel = { steer: Group; spin: Group };
 
 export const createCar = () => {
+  const cutaway = { seenFromInside: 0 };
   const paint = createMaterial({
     map: paintLivery(),
     roughness: 0.42,
@@ -25,20 +28,27 @@ export const createCar = () => {
     alphaTest: 0.5,
     hasAlphaToCoverage: true,
     isDoubleSided: true,
-    hooks: { tint: 'if ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( 0.006 );' },
+    hooks: {
+      uniforms: cutaway,
+      declarations: 'uniform float seenFromInside;',
+      tint: 'if ( ! gl_FrontFacing ) { if ( seenFromInside > 0.5 ) discard; diffuseColor.rgb = vec3( 0.006 ); }',
+    },
   });
   const glass = createMaterial({ color: new Color(0x07090b), opacity: 0.62, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0, isTransparent: true, writesDepth: false });
 
   const lamps = createLamps();
   const shell = new Mesh(createShell(), paint);
   shell.castShadow = true;
-  const shellParts = [shell, new Mesh(createGlass(), glass), ...lamps.meshes, ...createFittings()];
+  const windows = new Mesh(createGlass(), glass);
+  const fittings = createFittings();
+  const [, cabin, cage] = fittings;
+  const shellParts = [shell, windows, ...lamps.meshes, ...fittings];
   for (const mesh of shellParts) mesh.receiveShadow = true;
 
   const root = new Group();
   const body = new Group();
   const chassis = new Group();
-  chassis.position.set(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE);
+  chassis.position.copy(CHASSIS_OFFSET);
   chassis.add(...shellParts);
   body.add(chassis);
   root.add(body);
@@ -61,5 +71,10 @@ export const createCar = () => {
     rr: mountWheel(-1, REAR_AXLE),
   };
 
-  return { root, body, wheels, brakeLight: lamps.brakeLight };
+  const showInside = (isInside: boolean) => {
+    cutaway.seenFromInside = Number(isInside);
+    for (const mesh of [windows, cabin, cage]) mesh.visible = !isInside;
+  };
+
+  return { root, body, chassis, wheels, brakeLight: lamps.brakeLight, showInside };
 };

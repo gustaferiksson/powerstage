@@ -1,13 +1,14 @@
 import { BufferAttribute, BufferGeometry } from './engine/geometry';
 import type { StandardMaterial } from './engine/material';
 import { Mesh } from './engine/scene';
-import { type Road, smoothstep } from './road';
+import { type Road, ROAD_HALF_WIDTH, smoothstep } from './road';
 
 export const CHUNK_LENGTH = 40;
 const ROWS = 50;
 const ROW_STEP = CHUNK_LENGTH / ROWS;
 const UV_PERIOD = 120;
 const MAX_OFFSET = 430;
+const PLAIN_ROAD = 1.6;
 
 const halfColumns: number[] = [];
 for (let offset = 0, step = 0.2; offset < MAX_OFFSET; offset += step) {
@@ -40,11 +41,14 @@ export const createTerrainChunk = (road: Road, index: number, material: Standard
     columns.forEach((offset, column) => {
       const vertex = rowIndex * width + column;
       const stretch = 1 / row.cos + (1 - 1 / row.cos) * smoothstep(10, 160, Math.abs(offset));
-      const x = row.x + offset * stretch;
+      const side = Math.sign(offset) * smoothstep(1.4, ROAD_HALF_WIDTH, Math.abs(offset));
+      const x = row.x + (offset + side * (row.halfWidth - ROAD_HALF_WIDTH)) * stretch;
       const place = road.locate(x, row.z);
       xs[vertex] = x - originX;
       ys[vertex] = road.heightFrom(place, x, row.z, 1);
-      sides[vertex] = Math.sign(offset) * place.distance;
+      const { halfWidth } = place.row;
+      const warped = place.distance - (halfWidth - ROAD_HALF_WIDTH) * smoothstep(PLAIN_ROAD, halfWidth, place.distance);
+      sides[vertex] = Math.sign(offset) * warped;
       alongs[vertex] = place.row.arc;
     });
   });

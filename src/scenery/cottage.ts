@@ -1,6 +1,6 @@
 import { type BufferGeometry, createBox, createPlane, creaseNormals, extrude, mergeGeometries } from '../engine/geometry';
 import { createMaterial } from '../engine/material';
-import { Color } from '../engine/math';
+import { Color, Vector3 } from '../engine/math';
 import { Group, Mesh } from '../engine/scene';
 import type { Texture } from '../engine/texture';
 import { noise } from '../road';
@@ -155,7 +155,7 @@ const buildGableTrim = () => {
   );
 };
 
-export const createCottages = (grain: Texture) => {
+export const createCottages = (grain: Texture, { hasSnow }: { hasSnow: boolean }) => {
   const gable: [number, number][] = [
     [-DEPTH / 2, 0],
     [DEPTH / 2, 0],
@@ -203,6 +203,8 @@ export const createCottages = (grain: Texture) => {
   chimneySnow.rotateX(-Math.PI / 2);
   chimneySnow.translate(1.7, WALL + RISE + 1.12, -0.5);
 
+  const snow = hasSnow ? [drapeSnow(), chimneySnow] : [];
+
   const merge = (parts: BufferGeometry[]) => {
     const merged = mergeGeometries(parts);
     return projectMetreUvs(merged);
@@ -224,7 +226,7 @@ export const createCottages = (grain: Texture) => {
       material: createMaterial({ color: new Color(0xdedbd2), roughness: 0.7, bumpMap: grain, bumpScale: 0.6 }),
     },
     {
-      geometry: merge([drapeSnow(), chimneySnow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
+      geometry: merge([...snow, ...[...windows, ...gableWindows].map(({ sill }) => sill)]),
       material: createMaterial({ color: new Color(0xe2e7ee), roughness: 0.9, bumpMap: grain, bumpScale: 1.2 }),
     },
     { geometry: merge(roof), material: createMaterial({ color: new Color(0x2c2723), roughness: 0.9 }) },
@@ -253,7 +255,7 @@ export const createCottages = (grain: Texture) => {
       const corners = [[0, 0], [-4.5, -3.5], [4.5, -3.5], [-4.5, 3.5], [4.5, 3.5]].map(([along, out]) => ({ z: z + along, offset: offset + out }));
       if (corners.some((corner) => site.forestDensity(corner.z, corner.offset) > 0.05)) continue;
       const footprint = corners.map((corner) => site.placeAt(corner.z, corner.offset));
-      if (footprint.some((corner) => site.clearance(corner) < 13)) continue;
+      if (footprint.some((corner) => site.clearance(corner) < 9.3)) continue;
       const heights = footprint.map(({ y }) => y);
       if (Math.max(...heights) - Math.min(...heights) > 1.3) continue;
       return { side, z, offset, floor: heights.reduce((sum, height) => sum + height, 0) / heights.length };
@@ -263,7 +265,7 @@ export const createCottages = (grain: Texture) => {
 
   const settle = (site: Site, colliders: TreeCollider[]) => {
     const plot = findPlot(site);
-    if (!plot) return [];
+    if (!plot) return null;
     const cottage = new Group();
     cottage.name = 'cottage';
     const { heading } = site.road.at(plot.z);
@@ -278,7 +280,8 @@ export const createCottages = (grain: Texture) => {
         radius: 2.9,
       });
     }
-    return [cottage];
+    const chimney = new Vector3(1.7, WALL + RISE + 1.2, -0.5).applyAxisAngle(new Vector3(0, 1, 0), cottage.rotation.y).add(cottage.position);
+    return { objects: [cottage], chimney };
   };
 
   return { settle };

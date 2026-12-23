@@ -29,9 +29,9 @@
 
 .hud-label {
   color: var(--muted);
-  font-size: max(11px, calc(15 * var(--u)));
+  font-size: max(11px, calc(18 * var(--u)));
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -51,6 +51,14 @@
 .hud[data-mode='title'] .hud-title {
   opacity: 1;
   visibility: visible;
+  transition: opacity 0.35s;
+}
+
+.hud-cut {
+  position: absolute;
+  inset: 0;
+  background: #0b1422;
+  opacity: 0;
 }
 
 .hud-stage {
@@ -76,6 +84,14 @@
   margin-left: calc(5 * var(--u));
   color: var(--muted);
   font-size: calc(19 * var(--u));
+}
+
+.hud-figure b[data-trend='faster'] {
+  color: #5fe08f;
+}
+
+.hud-figure b[data-trend='slower'] {
+  color: #ff8a8f;
 }
 
 .hud-offroad {
@@ -285,16 +301,34 @@
   background: var(--red);
 }
 
+.hud-count {
+  display: none;
+  min-width: calc(190 * var(--u));
+  padding: calc(12 * var(--u)) calc(30 * var(--u));
+  box-sizing: border-box;
+  font-size: calc(170 * var(--u));
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.95;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.hud-count.is-shown {
+  display: block;
+}
+
+.hud[data-mode='paused'] :is(.hud-count, .hud-message) {
+  visibility: hidden;
+}
+
 .hud-message {
-  position: absolute;
-  top: 40%;
-  left: 50%;
-  translate: -50% -50%;
   padding: calc(12 * var(--u)) calc(30 * var(--u));
   background: var(--panel);
   border-radius: calc(4 * var(--u));
   width: max-content;
-  max-width: 90%;
+  max-width: 92vw;
+  box-sizing: border-box;
   font-size: max(18px, calc(34 * var(--u)));
   letter-spacing: 0.06em;
   text-align: center;
@@ -425,9 +459,8 @@
 .hud-button {
   display: flex;
   align-items: center;
-  gap: calc(28 * var(--u));
   margin: calc(6 * var(--u)) 0;
-  padding: calc(14 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u)) calc(34 * var(--u));
+  padding: calc(14 * var(--u)) calc(34 * var(--u));
   border: 0;
   border-radius: calc(3 * var(--u));
   background: #39424f;
@@ -440,6 +473,7 @@
 }
 
 .hud[data-mode='title'] .hud-title button,
+.hud[data-mode='paused'] .hud-paused button,
 .hud[data-mode='finished'] .hud-finish button {
   pointer-events: auto;
 }
@@ -456,24 +490,57 @@
   background: #c40819;
 }
 
-.hud-button:focus-visible,
-.hud-card:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
+.hud button:focus {
+  outline: none;
 }
 
-.hud-button kbd {
-  padding: calc(4 * var(--u)) calc(8 * var(--u));
-  border: 1px solid rgb(255 255 255 / 0.6);
+.hud button.is-selected {
+  outline: max(3px, calc(5 * var(--u))) solid #fff;
+  outline-offset: max(3px, calc(4 * var(--u)));
+}
+
+.hud-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(14 * var(--u));
+  width: 100%;
+}
+
+.hud-setting {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+  border: 0;
   border-radius: calc(3 * var(--u));
+  background: rgb(255 255 255 / 0.1);
+  color: var(--muted);
   font: inherit;
-  font-size: max(11px, calc(16 * var(--u)));
+  font-size: max(14px, calc(24 * var(--u)));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hud-setting:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.hud-setting b {
+  color: #fff;
+  text-transform: capitalize;
+}
+
+.hud-setting[data-setting='graphics'] b {
+  min-width: 3.4em;
+  text-align: right;
 }
 
 .hud-stages {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: calc(10 * var(--u));
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(14 * var(--u));
   width: 100%;
 }
 
@@ -486,7 +553,7 @@
   background: rgb(255 255 255 / 0.1);
   color: #fff;
   font: inherit;
-  font-size: max(13px, calc(19 * var(--u)));
+  font-size: max(13px, calc(22 * var(--u)));
   text-align: left;
   cursor: pointer;
 }
@@ -518,7 +585,7 @@
 .hud-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 calc(10 * var(--u));
+  gap: 0 calc(16 * var(--u));
 }
 
 .hud-legend {
@@ -526,16 +593,34 @@
   flex-wrap: wrap;
   gap: calc(8 * var(--u)) calc(20 * var(--u));
   margin: 0;
-  font-size: max(12px, calc(18 * var(--u)));
+  font-size: max(13px, calc(23 * var(--u)));
+}
+
+.hud[data-device='keyboard'] .hud-legend[data-device='gamepad'],
+.hud[data-device='gamepad'] .hud-legend[data-device='keyboard'] {
+  display: none;
 }
 
 .hud-legend div {
   display: flex;
-  gap: calc(6 * var(--u));
+  align-items: center;
+  gap: calc(8 * var(--u));
 }
 
-.hud-legend dt {
-  text-transform: uppercase;
+.hud-legend kbd {
+  display: block;
+  box-sizing: border-box;
+  min-width: 1.6em;
+  padding: 0.22em 0.4em;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: calc(4 * var(--u));
+  font: inherit;
+  font-size: 0.84em;
+  text-align: center;
+}
+
+.hud-legend[data-device='gamepad'] kbd {
+  border-radius: 1em;
 }
 
 .hud-legend dd {
@@ -550,21 +635,26 @@
   left: 50%;
   translate: -50% -50%;
   display: grid;
-  justify-items: center;
-  gap: calc(8 * var(--u));
-  padding: calc(22 * var(--u)) calc(56 * var(--u));
-  white-space: nowrap;
+  gap: calc(14 * var(--u));
+  box-sizing: border-box;
+  width: min(calc(660 * var(--u)), calc(100% - 2 * var(--edge)));
+  padding: calc(26 * var(--u)) calc(32 * var(--u));
 }
 
-.hud-paused b {
-  font-size: calc(54 * var(--u));
-  letter-spacing: 0.1em;
+.hud-paused h2 {
+  margin: 0 0 calc(4 * var(--u));
+  font-size: calc(64 * var(--u));
+  font-style: italic;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
-.hud-paused span {
-  color: var(--muted);
-  font-size: max(13px, calc(20 * var(--u)));
+.hud-paused .hud-button {
+  margin: 0;
+}
+
+.hud-paused .hud-settings {
+  margin: calc(6 * var(--u)) 0;
 }
 
 .hud-loading {
@@ -606,13 +696,19 @@
   transition: transform 0.2s;
 }
 
-@media (max-aspect-ratio: 1 / 1), (max-width: 900px) {
+@media (max-aspect-ratio: 1 / 1), (max-width: 1040px) {
   .hud {
     --edge: 12px;
   }
 
   .hud-top {
     top: calc(var(--edge) + 98 * var(--u));
+  }
+
+  .hud-offroad {
+    top: 0;
+    left: calc(100% + 6 * var(--u));
+    white-space: nowrap;
   }
 }
 
@@ -629,8 +725,8 @@
 
 .hud-credit {
   display: block;
-  margin-top: 16px;
-  font-size: 12px;
+  margin-top: calc(6 * var(--u));
+  font-size: max(12px, calc(18 * var(--u)));
   opacity: 0.75;
 }
 

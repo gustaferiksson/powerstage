@@ -1,9 +1,10 @@
+import { createDriverHead } from './driver-head';
 import { PerspectiveCamera } from './engine/camera';
 import { Vector3 } from './engine/math';
 import type { VehicleState } from './physics';
 import type { Road } from './road';
 
-export const CAMERA_VIEWS = ['chase', 'far', 'bonnet', 'trackside'] as const;
+export const CAMERA_VIEWS = ['chase', 'far', 'bonnet', 'driver', 'trackside'] as const;
 export type CameraView = (typeof CAMERA_VIEWS)[number] | 'orbit';
 
 const CHASE = {
@@ -13,6 +14,7 @@ const CHASE = {
 
 export const createChaseCamera = (road: Road) => {
   const camera = new PerspectiveCamera(0.12, 6000);
+  const head = createDriverHead();
   const trackside = new Vector3();
   let tracksideArc = Number.NEGATIVE_INFINITY;
   let heading = 0;
@@ -69,13 +71,22 @@ export const createChaseCamera = (road: Road) => {
       fov = 62 + Math.min(1, speed / 50) * 14;
     }
 
+    if (view === 'driver') {
+      const { eye, target, up } = head.update({ state, delta, drift, position: new Vector3(carX, carY, carZ) });
+      camera.up.copy(up);
+      camera.position.copy(eye);
+      camera.lookAt(target.x, target.y, target.z);
+      fov = 56 + Math.min(1, speed / 50) * 5;
+    }
+
     if (view === 'trackside') {
       const arc = road.locate(state.x, state.z).row.arc;
       const gap = tracksideArc - arc;
       if (gap < -30 || gap > 90) {
         tracksideArc = arc + 48;
         const side = Math.floor(arc / 48) % 2 === 0 ? 1 : -1;
-        const { x, z } = road.place(tracksideArc, side * 6.3);
+        const { halfWidth } = road.at(road.zAtArc(tracksideArc));
+        const { x, z } = road.place(tracksideArc, side * (halfWidth + 2.6));
         trackside.set(x, road.heightAt(x, z) + 3.6, z);
       }
       camera.position.copy(trackside).sub(origin);

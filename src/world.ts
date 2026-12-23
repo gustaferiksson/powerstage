@@ -1,4 +1,5 @@
 import { createDesert } from './desert';
+import { Color } from './engine/math';
 import { Group } from './engine/scene';
 import { createGroundMaterial } from './ground';
 import type { Road } from './road';
@@ -10,22 +11,28 @@ import { createForest, type TreeCollider } from './trees';
 
 const CHUNKS_AHEAD = 17;
 const CHUNKS_BEHIND = 3;
-const BOULDER_DISTANCE = 170;
+const LONGEST_FRAME = 0.05;
 
 const ANISOTROPY = 6;
+const FORESTS = {
+  snow: { snowfall: 420, foliage: new Color(1, 1, 1) },
+  tarmac: { snowfall: 0, foliage: new Color(1.15, 1.6, 0.95) },
+};
 
 export const createWorld = async (road: Road, stage: StageId) => {
+  const clock = { time: 0 };
   const [terrainMaterial, plants, scenery] = await Promise.all([
     createGroundMaterial(stage, ANISOTROPY),
-    stage === 'snow' ? createForest(road) : createDesert(road),
-    createScenery(road, stage),
+    stage === 'sand' ? createDesert(road) : createForest(road, FORESTS[stage]),
+    createScenery(road, stage, clock),
   ]);
   const root = new Group();
+  let lastUpdate = performance.now();
 
   const buildChunk = (index: number) => {
     const terrain = createTerrainChunk(road, index, terrainMaterial);
     const trees = plants.createChunk(index);
-    const roadside = createRoadsideChunk(road, index);
+    const roadside = createRoadsideChunk(road, index, stage);
     const sights = scenery.createSceneryChunk(index);
     root.add(terrain, trees.group, roadside.group, sights.group);
     const dispose = () => {
@@ -36,16 +43,19 @@ export const createWorld = async (road: Road, stage: StageId) => {
       roadside.dispose();
       sights.dispose();
     };
-    const boulders = sights.group.children.find((object) => object.name === 'boulders');
     const setDistance = (distance: number) => {
       trees.setDistance(distance);
-      if (boulders) boulders.visible = distance < BOULDER_DISTANCE;
+      sights.setDistance(distance);
     };
     return { colliders: [...trees.colliders, ...sights.colliders], setDistance, dispose };
   };
   const chunks = new Map<number, ReturnType<typeof buildChunk>>();
 
   const update = (z: number, maxBuilds: number) => {
+    const now = performance.now();
+    clock.time += Math.min(LONGEST_FRAME, (now - lastUpdate) / 1000);
+    lastUpdate = now;
+
     const current = Math.floor(z / CHUNK_LENGTH);
     for (const [index, chunk] of chunks) {
       if (index >= current - CHUNKS_BEHIND && index <= current + CHUNKS_AHEAD) continue;

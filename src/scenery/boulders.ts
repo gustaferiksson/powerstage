@@ -7,9 +7,15 @@ import type { StageId } from '../stages';
 import type { Site } from './shared';
 
 const SNOW_LINE = 0.24;
-const BARE_ROCK = {
+const DESERT_ROCK = {
   tint: `
         diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.4 ) * vec3( 1.75, 1.12, 0.74 );
+      `,
+};
+
+const MOUNTAIN_ROCK = {
+  tint: `
+        diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), diffuseColor.rgb, 0.3 ) * vec3( 1.15, 1.13, 1.08 );
       `,
 };
 
@@ -43,7 +49,7 @@ export const createBoulders = async (stage: StageId) => {
       `,
   };
 
-  material.hooks = stage === 'snow' ? frostedRock : BARE_ROCK;
+  material.hooks = { snow: frostedRock, sand: DESERT_ROCK, tarmac: MOUNTAIN_ROCK }[stage];
 
   const scatter = (site: Site, colliders: TreeCollider[]) => {
     const random = randomFrom(site.index * 5231 + 71);
@@ -56,7 +62,7 @@ export const createBoulders = async (stage: StageId) => {
       const offset = side * (7 + random() * 33);
       const size = 0.6 + random() ** 2 * 1.5;
       const position = site.placeAt(site.startZ + random() * 40, offset);
-      if (site.clearance(position) < 6 + size * 0.5) continue;
+      if (site.clearance(position) < 2.3 + size * 0.5) continue;
       const scale = new Vector3(size * (1 + random() * 0.3), size * (0.85 + random() * 0.4), size);
       const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), random() * Math.PI * 2);
       position.y -= SNOW_LINE * scale.y;
@@ -64,7 +70,6 @@ export const createBoulders = async (stage: StageId) => {
       colliders.push({ x: position.x + site.originX, z: position.z + site.startZ, radius: size * 0.42 });
     }
     const mesh = new InstancedMesh(geometry, material, { matrices });
-    mesh.name = 'boulders';
     return [mesh];
   };
 

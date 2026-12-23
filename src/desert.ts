@@ -186,7 +186,7 @@ export const createDesert = (road: Road) => {
 
     const stand = (x: number, z: number, options: { size: number; clearance: number; sink: number }) => {
       const place = road.locate(x, z);
-      if (place.distance < options.clearance) return null;
+      if (place.distance < place.row.halfWidth + options.clearance || road.isOpenGround(place)) return null;
       const position = new Vector3(x - originX, road.heightFrom(place, x, z, 1) - options.sink, z - startZ);
       const spin = new Quaternion().setFromAxisAngle(UP, random() * Math.PI * 2);
       const height = options.size * (0.8 + random() * 0.4);
@@ -199,7 +199,7 @@ export const createDesert = (road: Road) => {
       const x = originX + side * (5 + random() ** 1.6 * 150);
       const z = startZ + random() * CHUNK_LENGTH;
       if (noise(x / 42 + 9, z / 42) + 0.5 * noise(x / 11, z / 11) < random() * 0.9 - 0.15) continue;
-      const matrix = stand(x, z, { size: 0.5 + random() ** 2 * 1.5, clearance: 5.6, sink: 0.05 });
+      const matrix = stand(x, z, { size: 0.5 + random() ** 2 * 1.5, clearance: 1.9, sink: 0.05 });
       if (matrix) shrubs.push(matrix);
     }
 
@@ -211,7 +211,7 @@ export const createDesert = (road: Road) => {
       for (let palm = 0; palm < count; palm++) {
         const x = centre.x + (random() - 0.5) * 20;
         const z = centre.z + (random() - 0.5) * 20;
-        const matrix = stand(x, z, { size: 0.75 + random() * 0.45, clearance: 8, sink: 0.1 });
+        const matrix = stand(x, z, { size: 0.75 + random() * 0.45, clearance: 4.3, sink: 0.1 });
         if (!matrix) continue;
         groves[Math.floor(random() * palms.length)].push(matrix);
         colliders.push({ x, z, radius: 0.25 });

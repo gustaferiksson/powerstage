@@ -58,5 +58,5 @@ export const createCarRig = () => {
     shadow.material.opacity = Math.max(0, 0.8 - Math.max(0, state.y - (front + rear) / 2) * 1.2);
   };
 
-  return { root, body: car.body, update };
+  return { root, car, body: car.body, update };
 };

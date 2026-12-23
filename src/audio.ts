@@ -1,8 +1,10 @@
 import type { PaceNote } from './pacenotes';
 
-export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: number; impact: number; isAirborne: boolean; isOffRoad: boolean };
+export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: number; impact: number; isAirborne: boolean; isOffRoad: boolean; isPaved: boolean };
 
 const SEVERITY_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+const CALLS: Partial<Record<PaceNote['kind'], string>> = { crest: 'over crest', jump: 'jump', 'chicane-left': 'chicane left', 'chicane-right': 'chicane right' };
+const BEEPS = { count: { frequency: 520, seconds: 0.16 }, go: { frequency: 1040, seconds: 0.7 } };
 const VOLUME = 0.6;
 const DUCKING = 0.5;
 
@@ -53,8 +55,8 @@ const createWave = (context: AudioContext, amplitudes: number[]) => {
   return context.createPeriodicWave(real, imaginary);
 };
 
-const createGraph = (context: AudioContext) => {
-  const output = createGain(context, VOLUME, context.destination);
+const createGraph = (context: AudioContext, volume: number) => {
+  const output = createGain(context, volume, context.destination);
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -18;
   compressor.knee.value = 8;
@@ -118,6 +120,10 @@ const createGraph = (context: AudioContext) => {
   const whistleGain = createGain(context, 0, compressor);
   const whistle = createOscillator(context, { shape: 'sine', frequency: 2200 }, whistleGain);
 
+  const squealGain = createGain(context, 0, compressor);
+  const squeal = createOscillator(context, { shape: createWave(context, [1, 0.5, 0.35, 0.12, 0.08]), frequency: 800 }, squealGain);
+  noise.connect(createFilter(context, { type: 'lowpass', frequency: 40, q: 0.7 }, createGain(context, 900, squeal.frequency)));
+
   const createNoiseBand = (type: BiquadFilterType, frequency: number, q: number) => {
     const gain = createGain(context, 0, compressor);
     const filter = createFilter(context, { type, frequency, q }, gain);
@@ -145,6 +151,8 @@ const createGraph = (context: AudioContext) => {
     whineGain: whineGain.gain,
     whistle,
     whistleGain: whistleGain.gain,
+    squeal: squeal.frequency,
+    squealGain: squealGain.gain,
     turbo: createNoiseBand('bandpass', 3000, 6),
     roll: createNoiseBand('lowpass', 500, 0.8),
     studs: createNoiseBand('bandpass', 4200, 1.4),
@@ -156,10 +164,10 @@ const createGraph = (context: AudioContext) => {
   };
 };
 
-export const createAudio = () => {
+export const createAudio = (options: { isMuted: boolean }) => {
+  let { isMuted } = options;
   let context: AudioContext | null = null;
   let graph: ReturnType<typeof createGraph> | null = null;
-  let isMuted = false;
   let boost = 0;
   let isOnPower = false;
   let lastImpact = 0;
@@ -169,7 +177,7 @@ export const createAudio = () => {
   const start = () => {
     lastCalled = 0;
     context ??= new AudioContext();
-    graph ??= createGraph(context);
+    graph ??= createGraph(context, isMuted ? 0 : VOLUME);
     void context.resume();
   };
 
@@ -247,10 +255,16 @@ export const createAudio = () => {
     graph.turbo.filter.setTargetAtTime(1800 + 4000 * boost, now, 0.06);
     graph.turbo.gain.setTargetAtTime(0.12 * boost, now, 0.06);
 
+    const isOnTarmac = frame.isPaved && !frame.isOffRoad;
+    const screech = isOnTarmac && !frame.isAirborne ? bounded((slip - 0.6) * 2.5, 1) * bounded(speed / 8, 1) : 0;
+    graph.squeal.setTargetAtTime(720 + speed * 5 + slip * 160, now, 0.05);
+    graph.squealGain.setTargetAtTime(0.09 * screech, now, 0.05);
+
     const contact = frame.isAirborne ? 0 : bounded(speed / 30, 1);
     graph.roll.filter.setTargetAtTime(frame.isOffRoad ? 260 + speed * 4 : 600 + speed * 22, now, 0.1);
     graph.roll.gain.setTargetAtTime(contact * (frame.isOffRoad ? 0.55 : 0.2) * (1 + 1.2 * slip), now, 0.06);
-    graph.studs.gain.setTargetAtTime(contact * (frame.isOffRoad ? 0.02 : 0.045) + (frame.isAirborne ? 0 : 0.16 * slip * bounded(speed / 8, 1)), now, 0.05);
+    const looseness = isOnTarmac ? 0.12 : 1;
+    graph.studs.gain.setTargetAtTime(looseness * (contact * (frame.isOffRoad ? 0.02 : 0.045) + (frame.isAirborne ? 0 : 0.16 * slip * bounded(speed / 8, 1))), now, 0.05);
     graph.studs.filter.setTargetAtTime(3200 + speed * 30 - slip * 800, now, 0.08);
 
     graph.wind.filter.setTargetAtTime(300 + speed * 14, now, 0.15);
@@ -266,7 +280,7 @@ export const createAudio = () => {
 
     lastCalled = note.id;
     const severity = SEVERITY_WORDS[note.severity] ?? '';
-    const phrase = note.kind === 'crest' ? 'over crest' : `${note.kind} ${severity}${note.isLong ? ' long' : ''}`;
+    const phrase = CALLS[note.kind] ?? `${note.kind} ${severity}${note.isLong ? ' long' : ''}`;
     const british = synthesis.getVoices().filter((voice) => voice.lang.replace('_', '-') === 'en-GB');
     const utterance = new SpeechSynthesisUtterance(phrase);
     utterance.lang = 'en-GB';
@@ -275,12 +289,21 @@ export const createAudio = () => {
     synthesis.speak(utterance);
   };
 
-  const toggleMute = () => {
-    isMuted = !isMuted;
-    graph?.output.gain.setTargetAtTime(isMuted ? 0 : VOLUME, context?.currentTime ?? 0, 0.03);
-    if (isMuted) window.speechSynthesis?.cancel();
-    return isMuted;
+  const beep = (kind: keyof typeof BEEPS) => {
+    if (!context || !graph) return;
+    const { frequency, seconds } = BEEPS[kind];
+    const end = context.currentTime + seconds;
+    const gain = createGain(context, 0, graph.output);
+    gain.gain.setTargetAtTime(0.4, context.currentTime, 0.004);
+    gain.gain.setTargetAtTime(0, end, 0.02);
+    createOscillator(context, { shape: 'sine', frequency }, gain).stop(end + 0.2);
   };
 
-  return { start, pause, update, callNote, toggleMute };
+  const setMuted = (next: boolean) => {
+    isMuted = next;
+    graph?.output.gain.setTargetAtTime(isMuted ? 0 : VOLUME, context?.currentTime ?? 0, 0.03);
+    if (isMuted) window.speechSynthesis?.cancel();
+  };
+
+  return { start, pause, update, callNote, beep, setMuted };
 };
