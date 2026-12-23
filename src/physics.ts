@@ -18,6 +18,7 @@ const PEAK_DRIVE = 12500;
 const BRAKE_FORCE = 21000;
 const BRAKING_BITE = 0.35;
 const CORNERING_GRIP = { front: 0.14, rear: 0.12 };
+const POWER_SLIDE = 0.35;
 const TURNING_RESERVE = 0.35;
 const BANK_FIRMNESS = 0.4;
 const CRASH_FRICTION = 0.7;
@@ -147,7 +148,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
       contacts++;
 
       const away = Math.abs(state.offset);
-      const surefooted = 1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear);
+      const surefooted = 1 + planted * (wheel.isFront ? CORNERING_GRIP.front : CORNERING_GRIP.rear * (1 - POWER_SLIDE * controls.throttle));
       const grip = surefooted * (away > halfWidth + 0.8 ? surface.loose : surface.road) * load * (isReversing ? 1 : 1 + BRAKING_BITE * controls.brake);
       const strongest = wheel.isFront && braking > 0 ? grip * (1 - TURNING_RESERVE * Math.abs(controls.steer)) : Number.POSITIVE_INFINITY;
       const slip = Math.atan2(sliding, Math.abs(rolling) + 0.9);
@@ -205,7 +206,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, sides }: Pi
     const overshoot = slipAngle * state.yawRate < 0 ? Math.max(0, Math.abs(slipAngle) - DRIFT_ANGLE) : 0;
     const drift = speed > 4 ? Math.min(1, Math.max(0, Math.abs(slipAngle) - 0.12) / 0.4) * traction : 0;
     const pull = -Math.sign(slipAngle) * drift * DRIFT_PULL * MASS;
-    const scrub = drift * DRIFT_SCRUB * MASS;
+    const scrub = drift * DRIFT_SCRUB * (1 - controls.throttle) * MASS;
     totalForward -= (pull * lateral + scrub * forward) / Math.max(speed, 1);
     totalLeft += (pull * forward - scrub * lateral) / Math.max(speed, 1);
     yawTorque += (kick + controls.steer * drift * DRIFT_STEER - state.yawRate * Math.min(12, overshoot * 24)) * YAW_INERTIA * traction;
