@@ -777,25 +777,14 @@
   background: rgb(9 12 17 / 0.5);
   border: 1.5px solid rgb(255 255 255 / 0.55);
   border-radius: 14px;
-  font-size: 15px;
-  letter-spacing: 0.06em;
+  font-size: 14px;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
 .hud-pad svg {
   width: 30px;
   height: 30px;
-}
-
-.hud-pad.is-handbrake {
-  gap: 3px;
-  height: 64px;
-  font-size: 12px;
-}
-
-.hud-pad.is-handbrake svg {
-  width: 24px;
-  height: 24px;
 }
 
 .hud-pad.is-pressed {
