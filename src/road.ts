@@ -11,6 +11,7 @@ const SIDE_ROOM = 470;
 const WIDTH_FADE = 22;
 const NARROWEST = 2.9;
 const WIDEST = 5.2;
+const CORNER_BANKS = { gentlest: 130, sharpest: 18, run: 20, fade: 12, outside: 0.65 };
 const OPEN_GROUND = 24;
 const VALLEY_SIDE = -1;
 export const RAIL_GAP = 1.4;
@@ -44,7 +45,7 @@ export type RoadPlan = {
   chicanes: [afterBend: number, run: number, firstTurn: 1 | -1][];
   widths: [fromBend: number, toBend: number, halfWidth: number][];
   rails: { valley: number; hillside: number };
-  relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number; hillside: number };
+  relief: { climb: number; bank: number; cornerCut: number; rolling: number; hills: number; dunes: number; hillside: number };
 };
 
 type Bend = { start: number; end: number; middle: number; sign: number; radius: number };
@@ -74,6 +75,17 @@ const widthAt = (arc: number, { bends, chicanes, widths }: { bends: Bend[]; chic
   const tightness = Math.max(...turns.map(({ start, end, radius }) => smoothstep(50, 25, radius) * within(start, end)));
   const narrowing = Math.min(0, section) * (1 - tightness);
   return Math.max(NARROWEST, Math.min(WIDEST, ROAD_HALF_WIDTH + Math.max(0, section) + narrowing + corner * (1 + 0.8 * narrowing)));
+};
+
+const bankAt = (arc: number, { turns, side, cornerCut }: { turns: Bend[]; side: 1 | -1; cornerCut: number }) => {
+  const { gentlest, sharpest, run, fade, outside } = CORNER_BANKS;
+  const within = (from: number, to: number) => smoothstep(from - fade, from, arc) * smoothstep(to + fade, to, arc);
+  const cuts = turns.map(({ start, end, sign, radius }) => {
+    const sharpness = Math.max(0, Math.min(1, (gentlest - radius) / (gentlest - sharpest)));
+    if (sign === side) return sharpness * within(start, end);
+    return sharpness * outside * Math.max(within(start - run, start), within(end, end + run));
+  });
+  return 1 - cornerCut * Math.max(...cuts);
 };
 
 const traceRoad = ({ bends: plan, chicanes: chicanePlan }: RoadPlan) => {
@@ -182,6 +194,9 @@ export const createRoad = (plan: RoadPlan) => {
     .filter(({ sign, radius }) => radius <= (sign === -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside))
     .map(({ start, end, sign }) => ({ start: start - 8, end: end + 8, side: -sign }));
   const halfWidths = table.arc.map((arc) => widthAt(arc, { bends, chicanes, widths }));
+  const turns = [...bends, ...chicanes.flat()];
+  const leftBanks = table.arc.map((arc) => bankAt(arc, { turns, side: 1, cornerCut: relief.cornerCut }));
+  const rightBanks = table.arc.map((arc) => bankAt(arc, { turns, side: -1, cornerCut: relief.cornerCut }));
   const nearestZ = findNearest(table);
   const last = table.x.length - 2;
   const elevations = table.arc.map(
@@ -205,6 +220,8 @@ export const createRoad = (plan: RoadPlan) => {
       arc: between(table.arc) + (place - index - t) * Z_STEP,
       elevation: between(elevations),
       halfWidth: between(halfWidths),
+      leftBank: between(leftBanks),
+      rightBank: between(rightBanks),
       camber: Math.max(-0.07, Math.min(0.07, curvature * 2.4)),
     };
   };
@@ -243,7 +260,8 @@ export const createRoad = (plan: RoadPlan) => {
     if (spread < 3) return surface;
 
     const lumps = 0.8 + 0.35 * noise(x / 2.6, z / 2.6) + 0.18 * noise(x / 0.9, z / 0.9);
-    const bank = relief.bank * lumps * smoothstep(3.5, 4.7, spread) * (1 - 0.55 * smoothstep(5.2, 9, spread));
+    const cornerBank = offset > 0 ? row.leftBank : row.rightBank;
+    const bank = relief.bank * cornerBank * lumps * smoothstep(3.5, 4.7, spread) * (1 - 0.55 * smoothstep(5.2, 9, spread));
     const drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread);
     const rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread);
     const hills = relief.hills * Math.max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance);

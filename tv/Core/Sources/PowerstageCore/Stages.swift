@@ -84,7 +84,7 @@ public struct StageDefinition {
       chicanes: [(8, 42, -1), (24, 32, 1), (35, 36, 1)],
       widths: [(1, 3, 4.6), (7, 7, 3), (8, 9, 4.7), (12, 15, 4.3), (17, 20, 3), (21, 23, 4.3), (24, 25, 4.8), (30, 33, 3), (35, 36, 4.6)],
       rails: (valley: 0, hillside: 0),
-      relief: Relief(climb: 1, bank: 0.72, rolling: 1, hills: 60, dunes: 0, hillside: 0)
+      relief: Relief(climb: 1, bank: 0.72, cornerCut: 0.9, rolling: 1, hills: 60, dunes: 0, hillside: 0)
     ),
     grip: Grip(road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
     steering: Steering(speed: 6, rate: 7, recovery: 1, lock: 1),
@@ -114,7 +114,7 @@ public struct StageDefinition {
       chicanes: [(9, 54, -1), (23, 26, -1), (32, 36, 1)],
       widths: [(5, 8, 4.3), (9, 10, 4.8), (15, 16, 4.6), (17, 19, 4.3), (21, 24, 4.7), (24, 25, 3.1), (26, 27, 5), (29, 31, 3), (32, 33, 4.6)],
       rails: (valley: 0, hillside: 0),
-      relief: Relief(climb: 1.15, bank: 0.34, rolling: 0.7, hills: 25, dunes: 17, hillside: 0)
+      relief: Relief(climb: 1.15, bank: 0.34, cornerCut: 0, rolling: 0.7, hills: 25, dunes: 17, hillside: 0)
     ),
     grip: Grip(road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
     steering: Steering(speed: 11, rate: 7, recovery: 1, lock: 1.3),
@@ -143,7 +143,7 @@ public struct StageDefinition {
       chicanes: [],
       widths: [(4, 4, 4.3), (9, 9, 4.3), (15, 15, 4.3), (18, 18, 4.3), (26, 26, 4.3)],
       rails: (valley: 62, hillside: 30),
-      relief: Relief(climb: 0.85, bank: 0.1, rolling: 0.7, hills: 35, dunes: 0, hillside: 26)
+      relief: Relief(climb: 0.85, bank: 0.1, cornerCut: 0, rolling: 0.7, hills: 35, dunes: 0, hillside: 26)
     ),
     grip: Grip(road: 1.5, loose: 0.7, frontBite: 14, rearBite: 20, rearGrip: 1.2, brakeSlide: 0.8, slide: 0.35, keepsTraction: true),
     steering: Steering(speed: 5, rate: 0.8, recovery: 3.5, lock: 0.8),
