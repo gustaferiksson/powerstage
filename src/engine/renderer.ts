@@ -57,7 +57,7 @@ export const createRenderer = () => {
   const context = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
   if (!context) throw new Error('WebGL2 is unavailable');
   const gl = context;
-  if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('Float render targets are unavailable');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('Float render targets are unavailable');
 
   const locate = createAttributeLocations();
   const buildProgram = createProgramFactory(gl, { locate, uploadTexture: createTextureUploader(gl) });

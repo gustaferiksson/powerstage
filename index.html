@@ -2,12 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="data:," />
     <title>Powerstage</title>
     <meta name="claude:search" content="A 3D rally driving game with three stages, a snowy forest, a sandy desert and a tarmac mountain pass. The player drives a rally car with the keyboard or a gamepad to the finish, with coloured pace notes, split times, best times, handbrake drifts and four cameras. Racing game, driving simulator." />
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2430; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2430; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
       canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
     </style>
   </head>

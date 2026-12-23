@@ -9,7 +9,7 @@ import { createRenderer } from './engine/renderer';
 import { createGhost, createRecorder, type Ghost } from './ghost';
 import { createGhostCar } from './ghost-car';
 import { createHud, type SettingId } from './hud';
-import { type Action, createInput, type Direction } from './input';
+import { type Action, createInput, type Device, type Direction } from './input';
 import { loadStage, type Stage } from './load-stage';
 import type { Controls } from './physics';
 import { createPost } from './post';
@@ -17,6 +17,7 @@ import { readBest, saveBest } from './results';
 import { createRoad, type Road } from './road';
 import { GRAPHICS, saveSetting, settings } from './settings';
 import { type Course, LENGTHS, planRoad, STAGE_IDS, STAGES, type StageId } from './stages';
+import { createTouch } from './touch';
 
 const START_Z = 20;
 const EXPOSURE = 0.68;
@@ -25,6 +26,11 @@ const CABIN_SPEED_BLUR = 0.45;
 const HIGH_PIXELS = 3840 * 2160;
 const COUNTDOWN = 5;
 const CAMERA_SETTLE = 5;
+const STRANDED_HELP: Record<Device, string> = {
+  keyboard: 'Press R to get back on the road',
+  gamepad: 'Press X to get back on the road',
+  touch: 'Pause and tap Back to road',
+};
 
 const renderer = createRenderer();
 const { canvas } = renderer;
@@ -39,7 +45,7 @@ const roads = new Map<Course, Road>();
 const session = {
   mode: 'loading' as 'loading' | 'title' | 'driving' | 'paused' | 'finished',
   view: 'chase' as CameraView,
-  hasPad: false,
+  device: 'keyboard' as Device,
   countdown: 0,
   airTime: 0,
   distance: 0,
@@ -55,12 +61,19 @@ const setMode = (mode: typeof session.mode) => {
 
 const hud = createHud({
   stages: STAGE_IDS.map((id) => ({ id, name: STAGES[id].name })),
-  onStart: () => start(),
+  onStart: () => startFromMenu(),
   onResume: () => resume(),
+  onPause: () => pause(),
+  onRecover: () => {
+    resume();
+    actions.recover();
+  },
   onSelect: (id) => selectStage(id),
   onSetting: (id) => changeSetting(id),
   onLeave: () => leave(),
 });
+
+const touch = createTouch(hud.pads);
 
 const loadedStages = new Map<Course, Stage>();
 const rig = createCarRig();
@@ -128,6 +141,15 @@ const start = () => {
   audio.beep('count');
 };
 
+const startFromMenu = async () => {
+  if (session.device === 'touch') {
+    audio.start();
+    await touch.allowTilt();
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+  }
+  start();
+};
+
 const leave = () => {
   if (session.mode !== 'paused' && session.mode !== 'finished') return;
   audio.pause();
@@ -153,7 +175,7 @@ const resume = () => {
 const showSettings = () => {
   const ghostLabel = settings.hasGhost ? 'On' : 'Off';
   const soundLabel = settings.hasSound ? 'On' : 'Off';
-  hud.showSettings({ length: settings.length, ghost: ghostLabel, graphics: settings.graphics, sound: soundLabel });
+  hud.showSettings({ length: settings.length, ghost: ghostLabel, graphics: settings.graphics, sound: soundLabel, camera: session.view });
 };
 
 const changeSetting = (id: SettingId) => {
@@ -163,6 +185,10 @@ const changeSetting = (id: SettingId) => {
     saveSetting(id);
     showSettings();
     enterStage(stage.id);
+    return;
+  }
+  if (id === 'camera') {
+    actions.camera();
     return;
   }
   if (id === 'sound') {
@@ -208,6 +234,7 @@ const actions: Record<Exclude<Action, Direction>, () => void> = {
   camera: () => {
     const current = CAMERA_VIEWS.findIndex((view) => view === session.view);
     session.view = CAMERA_VIEWS[(current + 1) % CAMERA_VIEWS.length];
+    showSettings();
   },
   ghost: () => {
     changeSetting('ghost');
@@ -220,13 +247,14 @@ const actions: Record<Exclude<Action, Direction>, () => void> = {
 };
 
 const input = createInput({
+  touch,
   isMenuOpen: () => session.mode !== 'driving',
   onAction: (action) => {
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') return hud.move(action);
     actions[action]();
   },
   onDevice: (device) => {
-    session.hasPad = device === 'gamepad';
+    session.device = device;
     hud.setDevice(device);
   },
   onDisconnect: pause,
@@ -281,7 +309,7 @@ const trackProgress = (delta: number, { arc, halfWidth }: ReturnType<Road['at']>
   const isStranded = Math.abs(state.offset) > halfWidth + 1.5 && Math.abs(state.forwardSpeed) < 2;
   session.strandedFor = isStranded ? session.strandedFor + delta : 0;
   if (session.strandedFor > 2) {
-    hud.showMessage(`Press ${session.hasPad ? 'X' : 'R'} to get back on the road`);
+    hud.showMessage(STRANDED_HELP[session.device]);
     session.strandedFor = -6;
   }
 };
@@ -308,6 +336,7 @@ const waitForGo = (delta: number, { steer, throttle }: Controls) => {
   if (left === shown) return;
   hud.showCount(left);
   audio.beep(left === 0 ? 'go' : 'count');
+  if (left === 0 && session.device === 'touch' && !touch.hasTilt()) hud.showMessage('Reload and allow motion to steer');
 };
 
 const placeGhost = () => {
@@ -374,6 +403,7 @@ const step = (delta: number) => {
     stageTime: session.stageTime,
     throttle: controls.throttle,
     brake: controls.brake,
+    steer: controls.steer,
     notes: upcoming.slice(0, 4).map((note) => ({ note, metres: note.start - arc })),
     isOffRoad,
   });
@@ -383,6 +413,7 @@ resize();
 showSettings();
 if (!options.has('autopilot')) addEventListener('blur', pause);
 addEventListener('resize', () => {
+  if (session.device === 'touch' && innerHeight > innerWidth) pause();
   resize();
   render(0);
 });

@@ -179,6 +179,8 @@ export const createAudio = (options: { isMuted: boolean }) => {
     context ??= new AudioContext();
     graph ??= createGraph(context, isMuted ? 0 : VOLUME);
     void context.resume();
+    // iOS only lets the page speak later if it first spoke from a tap.
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
   };
 
   const pause = () => {
