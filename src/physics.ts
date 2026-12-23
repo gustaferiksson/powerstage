@@ -225,7 +225,8 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
       if (depth <= 0 || contacts === 0) continue;
       const outward = Math.max(0, (endX * row.cos - endZ * row.sin) * side);
       const along = endX * row.sin + endZ * row.cos;
-      const bank = Math.min(1, depth / 0.4) * (1 - smoothstep(BANK_WIDTH - 1, BANK_WIDTH, depth));
+      const height = side > 0 ? row.leftBank : row.rightBank;
+      const bank = height * Math.min(1, depth / 0.4) * (1 - smoothstep(BANK_WIDTH - 1, BANK_WIDTH, depth));
       const push = bank * (sides.hold + outward * sides.stopping);
       const scrape = push * sides.friction * Math.max(-1, Math.min(1, along));
       const plough = bank * sides.plough + Math.min(1, depth) * sides.drag;
@@ -234,7 +235,7 @@ export const createVehicle = (road: Road, { grip: surface, steering, handbrake, 
       totalForward += forceX * sin + forceZ * cos;
       totalLeft += forceX * cos - forceZ * sin;
       yawTorque -= side * push * Math.cos(state.yaw - row.heading) * end * 0.5;
-      if (depth < BANK_WIDTH) state.impact = Math.max(state.impact, (outward - HARMLESS_TOUCH) * sides.thud);
+      if (depth < BANK_WIDTH) state.impact = Math.max(state.impact, (outward - HARMLESS_TOUCH) * sides.thud * height);
     }
 
     const kick = state.handbrake * controls.steer * HANDBRAKE_KICK * Math.min(1, speed / 12);
