@@ -268,7 +268,7 @@ export const createSpectators = (options: { grain: Texture; stage: StageId; cloc
 
   const findCrowds = (site: Site): Crowd[] => {
     const { road } = site;
-    const shows = [{ arc: 52, people: 9 }, { arc: road.finishArc - 9, people: 13 }, ...road.jumps.map(({ lip }) => ({ arc: lip + 5, people: 14 })), ...road.chicanes.map(({ gates }) => ({ arc: gates[1].arc, people: 12 }))]
+    const shows = [{ arc: 52, people: 9 }, { arc: road.finishArc - 9, people: 13 }, ...road.jumps.map(({ lip }) => ({ arc: lip + 5, people: 14 })), ...road.chicanes.map(([entry]) => ({ arc: entry.end, people: 12 }))]
       .map(({ arc, people }) => ({ z: road.zAtArc(arc), people, isShow: true }))
       .filter(({ z }) => z >= site.startZ && z < site.endZ);
     if (shows.length > 0) return shows.flatMap((show) => [-1, 1].map((side) => ({ ...show, side })));

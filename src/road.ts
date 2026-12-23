@@ -39,7 +39,7 @@ export const smoothstep = (from: number, to: number, value: number) => {
 export type RoadPlan = {
   bends: [turn: number, radius: number, straight: number][];
   jumps: [afterBend: number, run: number, height: number][];
-  chicanes: [afterBend: number, run: number, firstSide: 1 | -1][];
+  chicanes: [afterBend: number, run: number, firstTurn: 1 | -1][];
   widths: [fromBend: number, toBend: number, halfWidth: number][];
   relief: { climb: number; bank: number; rolling: number; hills: number; dunes: number };
 };
@@ -47,10 +47,7 @@ export type RoadPlan = {
 type Bend = { start: number; end: number; middle: number; sign: number; radius: number };
 type Jump = { lip: number; height: number; ramp: number; landing: number };
 
-type Chicane = { gates: { arc: number; side: number }[] };
-
-const GATE_SPACING = 24;
-const LINE_OFFSET = 2.7;
+const CHICANE = { degrees: 40, radius: 18, gap: 2 };
 const LIP_ROUNDING = [-1.2, -0.6, 0, 0.6, 1.2];
 
 const liftAt = (arc: number, jumps: Jump[]) => {
@@ -66,18 +63,20 @@ const liftAt = (arc: number, jumps: Jump[]) => {
   return lift / LIP_ROUNDING.length;
 };
 
-const widthAt = (arc: number, { bends, widths }: { bends: Bend[]; widths: RoadPlan['widths'] }) => {
+const widthAt = (arc: number, { bends, chicanes, widths }: { bends: Bend[]; chicanes: Bend[][]; widths: RoadPlan['widths'] }) => {
+  const turns = [...bends, ...chicanes.flat()];
   const within = (start: number, end: number) => smoothstep(start - WIDTH_FADE, start, arc) * smoothstep(end + WIDTH_FADE, end, arc);
   const section = widths.reduce((sum, [from, to, halfWidth]) => sum + (halfWidth - ROAD_HALF_WIDTH) * within(bends[from].middle, bends[to].middle), 0);
-  const corner = Math.max(...bends.map(({ start, end, radius }) => (0.5 + 0.6 * smoothstep(50, 20, radius)) * within(start, end)));
-  const tightness = Math.max(...bends.map(({ start, end, radius }) => smoothstep(50, 25, radius) * within(start, end)));
+  const corner = Math.max(...turns.map(({ start, end, radius }) => (0.5 + 0.6 * smoothstep(50, 20, radius)) * within(start, end)));
+  const tightness = Math.max(...turns.map(({ start, end, radius }) => smoothstep(50, 25, radius) * within(start, end)));
   const narrowing = Math.min(0, section) * (1 - tightness);
   return Math.max(NARROWEST, Math.min(WIDEST, ROAD_HALF_WIDTH + Math.max(0, section) + narrowing + corner * (1 + 0.8 * narrowing)));
 };
 
-const traceRoad = (plan: RoadPlan['bends']) => {
+const traceRoad = ({ bends: plan, chicanes: chicanePlan }: RoadPlan) => {
   const table = { x: [0], heading: [0], curvature: [0], arc: [-LEAD] };
   const bends: Bend[] = [];
+  const chicanes: Bend[][] = [];
   const pen = { x: 0, z: -LEAD, heading: 0, arc: -LEAD };
 
   const walk = (length: number, curvatureAt: (along: number) => number) => {
@@ -113,14 +112,25 @@ const traceRoad = (plan: RoadPlan['bends']) => {
   walk(LEAD + LEAD_IN, () => 0);
   for (const [degrees, radius, straight] of plan) {
     bends.push(turn(degrees, radius));
-    walk(straight, () => 0);
+    const chicane = chicanePlan.find(([afterBend]) => afterBend === bends.length - 1);
+    if (!chicane) {
+      walk(straight, () => 0);
+      continue;
+    }
+    const [, run, firstTurn] = chicane;
+    const from = pen.arc;
+    walk(run, () => 0);
+    const entry = turn(firstTurn * CHICANE.degrees, CHICANE.radius);
+    walk(CHICANE.gap, () => 0);
+    chicanes.push([entry, turn(-firstTurn * CHICANE.degrees, CHICANE.radius)]);
+    walk(straight - (pen.arc - from), () => 0);
   }
   walk(FINISH_STRAIGHT, () => 0);
   const finishArc = pen.arc;
   walk(60, () => 0);
   if (Math.abs(pen.heading) > 0.01) turn((-pen.heading * 180) / Math.PI, 90);
   walk(RUN_OFF, () => 0);
-  return { table, bends, finishArc };
+  return { table, bends, chicanes, finishArc };
 };
 
 const findNearest = (table: { x: number[] }) => {
@@ -156,18 +166,16 @@ const findNearest = (table: { x: number[] }) => {
   };
 };
 
-export const createRoad = ({ bends: plan, jumps: jumpPlan, chicanes: chicanePlan, widths, relief }: RoadPlan) => {
-  const { table, bends, finishArc } = traceRoad(plan);
-  const jumps = jumpPlan.map(([afterBend, run, height]): Jump => ({
+export const createRoad = (plan: RoadPlan) => {
+  const { widths, relief } = plan;
+  const { table, bends, chicanes, finishArc } = traceRoad(plan);
+  const jumps = plan.jumps.map(([afterBend, run, height]): Jump => ({
     lip: bends[afterBend].end + run,
     height,
     ramp: 10 + 10 * height,
     landing: 16 + 14 * height,
   }));
-  const chicanes = chicanePlan.map(([afterBend, run, firstSide]): Chicane => ({
-    gates: [firstSide, -firstSide, firstSide].map((side, gate) => ({ arc: bends[afterBend].end + run + gate * GATE_SPACING, side })),
-  }));
-  const halfWidths = table.arc.map((arc) => widthAt(arc, { bends, widths }));
+  const halfWidths = table.arc.map((arc) => widthAt(arc, { bends, chicanes, widths }));
   const nearestZ = findNearest(table);
   const last = table.x.length - 2;
   const elevations = table.arc.map(
@@ -249,17 +257,12 @@ export const createRoad = ({ bends: plan, jumps: jumpPlan, chicanes: chicanePlan
     return { row, x: row.x + offset * row.cos, z: row.z - offset * row.sin };
   };
 
-  const lineAt = (arc: number) => {
-    const gates = chicanes.find((chicane) => Math.abs(arc - chicane.gates[1].arc) < GATE_SPACING * 2)?.gates ?? [];
-    return gates.reduce((offset, gate) => offset - gate.side * LINE_OFFSET * smoothstep(GATE_SPACING, 0, Math.abs(arc - gate.arc)), 0);
-  };
-
   const isOpenGround = ({ row: { arc }, distance }: ReturnType<typeof locate>) => {
     if (distance > OPEN_GROUND) return false;
-    return Math.abs(arc - 10) < 50 || Math.abs(arc - finishArc) < 45 || jumps.some(({ lip }) => arc > lip - 22 && arc < lip + 34) || chicanes.some(({ gates }) => Math.abs(arc - gates[1].arc) < 32);
+    return Math.abs(arc - 10) < 50 || Math.abs(arc - finishArc) < 45 || jumps.some(({ lip }) => arc > lip - 22 && arc < lip + 34) || chicanes.some(([entry, exit]) => arc > entry.start - 15 && arc < exit.end + 10);
   };
 
-  return { at, zAtArc, locate, heightFrom, heightAt, place, lineAt, isOpenGround, bends, jumps, chicanes, finishArc };
+  return { at, zAtArc, locate, heightFrom, heightAt, place, isOpenGround, bends, jumps, chicanes, finishArc };
 };
 
 export type Road = ReturnType<typeof createRoad>;

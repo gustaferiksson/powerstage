@@ -4,17 +4,14 @@ import type { Road } from './road';
 export const driveAlongRoad = (road: Road, state: VehicleState): Controls => {
   const speed = Math.max(0, state.forwardSpeed);
   const { row } = road.locate(state.x, state.z);
-  const targetArc = row.arc + 5.5 + speed * 0.38;
-  const target = road.place(targetArc, road.lineAt(targetArc));
+  const target = road.place(row.arc + 5.5 + speed * 0.38, 0);
   const bearing = Math.atan2(target.x - state.x, target.z - state.z);
   const error = Math.atan2(Math.sin(bearing - state.yaw), Math.cos(bearing - state.yaw));
 
   let safeSpeed = 42;
   for (let distance = 0; distance < 130; distance += 5) {
     const [before, here, after, landing, exit] = [-5, 0, 5, 20, 35].map((offset) => road.at(road.zAtArc(row.arc + distance + offset)));
-    const arc = row.arc + distance;
-    const weave = (road.lineAt(arc + 5) - 2 * road.lineAt(arc) + road.lineAt(arc - 5)) / 25;
-    const curvature = Math.abs(here.curvature + weave);
+    const curvature = Math.abs(here.curvature);
     const brow = Math.max(0, 2 * here.elevation - before.elevation - after.elevation) / 25;
     const turning = Math.min(1, Math.max(curvature, Math.abs(landing.curvature), Math.abs(exit.curvature)) / 0.01);
     const cornerSpeed = Math.sqrt(6 / Math.max(curvature + (8 / GRAVITY) * brow * turning, 0.001));

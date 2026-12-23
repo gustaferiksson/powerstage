@@ -111,7 +111,7 @@ export const createRoadsideChunk = (road: Road, index: number) => {
     group.add(board, post);
   };
 
-  for (const { start, middle, sign, radius } of road.bends) {
+  for (const { start, middle, sign, radius } of [...road.bends, ...road.chicanes.flat()]) {
     if (radius > SHARP_RADIUS || middle < firstArc || middle >= endArc) continue;
     const material = sign > 0 ? chevrons.left : chevrons.right;
     for (const step of [-1, 0, 1]) {

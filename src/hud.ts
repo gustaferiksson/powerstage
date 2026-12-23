@@ -134,8 +134,9 @@ const noteIcon = ({ kind, severity }: PaceNote) => {
     return '<svg viewBox="0 0 100 100" aria-label="jump"><path class="hud-head" d="M4 90 V80 L44 58 V90 Z"/><path class="hud-stroke" d="M28 46 C42 20 62 16 78 38"/><path class="hud-head" d="M92 58 L64 46 L86 28 Z"/></svg>';
   }
 
-  if (kind === 'chicane') {
-    return '<svg viewBox="0 0 100 100" aria-label="chicane"><path class="hud-stroke" d="M34 94 V76 C34 56 66 60 66 42 V32"/><path class="hud-head" d="M66 6 L82 32 H50 Z"/><path class="hud-head" d="M6 50 H36 V62 H6 Z M62 66 H94 V78 H62 Z"/></svg>';
+  if (kind === 'chicane-left' || kind === 'chicane-right') {
+    const mirror = kind === 'chicane-right' ? 'transform="matrix(-1 0 0 1 100 0)"' : '';
+    return `<svg viewBox="0 0 100 100" aria-label="chicane"><g ${mirror}><path class="hud-stroke" d="M72 94 V78 C72 54 28 62 28 38 V32"/><path class="hud-head" d="M28 4 L46 32 H10 Z"/></g></svg>`;
   }
 
   const angle = ((BEND_DEGREES[Math.round(severity)] ?? 75) * Math.PI) / 180;
@@ -373,7 +374,7 @@ export const createHud = (options: HudOptions) => {
         const { note } = entry;
         slot.icon.innerHTML = noteIcon(note);
         const isWord = note.severity === 0;
-        slot.severity.textContent = isWord ? note.kind : String(note.severity);
+        slot.severity.textContent = isWord ? note.kind.split('-')[0] : String(note.severity);
         slot.severity.classList.toggle('is-word', isWord);
         slot.long.hidden = !note.isLong;
         slot.element.dataset.severity = String(note.severity);

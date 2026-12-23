@@ -3,7 +3,7 @@ import type { PaceNote } from './pacenotes';
 export type AudioFrame = { rpm: number; throttle: number; speed: number; slip: number; impact: number; isAirborne: boolean; isOffRoad: boolean };
 
 const SEVERITY_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
-const CALLS: Partial<Record<PaceNote['kind'], string>> = { crest: 'over crest', jump: 'jump', chicane: 'chicane' };
+const CALLS: Partial<Record<PaceNote['kind'], string>> = { crest: 'over crest', jump: 'jump', 'chicane-left': 'chicane left', 'chicane-right': 'chicane right' };
 const BEEPS = { count: { frequency: 520, seconds: 0.16 }, go: { frequency: 1040, seconds: 0.7 } };
 const VOLUME = 0.6;
 const DUCKING = 0.5;

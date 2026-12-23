@@ -24,7 +24,7 @@ export const createScenery = async (road: Road, stage: StageId, clock: Clock) =>
   const grain = paintRoughGrain();
   const cottages = stage === 'snow' ? createCottages(grain) : null;
   const spectators = createSpectators({ grain, stage, clock });
-  const barriers = createBarriers(stage);
+  const barriers = stage === 'sand' ? createBarriers() : null;
   const herd = createHerd(stage, clock);
   const paddock = createPaddock(grain, clock);
   const smoke = createSmoke(clock);
@@ -40,7 +40,7 @@ export const createScenery = async (road: Road, stage: StageId, clock: Clock) =>
     const crowd = spectators.gather(site, colliders);
     const life = [
       ...(crowd?.objects ?? []),
-      barriers.stack(site, colliders),
+      ...(barriers ? [barriers.stack(site, colliders)] : []),
       herd.graze(site, colliders),
       ...paddock.pitch(site, colliders),
       smoke.rise(site, cottage?.chimney ?? null),
