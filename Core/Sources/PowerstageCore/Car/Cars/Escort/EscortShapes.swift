@@ -3,6 +3,14 @@ import Foundation
 let ESCORT_ART = (plate: SIMD2(0.0, 0.08), badge: SIMD2(0.5, 0.08))
 let ESCORT_MIRROR = Vector3(0.845, 0.985, 0.36)
 
+/// Half a spoke of the four-spoke rim from the hub outwards, and the raised edge along it.
+private let SPOKE_EDGE: Outline = range(0.04, 0.186, 9).map { y in
+  let bend = (y - 0.112) / 0.08
+  return [0.036 + (bend > 0 ? 0.045 * pow(bend, 2.4) : 0.014 * bend * bend), y]
+}
+let ESCORT_SPOKE: Outline = SPOKE_EDGE + [[0.05, 0.195], [0.025, 0.2]]
+let ESCORT_RIB: Outline = SPOKE_EDGE.dropFirst(2).map { $0 - SIMD2(0.003, 0) } + SPOKE_EDGE.dropFirst(2).reversed().map { $0 - SIMD2(0.012, 0) }
+
 func escortRounded(_ outline: Outline, _ radius: Double) -> Outline {
   outline.indices.flatMap { index -> Outline in
     let (before, corner, after) = (outline[(index + outline.count - 1) % outline.count], outline[index], outline[(index + 1) % outline.count])
@@ -81,7 +89,7 @@ func createEscortPaintedParts() -> Geometry {
   let oval = range(0, .pi * 2, 32).dropLast().map { SIMD2(ESCORT_ART.badge.x + cos($0) * 0.066, ESCORT_ART.badge.y + sin($0) * 0.028) }
   let art = ESCORT_ART.plate
   let plate = box(art.x - 0.262, art.y - 0.057, art.x + 0.262, art.y + 0.057)
-  let badge = ESCORT_SHEET.project(createPlate(oval, depth: 0.012, bevel: 0.003)) { _ in .front }.translate(-ESCORT_ART.badge.x, 0.664 - ESCORT_ART.badge.y, 1.762)
+  let badge = ESCORT_SHEET.project(createPlate(oval, depth: 0.012, bevel: 0.003)) { _ in .front }.translate(-ESCORT_ART.badge.x, 0.664 - ESCORT_ART.badge.y, 1.741)
   let front = ESCORT_SHEET.project(createPlate(plate, depth: 0.008, bevel: 0.002)) { _ in .front }.translate(-art.x, 0.52 - art.y, 1.768)
   let rear = ESCORT_SHEET.project(createPlate(plate, depth: 0.008, bevel: 0.002)) { _ in .rear }.translate(-art.x, 0.626 - art.y, -2.133)
 

@@ -50,6 +50,7 @@ private extension LiveryBrush {
     for side in SIDES {
       fill(BLUE, box(side * 0.3, -2.2, side * 0.47, 1.8))
       fill(RED, box(side * 0.225, -2.2, side * 0.285, 1.8))
+      fill(BLACK, box(side * 0.57, -1.5, side * 0.672, 0.5))
       line(SEAM, [[side * 0.675, 1.76], [side * 0.655, 0.66]], width: 0.006)
       line(SEAM, [[side * 0.62, -1.6], [side * 0.65, -2.08]], width: 0.006)
       fill("#25272b", circle([side * 0.55, 1.62], 0.017))
@@ -57,7 +58,14 @@ private extension LiveryBrush {
     }
     line(SEAM, [[-0.655, 0.66], [0.655, 0.66]], width: 0.006)
     fill(BLACK, box(-0.4, 0.585, 0.4, 0.635))
-    write("BRANTVIK", at: [0, 1.4], size: 0.095, color: BLACK, font: .avenirCondensedBold)
+    // Stretched along the bonnet, which is always seen at a slant.
+    let place = sheet.pixel(.top, Vector3(0, 0, 1.24))
+    canvas.save()
+    canvas.transform(1, 0, 0, 2.6, place.x, place.y)
+    canvas.setFont(.helveticaBold, 0.115 * sheet.scale)
+    canvas.fillStyle = Canvas.Style(stringLiteral: BLACK)
+    canvas.fillText("VOLTIX", 0, 0)
+    canvas.restore()
     fill("#f4f4f2", box(-0.2, -0.62, 0.2, -0.2))
     write("8", at: [0, -0.41], size: 0.36, color: BLACK, font: .helveticaBold)
   }
@@ -76,7 +84,8 @@ private extension LiveryBrush {
       fill(BLUE, box(side * 0.698, 0.575, side * 0.9, 0.74))
       fill(RED, box(side * 0.698, 0.49, side * 0.9, 0.56))
     }
-    fill(BLACK, escortRounded(box(-0.672, 0.562, 0.672, 0.774), 0.03))
+    fill(BLACK, escortRounded(box(-0.672, 0.562, 0.672, 0.784), 0.03))
+    cut(escortRounded(box(-0.666, 0.568, 0.666, 0.768), 0.026))
     fill("#050506", escortRounded(box(-0.36, 0.385, 0.36, 0.445), 0.012))
     write("FJELL OIL", at: [0, 0.33], size: 0.07, color: BLUE)
     for side in SIDES { write("VOLTIX", at: [side * 0.54, 0.345], size: 0.05, color: RED) }

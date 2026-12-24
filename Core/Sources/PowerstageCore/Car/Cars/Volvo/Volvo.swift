@@ -39,9 +39,12 @@ func buildVolvo() -> CarBody {
     paint: paint, meshes: [shell, windows] + lamps.meshes + createVolvoFittings() + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
-      rimRadius: 0.208, width: 0.215, spokes: 16,
-      spoke: [[-0.0075, 0.05], [0.0075, 0.05], [0.0055, 0.13], [0.0065, 0.212], [-0.0065, 0.212], [-0.0055, 0.13]],
-      spokeFace: (0.08, 0.016), crossing: 0.24,
+      rimRadius: 0.208, width: 0.215, spokes: 20,
+      spoke: [[-0.0045, 0.04], [0.0045, 0.04], [0.0045, 0.13], [0.0055, 0.19], [-0.0055, 0.19], [-0.0045, 0.13]],
+      spokeFace: (0.074, 0.013), dish: 0.018, crossing: 0.21,
+      barrel: [[0.222, 0.128], [0.228, 0.12], [0.217, 0.113], [0.194, 0.084], [0.185, 0.082], [0.184, 0.06], [0.184, -0.11], [0.222, -0.128]],
+      hub: [[0, 0.079], [0.021, 0.078], [0.025, 0.072], [0.043, 0.07], [0.048, 0.06], [0.048, -0.05]],
+      lip: (0xe4e7ea, 4), bolts: [(20, 0.1895, 0.083, 0.0032)], brake: (-0.004, 0.05),
       color: 0xc9a046, roughness: 0.34, metalness: 0.55, caliper: 0x17181a, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * VOLVO_MIRROR.x, VOLVO_MIRROR.y, VOLVO_MIRROR.z - 0.002) }, mirrorSize: [0.158, 0.094], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

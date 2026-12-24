@@ -1,7 +1,7 @@
 import Foundation
 
 private func buildGrille() -> [Geometry] {
-  let profile: Outline = [[-0.012, -0.004], [-0.01, 0.016], [0.004, 0.018], [0.01, -0.004]]
+  let profile: Outline = [[-0.012, -0.06], [-0.012, -0.004], [-0.01, 0.016], [0.004, 0.018], [0.01, -0.004]]
   let edge = escortRounded(box(-0.672, 0.562, 0.672, 0.774), 0.03)
   let frame = (edge + [edge[0]]).enumerated().map { index, point -> [Vector3] in
     let along = edge[(index + 1) % edge.count] - edge[(index + edge.count - 1) % edge.count]
@@ -13,12 +13,13 @@ private func buildGrille() -> [Geometry] {
     }
   }
   let slats = range(0.588, 0.75, 8).map { y -> Geometry in
-    let rows = [(0.0045, 0.0), (0.0015, 0.011), (-0.0045, 0.0)].map { up, out in
+    let rows = [(0.004, -0.04), (0.0035, -0.016), (0, -0.012), (-0.0035, -0.016), (-0.004, -0.04)].map { up, out in
       range(-0.66, 0.66, 14).map { x in ESCORT_BODY.front(x, y) + Vector3(0, up, out) }
     }
     return createGrid(rows.map { $0.reversed() })
   }
-  return [creaseNormals(createGrid(frame), 0.5)] + slats
+  let back = [0.77, 0.566].map { y in range(0.668, -0.668, 14).map { x in ESCORT_BODY.front(x, y) - Vector3(0, 0, 0.058) } }
+  return [creaseNormals(createGrid(frame), 0.5), createGrid(back)] + slats
 }
 
 /// Ducktail on the boot lid, highest at its trailing edge.
@@ -63,7 +64,7 @@ private func buildBlack() -> [Geometry] {
   let bezels = ESCORT_LAMPS.flatMap { lamp in
     SIDES.map { side in
       let middle = ESCORT_BODY.front(side * lamp.x, lamp.y)
-      return createRoundBezel(radius: lamp.radius, width: 0.011, depth: 0.045).translate(middle.x, middle.y, middle.z + 0.024)
+      return createRoundBezel(radius: lamp.radius, width: 0.011, depth: 0.082).translate(middle.x, middle.y, middle.z + 0.024)
     }
   }
   let wipers = [0.5, -0.05].map { x -> Geometry in

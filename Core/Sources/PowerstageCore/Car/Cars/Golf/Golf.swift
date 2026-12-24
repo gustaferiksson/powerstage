@@ -41,6 +41,10 @@ func buildGolf() -> CarBody {
     wheels: WheelLook(
       rimRadius: 0.194, width: 0.205, spokes: 14,
       spoke: [[-0.014, 0.05], [0.014, 0.05], [0.0095, 0.13], [0.0125, 0.212], [-0.0125, 0.212], [-0.0095, 0.13]],
+      spokeFace: (0.092, 0.022), dish: 0.034,
+      barrel: [[0.222, 0.128], [0.228, 0.118], [0.216, 0.112], [0.206, 0.09], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]],
+      hub: [[0, 0.09], [0.024, 0.089], [0.029, 0.083], [0.05, 0.081], [0.056, 0.072], [0.056, -0.05]],
+      lip: (0xd4d8dc, 4), brake: (-0.006, 0.045),
       color: 0xd4d6d8, roughness: 0.38, metalness: 0.25, caliper: 0x2a2c30, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * 0.905, 0.985, 0.536) }, mirrorSize: [0.112, 0.064], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

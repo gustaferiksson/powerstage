@@ -41,7 +41,11 @@ func buildEscort() -> CarBody {
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
       rimRadius: 0.176, width: 0.232, spokes: 4,
-      spoke: [[-0.034, 0.03], [0.034, 0.03], [0.046, 0.085], [0.05, 0.12], [0.05, 0.16], [0.07, 0.2], [0.03, 0.212], [-0.03, 0.212], [-0.07, 0.2], [-0.05, 0.12], [-0.046, 0.085]],
-      spokeFace: (0.084, 0.022), color: 0xb9bdc2, roughness: 0.32, metalness: 0.6, caliper: 0x24262a, lettering: ["", ""]),
+      spoke: ESCORT_SPOKE + mirror(ESCORT_SPOKE).reversed(),
+      spokeFace: (0.06, 0.028), dish: 0.03, ribs: [ESCORT_RIB, mirror(ESCORT_RIB).reversed()],
+      barrel: [[0.222, 0.128], [0.228, 0.118], [0.215, 0.111], [0.206, 0.085], [0.203, 0.082], [0.189, 0.081], [0.185, 0.072], [0.186, 0.05], [0.198, 0.03], [0.196, -0.11], [0.222, -0.128]],
+      hub: [[0, 0.076], [0.018, 0.074], [0.022, 0.06], [0.066, 0.058], [0.072, 0.048], [0.072, -0.05]],
+      lip: (0xd9dde1, 4), bolts: [(4, 0.044, 0.062, 0.0095)], brake: (-0.008, 0.045),
+      color: 0x9fa4aa, roughness: 0.36, metalness: 0.5, caliper: 0x24262a, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * ESCORT_MIRROR.x, ESCORT_MIRROR.y, ESCORT_MIRROR.z - 0.001) }, mirrorSize: [0.13, 0.076], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

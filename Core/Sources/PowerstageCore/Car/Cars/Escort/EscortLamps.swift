@@ -24,12 +24,15 @@ private func paintTailLamp() -> (map: Texture, glow: Texture) {
 
 func createEscortLamps() -> (meshes: [Mesh], brakeLight: StandardMaterial) {
   let (round, tail) = (paintRoundLamp(), paintTailLamp())
-  let front = StandardMaterial {
-    shineLikeGlass($0)
-    $0.map = round.map
-    $0.emissive = Color(hex: 0xfff1d6)
-    $0.emissiveMap = round.glow
-    $0.emissiveIntensity = 1.2
+  let fronts = [(0xffffff, Float(1.2)), (0xb4bac0, 0.45)].map { tint, glow in
+    StandardMaterial {
+      shineLikeGlass($0)
+      $0.color = Color(hex: tint)
+      $0.map = round.map
+      $0.emissive = Color(hex: 0xfff1d6)
+      $0.emissiveMap = round.glow
+      $0.emissiveIntensity = glow
+    }
   }
   let brakeLight = StandardMaterial {
     shineLikeGlass($0)
@@ -37,14 +40,14 @@ func createEscortLamps() -> (meshes: [Mesh], brakeLight: StandardMaterial) {
     $0.emissive = Color(hex: 0xff1408)
     $0.emissiveMap = tail.glow
   }
-  let lenses = ESCORT_LAMPS.flatMap { lamp in
-    SIDES.map { side in
+  let lenses = zip(ESCORT_LAMPS, fronts).map { lamp, material in
+    Mesh(mergeGeometries(SIDES.map { side in
       let middle = ESCORT_BODY.front(side * lamp.x, lamp.y)
       return createRoundLens(radius: lamp.radius, bulge: 0.016).translate(middle.x, middle.y, middle.z + 0.024)
-    }
+    }), material)
   }
   let (across, up) = (range(0, 1, 20), range(0, 1, 6))
   let rows = up.map { v in across.map { ESCORT_BODY.rear(TAIL.outer - $0 * (TAIL.outer - TAIL.inner), TAIL.bottom + v * TAIL.height) } }
   let rear = buildLens(rows, uv: up.map { v in across.map { SIMD2(1 - $0, v) } }, lift: 0.012)
-  return ([Mesh(mergeGeometries(lenses), front), Mesh(rear, brakeLight)], brakeLight)
+  return (lenses + [Mesh(rear, brakeLight)], brakeLight)
 }
