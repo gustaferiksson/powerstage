@@ -57,15 +57,24 @@ public final class Game {
   private var stateBeforeReplay: VehicleState?
 
   /// Tests need no controller, skip the countdown and must bring their own results, so that they never beat the player's.
-  public init(renderer: Renderer, hud: Hud, aspect: Double, settings: Settings, results: Results, car: CarId? = nil, isTest: Bool, hasSoundAndRumble: Bool = false) {
+  public init(renderer: Renderer, hud: Hud, aspect: Double, settings: Settings, results: Results, car: CarId? = nil, isTest: Bool, hasSoundAndRumble: Bool = false, store: CareerStore? = nil) {
     (self.renderer, self.hud, self.aspect, self.settings, self.results, self.isTest) = (renderer, hud, aspect, settings, results, isTest)
     audio = hasSoundAndRumble ? GameAudio(isMuted: !settings.hasSound) : nil
     rumble = hasSoundAndRumble ? PadRumble() : nil
-    career = Career(defaults: settings.defaults)
+    career = Career(defaults: settings.defaults, store: store)
     wantedCar = car ?? settings.car
     model = CarModel(wantedCar)
     hud.career = career
     if let car { settings.car = car }
+  }
+
+  public func syncCareer() -> Bool {
+    guard hud.mode == .title, hud.screen != .report, career.progress == nil, !isSwapping else { return false }
+    if career.sync() {
+      if !freeCars.contains(settings.car) { settings.car = career.selected.setup.car }
+      if hud.screen == .title { openTitle() } else { openCareer() }
+    }
+    return true
   }
 
   public var arc: Double {

@@ -73,7 +73,11 @@ final class Post {
 
   /// Keeps the targets of earlier sizes, so that going back and forth between a few sizes is free.
   func resize(width: Int, height: Int) throws {
-    let targets = try known[height] ?? makeTargets(width: width, height: height)
+    if let cached = known[height], cached.resolved.width == width {
+      targets = cached
+      return
+    }
+    let targets = try makeTargets(width: width, height: height)
     known[height] = targets
     self.targets = targets
   }

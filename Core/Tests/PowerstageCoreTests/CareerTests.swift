@@ -1,14 +1,25 @@
 import XCTest
 @testable import PowerstageCore
 
+extension UserDefaults: CareerStore {}
+
 final class CareerTests: XCTestCase {
+  private let key = "powerstage.career"
+  private var cloud: UserDefaults!
+  private var second: UserDefaults!
   private var defaults: UserDefaults!
   /// A path keeps the file out of the preferences folder.
   private let suite = FileManager.default.temporaryDirectory.appendingPathComponent("powerstage.career.\(UUID().uuidString)").path
 
-  override func setUp() { defaults = UserDefaults(suiteName: suite) }
+  override func setUp() {
+    defaults = UserDefaults(suiteName: suite)
+    cloud = UserDefaults(suiteName: suite + ".cloud")
+    second = UserDefaults(suiteName: suite + ".second")
+  }
 
   override func tearDown() {
+    cloud.removePersistentDomain(forName: suite + ".cloud")
+    second.removePersistentDomain(forName: suite + ".second")
     defaults.removePersistentDomain(forName: suite)
     try? FileManager.default.removeItem(atPath: suite + ".plist")
   }
@@ -23,6 +34,90 @@ final class CareerTests: XCTestCase {
       report = career.finishStage(seconds: expectedSeconds(start.course, start.car) * share, damage: damage)
     }
     return report?.rally
+  }
+
+  func testFirstLaunchAndTakeover() {
+    let local = Career(defaults: defaults, store: cloud)
+    XCTAssertNil(cloud.data(forKey: key))
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    XCTAssertEqual(other.cars, local.cars)
+    other.upgrade(.clutch)
+    XCTAssertTrue(local.sync())
+    XCTAssertEqual(local.money, other.money)
+    XCTAssertEqual(defaults.data(forKey: key), cloud.data(forKey: key))
+    XCTAssertFalse(local.sync())
+  }
+
+  func testOfflineConflictKeepsFinishedRallyAndBacksUpLoser() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    driveRally(other, share: 1)
+    local.enterRally()
+    XCTAssertFalse(local.sync())
+    XCTAssertNotNil(local.progress)
+    _ = local.retireRally()
+    for _ in 0..<12 { local.select(.golf) }
+    let losing = defaults.data(forKey: key)
+    XCTAssertTrue(local.sync())
+    XCTAssertEqual(local.money, other.money)
+    XCTAssertEqual(defaults.data(forKey: key + ".backup"), losing)
+    XCTAssertTrue(other.sync())
+    XCTAssertNil(second.data(forKey: key + ".backup"))
+  }
+
+  func testLocalWinnerRepublishesAfterOfflinePlay() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    other.upgrade(.clutch)
+    let losing = cloud.data(forKey: key)
+    driveRally(local, share: 1)
+    XCTAssertFalse(local.sync())
+    XCTAssertEqual(defaults.data(forKey: key + ".backup"), losing)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.money, local.money)
+    XCTAssertEqual(other.cars, local.cars)
+  }
+
+  func testConflictCountsUnfittedParts() {
+    let local = Career(defaults: defaults, store: cloud)
+    driveRally(local, share: 1, damage: CarDamage(engine: 0.1))
+    let other = Career(defaults: second, store: cloud)
+    local.upgrade(.tyres)
+    local.fit(.tyres, level: 0)
+    other.repair(.engine)
+    let losing = second.data(forKey: key)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.boughtLevel(of: .tyres), 1)
+    XCTAssertEqual(second.data(forKey: key + ".backup"), losing)
+  }
+
+  func testCorruptCloudKeepsOfflineSave() {
+    let offline = Career(defaults: defaults)
+    offline.upgrade(.clutch)
+    cloud.set(Data("broken".utf8), forKey: key)
+    let local = Career(defaults: defaults, store: cloud)
+    XCTAssertEqual(local.cars, offline.cars)
+    local.upgrade(.tyres)
+    XCTAssertEqual(Career(defaults: defaults).cars, local.cars)
+    XCTAssertEqual(defaults.data(forKey: key + ".unreadCloud"), Data("broken".utf8))
+    XCTAssertEqual(Career(defaults: second, store: cloud).cars, local.cars)
+    let future = Data(#"{"version":99}"#.utf8)
+    cloud.set(future, forKey: key)
+    local.upgrade(.exhaust)
+    XCTAssertEqual(cloud.data(forKey: key), future)
+  }
+
+  func testLegacySaveWithoutRevision() throws {
+    let local = Career(defaults: defaults)
+    local.upgrade(.clutch)
+    var save = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: key))) as? [String: Any])
+    save.removeValue(forKey: "revision")
+    defaults.set(try JSONSerialization.data(withJSONObject: save), forKey: key)
+    XCTAssertEqual(Career(defaults: defaults, store: cloud).cars, local.cars)
+    XCTAssertEqual(Career(defaults: second, store: cloud).cars, local.cars)
   }
 
   func testRallyFromStartToFinish() throws {

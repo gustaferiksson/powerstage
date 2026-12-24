@@ -49,6 +49,19 @@ public struct HudView: View {
   public init(hud: Hud) { self.hud = hud }
 
   public var body: some View {
+    #if os(tvOS)
+    content
+    #else
+    GeometryReader { area in
+      let scale = max(0.01, min(area.size.width / 1600, area.size.height / 900))
+      content
+        .frame(width: area.size.width / scale, height: area.size.height / scale)
+        .scaleEffect(scale, anchor: .topLeading)
+    }
+    #endif
+  }
+
+  private var content: some View {
     ZStack {
       Color(red: 11 / 255, green: 20 / 255, blue: 34 / 255).opacity(hud.cut).ignoresSafeArea()
       if hud.mode == .driving || hud.mode == .paused { DriveScreen(hud: hud) }

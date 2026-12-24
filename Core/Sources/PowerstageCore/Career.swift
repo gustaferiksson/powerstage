@@ -51,6 +51,7 @@ struct CareerState: Codable, Equatable {
   var unlockedSeason = 1
   /// The next rally of the season, as many as there are when the season is over.
   var rally = 0
+  var finished: Int?
   /// Championship points, the player first and then RIVALS.
   var points = [Int](repeating: 0, count: RIVALS.count + 1)
   var progress: RallyProgress?
@@ -58,15 +59,59 @@ struct CareerState: Codable, Equatable {
 
   var isSound: Bool {
     let times = progress?.times ?? []
+    guard season > 0, unlockedSeason > 0, (0...Int.max / 2).contains(money),
+      (0...Int.max / 2).contains(finished ?? 0), points.allSatisfy({ (0...Int.max / 2).contains($0) }),
+      Set(cars.map(\.setup.car)).count == cars.count else { return false }
+    if let progress, progress.car != selected || !(0...Int.max / 2).contains(progress.attempts) { return false }
+    for car in cars {
+      guard car.bought.values.allSatisfy({ (0...Component.maxLevel).contains($0) }),
+        car.setup.levels.allSatisfy({ (0...(car.bought[$0.key] ?? 0)).contains($0.value) }),
+        DamagePart.allCases.allSatisfy({ (0...1).contains(car.damage[keyPath: $0.field]) }) else { return false }
+    }
     return Season.all.indices.contains(season - 1) && Season.all.indices.contains(unlockedSeason - 1) && (0...Season.all[season - 1].rallies.count).contains(rally)
       && points.count == RIVALS.count + 1 && money >= 0 && cars.contains { $0.setup.car == selected }
       && (progress == nil || rally < Season.all[season - 1].rallies.count && times.count < Season.all[season - 1].rallies[rally].courses.count && times.allSatisfy { $0.isFinite && $0 > 0 })
   }
 }
 
+public protocol CareerStore: AnyObject {
+  func data(forKey key: String) -> Data?
+  func set(_ value: Any?, forKey key: String)
+}
+
+extension NSUbiquitousKeyValueStore: CareerStore {}
+
+private struct Revision: Codable {
+  let device: String
+  let counter: Int
+  let seen: [String: Int]
+}
+
 private struct Save: Codable {
   let version: Int
   let state: CareerState
+  let revision: Revision?
+
+  static func read(_ data: Data) -> Save? {
+    guard let save = try? JSONDecoder().decode(Save.self, from: data),
+      save.version == VERSION, save.state.isSound else { return nil }
+    if let revision = save.revision {
+      guard !revision.device.isEmpty, (1...Int.max / 2).contains(revision.counter),
+        revision.seen[revision.device] == revision.counter,
+        revision.seen.values.allSatisfy({ (1...revision.counter).contains($0) }) else { return nil }
+    }
+    return save
+  }
+
+  var rank: (Int, Int, Int, String) {
+    var value = state.money
+    for car in state.cars {
+      for (part, levels) in car.bought {
+        for level in 0..<levels { value += part.price(after: level, for: car.setup.car) ?? 0 }
+      }
+    }
+    return (state.finished ?? state.rally, value, revision?.counter ?? 0, revision?.device ?? String(state.seed))
+  }
 }
 
 public struct StandingRow: Identifiable, Sendable {
@@ -140,27 +185,92 @@ private let PLACE_THAT_UNLOCKS = 3
 /// The player's career. Everything that changes it saves it. Belongs to the main thread.
 @Observable
 public final class Career {
-  private var state: CareerState { didSet { save() } }
+  private var state: CareerState { didSet { if !adopting { save() } } }
   private let defaults: UserDefaults
+  private let store: CareerStore?
+  private let device: String
+  @ObservationIgnored private var revision: Revision?
+  @ObservationIgnored private var adopting = false
 
-  /// A save that this version cannot read stays under another key, and the career starts over.
-  public init(defaults: UserDefaults = .standard) {
+  public init(defaults: UserDefaults = .standard, store: CareerStore? = nil) {
     self.defaults = defaults
+    self.store = store
+    device = defaults.string(forKey: KEY + ".device") ?? UUID().uuidString
+    defaults.set(device, forKey: KEY + ".device")
     let stored = defaults.data(forKey: KEY)
-    if let stored, let save = try? JSONDecoder().decode(Save.self, from: stored), save.version == VERSION, save.state.isSound {
-      state = save.state
-      return
-    }
-    if let stored { defaults.set(stored, forKey: KEY + ".unread") }
-    state = CareerState()
+    let local = stored.flatMap(Save.read)
+    if let stored, local == nil { defaults.set(stored, forKey: KEY + ".unread") }
+    state = local?.state ?? CareerState()
+    revision = local?.revision
+    sync()
   }
 
-  private func save() {
+  private func save(replacing previous: Data? = nil) {
+    var seen = revision?.seen ?? [:]
+    let counter = (revision?.counter ?? 0) + 1
+    seen[device] = counter
+    revision = Revision(device: device, counter: counter, seen: seen)
     do {
-      defaults.set(try JSONEncoder().encode(Save(version: VERSION, state: state)), forKey: KEY)
+      let data = try JSONEncoder().encode(Save(version: VERSION, state: state, revision: revision))
+      defaults.set(data, forKey: KEY)
+      guard let store else { return }
+      if let other = store.data(forKey: KEY), other != previous {
+        if let remote = Save.read(other) {
+          guard let prior = remote.revision, seen[prior.device, default: 0] >= prior.counter else { return }
+        } else {
+          let object = try? JSONSerialization.jsonObject(with: other) as? [String: Any]
+          if let version = object?["version"] as? Int, version != VERSION { return }
+          defaults.set(other, forKey: KEY + ".unreadCloud")
+        }
+      }
+      store.set(data, forKey: KEY)
     } catch {
       NSLog("GAME career was not saved: %@", String(describing: error))
     }
+  }
+
+  @discardableResult
+  public func sync() -> Bool {
+    guard let store, state.progress == nil else { return false }
+    let data = defaults.data(forKey: KEY)
+    let local = data.flatMap(Save.read)
+    guard let other = store.data(forKey: KEY) else {
+      if let local {
+        if local.revision == nil { save() } else { store.set(data, forKey: KEY) }
+      }
+      return false
+    }
+    guard let remote = Save.read(other) else { return false }
+    adopting = true
+    defer { adopting = false }
+
+    if let local, let data {
+      let here = revision?.seen ?? [:]
+      let there = remote.revision?.seen ?? [:]
+      if here == there && local.state == remote.state {
+        if revision == nil { save(replacing: other) }
+        return false
+      }
+      let knowsRemote = remote.revision.map { here[$0.device, default: 0] >= $0.counter } ?? false
+      let knowsLocal = revision.map { there[$0.device, default: 0] >= $0.counter } ?? false
+      if knowsRemote {
+        store.set(data, forKey: KEY)
+        return false
+      }
+      if !knowsLocal {
+        let takeRemote = remote.rank > local.rank
+        defaults.set(takeRemote ? data : other, forKey: KEY + ".backup")
+        revision = Revision(device: device, counter: max(revision?.counter ?? 0, remote.revision?.counter ?? 0), seen: here.merging(there, uniquingKeysWith: max))
+        if takeRemote { state = remote.state }
+        save(replacing: other)
+        return takeRemote
+      }
+    }
+    defaults.set(other, forKey: KEY)
+    revision = remote.revision
+    state = remote.state
+    if revision == nil { save(replacing: other) }
+    return true
   }
 
   public func reset() { state = CareerState() }
@@ -185,9 +295,11 @@ public final class Career {
   @discardableResult
   public func buy(_ car: CarId) -> Bool {
     guard !owns(car), state.money >= car.price else { return false }
-    state.money -= car.price
-    state.cars.append(OwnedCar(setup: CarSetup(car)))
-    select(car)
+    var next = state
+    next.money -= car.price
+    next.cars.append(OwnedCar(setup: CarSetup(car)))
+    if next.progress == nil { next.selected = car }
+    state = next
     return true
   }
 
@@ -225,8 +337,10 @@ public final class Career {
   public func repair(_ part: DamagePart) -> Bool {
     let cost = repairCost(part)
     guard cost > 0, state.money >= cost else { return false }
-    state.money -= cost
-    state.cars[selectedIndex].damage[keyPath: part.field] = 0
+    var next = state
+    next.money -= cost
+    next.cars[selectedIndex].damage[keyPath: part.field] = 0
+    state = next
     return true
   }
 
@@ -246,6 +360,7 @@ public final class Career {
   public func startSeason(_ number: Int) -> Bool {
     guard (1...state.unlockedSeason).contains(number), state.progress == nil else { return false }
     var next = state
+    next.finished = state.finished ?? state.rally
     (next.season, next.rally, next.points) = (number, 0, state.points.map { _ in 0 })
     next.seed = Int32.random(in: 1...1_000_000)
     state = next
@@ -341,6 +456,7 @@ public final class Career {
     let prize = times == nil ? 0 : Int(Double(season.prize(position: position)) * payRate)
     let winMoney = Int(Double(wins * season.stageWin) * payRate)
     next.money += prize + winMoney
+    next.finished = (next.finished ?? next.rally) + (times == nil ? 0 : 1)
     next.rally += 1
     next.progress = nil
 

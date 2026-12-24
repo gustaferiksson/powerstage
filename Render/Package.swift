@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "PowerstageRender",
-  platforms: [.tvOS(.v17), .macOS(.v14)],
+  platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
   products: [.library(name: "PowerstageGame", targets: ["PowerstageRender", "PowerstageGame"])],
   dependencies: [.package(path: "../Core"), .package(path: "../Audio")],
   targets: [

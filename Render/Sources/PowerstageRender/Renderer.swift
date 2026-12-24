@@ -85,7 +85,11 @@ public final class Renderer {
   public var lines: Int { post.size.height }
 
   /// The size of the scene in 16:9. The film pass scales it to the size of the output.
-  public func resize(height: Int) throws { try post.resize(width: height * 16 / 9, height: height) }
+  public func resize(height: Int, aspect: Double = 16.0 / 9) throws {
+    let width = max(1, Int(Double(height) * aspect))
+    guard post.size != (width, height) else { return }
+    try post.resize(width: width, height: height)
+  }
 
   private func gpuMaterial(_ material: StandardMaterial) -> GpuMaterial {
     if let known = material.gpu as? GpuMaterial { return known }
@@ -191,7 +195,7 @@ public final class Renderer {
 
   /// Renders a few frames that nobody sees, because the first use of a stage's textures and pipelines takes the GPU several frames.
   public func warmUp(scene: Scene, camera: PerspectiveCamera, film: FilmOptions) throws {
-    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: outputFormat, width: lines * 16 / 9, height: lines, mipmapped: false)
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: outputFormat, width: post.size.width, height: lines, mipmapped: false)
     descriptor.usage = .renderTarget
     descriptor.storageMode = .private
     guard let target = device.makeTexture(descriptor: descriptor) else { return }

@@ -7,28 +7,61 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01E996E61C4E871719BBFE55 /* Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5202E6732A8281B682E4AEE /* Gamepad.swift */; };
 		0714829E3A7E16BD4E3784A3 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
+		146080EB8AB10B4FD1149E1B /* Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5202E6732A8281B682E4AEE /* Gamepad.swift */; };
 		2D01C5DE6B6793CBB086B40E /* FrameStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02391615CA1970E07EBF9C /* FrameStats.swift */; };
+		3155EF356416F9B7A7ECAECA /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
+		43C0F97C1D73BF6A9F4DC56F /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
+		4A8CA1F70E237CBD3C5E9C97 /* PowerstageCore in Frameworks */ = {isa = PBXBuildFile; productRef = 343BE319856DC5EE2E8DE95C /* PowerstageCore */; };
 		55769D7C23D5409B1EAC1D74 /* Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5202E6732A8281B682E4AEE /* Gamepad.swift */; };
 		7587BDFD5E4AEA6F629592A7 /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
+		79B99C08DBFEE31B92894B30 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
+		7EA81DEEC2815FF1A95ABD5F /* PowerstageGame in Frameworks */ = {isa = PBXBuildFile; productRef = 75FF02247E4C92470E34C16A /* PowerstageGame */; };
+		911052F38133A08DECA88C91 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
+		93266C39845C756AA6DEC1CF /* FrameStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02391615CA1970E07EBF9C /* FrameStats.swift */; };
 		A50DB74EF523A04146350A02 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
+		ADD33E9116B8BF1CD098E58C /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
+		B29C0821BB6101503D2AE4F1 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
+		B9A2301DD34763F08E628C51 /* PowerstageCore in Frameworks */ = {isa = PBXBuildFile; productRef = CDFA82B1A07C4C9BC955FC05 /* PowerstageCore */; };
 		C16C554D952842C63F84A270 /* PowerstageCore in Frameworks */ = {isa = PBXBuildFile; productRef = 76F15D364F682BF0361BFCB6 /* PowerstageCore */; };
+		C4DA9CEB5AC020890D4E2F79 /* FrameStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02391615CA1970E07EBF9C /* FrameStats.swift */; };
 		D2E0DFFA50490119EEB9BB51 /* PowerstageGame in Frameworks */ = {isa = PBXBuildFile; productRef = 1A3320C107862C231C3709DE /* PowerstageGame */; };
+		DE83ABC1831F521986998D68 /* PowerstageGame in Frameworks */ = {isa = PBXBuildFile; productRef = 3E8567B6EDA3E2FD76C5EB90 /* PowerstageGame */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		2080FD1CA91D4501959FA5A7 /* PowerstageMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerstageMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		24364B21ECC45434BF08E79A /* Powerstage.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Powerstage.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolutionScale.swift; sourceTree = "<group>"; };
 		3DAC45E411A0DBE164443862 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		6D6A7F66BA177477BFD1C499 /* Render */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Render; path = Render; sourceTree = SOURCE_ROOT; };
 		7C02391615CA1970E07EBF9C /* FrameStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameStats.swift; sourceTree = "<group>"; };
-		BC7BD5D1A983A868DE4A68C2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		CE3A342EC1E46A7461E049C4 /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
+		D88760F758704C237F736A16 /* PowerstagePad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PowerstagePad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F18666F8F6C009B7EBA02646 /* Core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Core; path = Core; sourceTree = SOURCE_ROOT; };
 		F5202E6732A8281B682E4AEE /* Gamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gamepad.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		26066EA21A922165B21432BE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9A2301DD34763F08E628C51 /* PowerstageCore in Frameworks */,
+				DE83ABC1831F521986998D68 /* PowerstageGame in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B978D354B88736F6C6CFD3D0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A8CA1F70E237CBD3C5E9C97 /* PowerstageCore in Frameworks */,
+				7EA81DEEC2815FF1A95ABD5F /* PowerstageGame in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BA84C03C411288FFCD1B5CB4 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -47,7 +80,6 @@
 				7C02391615CA1970E07EBF9C /* FrameStats.swift */,
 				F5202E6732A8281B682E4AEE /* Gamepad.swift */,
 				3DAC45E411A0DBE164443862 /* GameViewController.swift */,
-				BC7BD5D1A983A868DE4A68C2 /* Info.plist */,
 				CE3A342EC1E46A7461E049C4 /* Main.swift */,
 				380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */,
 			);
@@ -58,6 +90,8 @@
 			isa = PBXGroup;
 			children = (
 				24364B21ECC45434BF08E79A /* Powerstage.app */,
+				2080FD1CA91D4501959FA5A7 /* PowerstageMac.app */,
+				D88760F758704C237F736A16 /* PowerstagePad.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -83,6 +117,46 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0CEE764AA80236061BC14C6C /* PowerstagePad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0E38EAF5C41528B036AF642 /* Build configuration list for PBXNativeTarget "PowerstagePad" */;
+			buildPhases = (
+				28EA955716AC84BD9EAF8853 /* Sources */,
+				26066EA21A922165B21432BE /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PowerstagePad;
+			packageProductDependencies = (
+				CDFA82B1A07C4C9BC955FC05 /* PowerstageCore */,
+				3E8567B6EDA3E2FD76C5EB90 /* PowerstageGame */,
+			);
+			productName = PowerstagePad;
+			productReference = D88760F758704C237F736A16 /* PowerstagePad.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CC811C76A1F140DFAF2E90C7 /* PowerstageMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 555EAF5F4E143AB75F0F2F33 /* Build configuration list for PBXNativeTarget "PowerstageMac" */;
+			buildPhases = (
+				4592D03CD12C40C1990FC0C6 /* Sources */,
+				B978D354B88736F6C6CFD3D0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PowerstageMac;
+			packageProductDependencies = (
+				343BE319856DC5EE2E8DE95C /* PowerstageCore */,
+				75FF02247E4C92470E34C16A /* PowerstageGame */,
+			);
+			productName = PowerstageMac;
+			productReference = 2080FD1CA91D4501959FA5A7 /* PowerstageMac.app */;
+			productType = "com.apple.product-type.application";
+		};
 		E54BB343D4F540E288BA2363 /* Powerstage */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 00CE92ED2305E4777CB262A3 /* Build configuration list for PBXNativeTarget "Powerstage" */;
@@ -112,6 +186,14 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					0CEE764AA80236061BC14C6C = {
+						DevelopmentTeam = 82K3YC8HVF;
+						ProvisioningStyle = Automatic;
+					};
+					CC811C76A1F140DFAF2E90C7 = {
+						DevelopmentTeam = 82K3YC8HVF;
+						ProvisioningStyle = Automatic;
+					};
 					E54BB343D4F540E288BA2363 = {
 						DevelopmentTeam = 82K3YC8HVF;
 						ProvisioningStyle = Automatic;
@@ -137,11 +219,37 @@
 			projectRoot = "";
 			targets = (
 				E54BB343D4F540E288BA2363 /* Powerstage */,
+				0CEE764AA80236061BC14C6C /* PowerstagePad */,
+				CC811C76A1F140DFAF2E90C7 /* PowerstageMac */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
+		28EA955716AC84BD9EAF8853 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				93266C39845C756AA6DEC1CF /* FrameStats.swift in Sources */,
+				B29C0821BB6101503D2AE4F1 /* GameViewController.swift in Sources */,
+				146080EB8AB10B4FD1149E1B /* Gamepad.swift in Sources */,
+				79B99C08DBFEE31B92894B30 /* Main.swift in Sources */,
+				43C0F97C1D73BF6A9F4DC56F /* ResolutionScale.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4592D03CD12C40C1990FC0C6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C4DA9CEB5AC020890D4E2F79 /* FrameStats.swift in Sources */,
+				3155EF356416F9B7A7ECAECA /* GameViewController.swift in Sources */,
+				01E996E61C4E871719BBFE55 /* Gamepad.swift in Sources */,
+				911052F38133A08DECA88C91 /* Main.swift in Sources */,
+				ADD33E9116B8BF1CD098E58C /* ResolutionScale.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C336F69873AECE74E72E9A4B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -157,6 +265,24 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		0556AA8BE0D602FB4FC8B9C1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/PadInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.ipad;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
 		562A31F9A8AD91C3BD083874 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -211,15 +337,15 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = appletvos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5;
-				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
 			};
 			name = Debug;
@@ -239,6 +365,24 @@
 				TARGETED_DEVICE_FAMILY = 3;
 			};
 			name = Debug;
+		};
+		6BFF231B179F951ECF8C64A7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/PadInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.ipad;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
 		};
 		7B6428EC848254E1597A45FC /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -288,15 +432,47 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = appletvos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5;
-				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		8EDD246497B252D0C585A8F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = App/MacInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.mac;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		9F95EFD07185BD303FEF0400 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = App/MacInfo.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.gustaf.powerstage.mac;
+				SDKROOT = macosx;
 			};
 			name = Release;
 		};
@@ -337,6 +513,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		555EAF5F4E143AB75F0F2F33 /* Build configuration list for PBXNativeTarget "PowerstageMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8EDD246497B252D0C585A8F8 /* Debug */,
+				9F95EFD07185BD303FEF0400 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D0E38EAF5C41528B036AF642 /* Build configuration list for PBXNativeTarget "PowerstagePad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0556AA8BE0D602FB4FC8B9C1 /* Debug */,
+				6BFF231B179F951ECF8C64A7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -355,7 +549,23 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = PowerstageGame;
 		};
+		343BE319856DC5EE2E8DE95C /* PowerstageCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageCore;
+		};
+		3E8567B6EDA3E2FD76C5EB90 /* PowerstageGame */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageGame;
+		};
+		75FF02247E4C92470E34C16A /* PowerstageGame */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageGame;
+		};
 		76F15D364F682BF0361BFCB6 /* PowerstageCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PowerstageCore;
+		};
+		CDFA82B1A07C4C9BC955FC05 /* PowerstageCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PowerstageCore;
 		};
