@@ -4,7 +4,7 @@ import PowerstageCore
 
 public enum MenuItem: Hashable {
   case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave
-  case career, rally, garage, retire, season(Int), car(CarId), component(Component), repair(DamagePart), carryOn
+  case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
 }
 
 enum MenuScreen { case title, career, garage, report }
@@ -72,6 +72,8 @@ public final class Hud {
   var retired: RallyReport?
   /// Something costly that waits for a second press.
   private(set) var armed: MenuItem?
+  /// The part whose levels are open for choice in the garage.
+  private(set) var openPart: Component?
   var isCareerStage = false
   var freeCar = CarId.yaris
   var rpmLimit = 8400.0
@@ -130,6 +132,7 @@ public final class Hud {
       switch screen {
       case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.length, .freeCar], [.ghost, .sound]]
       case .career: careerMenu
+      case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
       case .report: [[.carryOn]]
       }
@@ -160,8 +163,17 @@ public final class Hud {
 
   func open(_ next: MenuScreen) {
     screen = next
-    armed = nil
+    (armed, openPart) = (nil, nil)
     setMode(.title)
+  }
+
+  func open(_ part: Component, at level: Int) { (openPart, selection) = (part, .level(part, level)) }
+
+  /// False when no part is open.
+  func closePart() -> Bool {
+    guard let part = openPart else { return false }
+    (openPart, selection) = (nil, .component(part))
+    return true
   }
 
   /// True on the second press.

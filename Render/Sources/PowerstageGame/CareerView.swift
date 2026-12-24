@@ -156,9 +156,13 @@ struct GarageScreen: View {
         ForEach(componentRows, id: \.self) { row in
           HStack(spacing: 10 * u) { ForEach(row, id: \.self) { partCard($0, car, career) } }
         }
-        HStack(spacing: 10 * u) { ForEach(DamagePart.allCases, id: \.self) { repairCard($0, career) } }
+        if let part = hud.openPart {
+          HStack(spacing: 10 * u) { ForEach(0...Component.maxLevel, id: \.self) { levelCard(part, $0, career) } }
+        } else {
+          HStack(spacing: 10 * u) { ForEach(DamagePart.allCases, id: \.self) { repairCard($0, career) } }
+        }
         Text(advice(career)).type(24, .demiBold).foregroundStyle(muted)
-        Legend(rows: [[("A", "Buy or use"), ("B", "Back")]])
+        Legend(rows: [[("A", hud.openPart == nil ? "Select" : "Buy or fit"), ("B", "Back")]])
       }
       .frame(width: 960 * u)
       .padding(.vertical, 24 * u)
@@ -196,20 +200,38 @@ struct GarageScreen: View {
 
   private func partCard(_ part: Component, _ car: CarId, _ career: Career) -> some View {
     let level = career.selected.setup[part]
+    let bought = career.boughtLevel(of: part)
     let price = career.price(of: part)
-    return MenuButton(hud: hud, item: .component(part), color: .white.opacity(0.1)) {
+    return MenuButton(hud: hud, item: .component(part), color: .white.opacity(hud.openPart == part ? 0.3 : 0.1)) {
       VStack(alignment: .leading, spacing: 9 * u) {
         Text(part.name(for: car)).type(23)
         HStack(spacing: 5 * u) {
           ForEach(0..<Component.maxLevel, id: \.self) { step in
-            Color.white.opacity(step < level ? 1 : 0.18).frame(width: 26 * u, height: 8 * u)
+            Color.white.opacity(step < level ? 1 : step < bought ? 0.45 : 0.18).frame(width: 26 * u, height: 8 * u)
           }
           Spacer(minLength: 0)
-          Text(price.map(formatMoney) ?? "Best").type(19, .demiBold).foregroundStyle((price ?? 0) > career.money ? muted : .white)
+          Text(price.map(formatMoney) ?? "All bought").type(19, .demiBold).foregroundStyle((price ?? 0) > career.money ? muted : .white)
         }
       }
       .padding(12 * u)
       .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  private func levelCard(_ part: Component, _ level: Int, _ career: Career) -> some View {
+    let bought = career.boughtLevel(of: part)
+    let isFitted = career.selected.setup[part] == level
+    let price = level == bought + 1 ? career.price(of: part) : nil
+    let status = isFitted ? "Fitted" : level <= bought ? "Bought" : price.map(formatMoney) ?? "Buy level \(level - 1) first"
+    return MenuButton(hud: hud, item: .level(part, level), color: isFitted ? .white : .white.opacity(0.1)) {
+      HStack {
+        Text(level == 0 ? "Standard" : "Level \(level)").type(22)
+        Spacer(minLength: 0)
+        Text(status).type(19, .demiBold)
+      }
+      .foregroundStyle(isFitted ? ink : level <= bought || (price ?? .max) <= career.money ? .white : muted)
+      .padding(12 * u)
+      .frame(maxWidth: .infinity)
     }
   }
 
@@ -228,7 +250,8 @@ struct GarageScreen: View {
 
   private func advice(_ career: Career) -> String {
     switch hud.selection {
-    case .component(let part): return part.effect(for: career.selected.setup.car)
+    case .component(let part): return part.effect(for: career.selected.setup.car, level: career.selected.setup[part])
+    case .level(let part, let level): return part.effect(for: career.selected.setup.car, level: level)
     case .repair: return "Damage makes the car slower until it is repaired."
     case .car(let car):
       if career.selected.setup.car == car { return "The car you drive." }

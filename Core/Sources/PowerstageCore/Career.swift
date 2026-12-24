@@ -14,10 +14,23 @@ public enum DamagePart: String, CaseIterable, Sendable {
 }
 
 public struct OwnedCar: Codable, Equatable, Sendable {
+  /// The parts that are fitted.
   public internal(set) var setup: CarSetup
+  /// The highest level of each part that is paid for.
+  public internal(set) var bought: [Component: Int] = [:]
   public internal(set) var damage = CarDamage()
 
   public var spec: CarSpec { setup.spec(damage: damage) }
+}
+
+extension OwnedCar {
+  /// Saves from before parts could be taken off have no bought levels: what is fitted is paid for.
+  public init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    setup = try values.decode(CarSetup.self, forKey: .setup)
+    bought = try values.decodeIfPresent([Component: Int].self, forKey: .bought) ?? setup.levels
+    damage = try values.decode(CarDamage.self, forKey: .damage)
+  }
 }
 
 /// A rally under way. The player's times include penalties.
@@ -178,14 +191,28 @@ public final class Career {
     return true
   }
 
+  public func boughtLevel(of component: Component) -> Int { selected.bought[component] ?? 0 }
+
   /// The next level for the selected car, nil at the highest.
-  public func price(of component: Component) -> Int? { component.price(after: selected.setup[component], for: state.selected) }
+  public func price(of component: Component) -> Int? { component.price(after: boughtLevel(of: component), for: state.selected) }
 
   @discardableResult
   public func upgrade(_ component: Component) -> Bool {
     guard let price = price(of: component), state.money >= price else { return false }
-    state.money -= price
-    state.cars[selectedIndex].setup[component] += 1
+    let level = boughtLevel(of: component) + 1
+    var next = state
+    next.money -= price
+    next.cars[selectedIndex].bought[component] = level
+    next.cars[selectedIndex].setup[component] = level
+    state = next
+    return true
+  }
+
+  /// Any level up to the one that is paid for, 0 being the standard part.
+  @discardableResult
+  public func fit(_ component: Component, level: Int) -> Bool {
+    guard (0...boughtLevel(of: component)).contains(level) else { return false }
+    state.cars[selectedIndex].setup[component] = level
     return true
   }
 

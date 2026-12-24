@@ -4,8 +4,10 @@ public struct Rival: Sendable {
   public let name: String
   /// Seconds for every second of the fastest rival.
   let strength: Double
-  let best: StageId
+  let best: Surface
 }
+
+enum Surface { case snow, sand, tarmac }
 
 public let RIVALS = [
   Rival(name: "Aksel Nordvik", strength: 1, best: .snow),
@@ -20,18 +22,22 @@ public let RIVALS = [
 private let VARIATION = 0.012
 private let BEST_SURFACE = 0.006
 
-/// What the autopilot of the browser takes in a standard Yaris.
-private let AUTOPILOT_SECONDS: [Course: Double] = [
-  Course(stage: .snow, length: .full): 233.75, Course(stage: .snow, length: .half): 120.47,
-  Course(stage: .sand, length: .full): 233.4, Course(stage: .sand, length: .half): 130.43,
-  Course(stage: .tarmac, length: .full): 187.88, Course(stage: .tarmac, length: .half): 94.95,
-]
+extension StageId {
+  /// What the autopilot of the browser takes in a standard Yaris, and the surface that decides how the cars compare.
+  fileprivate var pace: (surface: Surface, full: Double, half: Double) {
+    switch self {
+    case .snow: (.snow, full: 233.75, half: 120.47)
+    case .sand: (.sand, full: 233.4, half: 130.43)
+    case .tarmac: (.tarmac, full: 187.88, half: 94.95)
+    }
+  }
+}
 
 /// A good player takes 3:08 where the autopilot takes 233.75 s. Measured on full snow only.
 private let PLAYER_PACE = 0.805
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
-private let CAR_PACE: [CarId: [StageId: Double]] = [
+private let CAR_PACE: [CarId: [Surface: Double]] = [
   .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139],
   .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074],
   .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08],
@@ -41,14 +47,17 @@ private let CAR_PACE: [CarId: [StageId: Double]] = [
 ]
 
 /// How long a good drive takes in a standard car.
-public func expectedSeconds(_ course: Course, _ car: CarId) -> Double { AUTOPILOT_SECONDS[course]! * PLAYER_PACE * CAR_PACE[car]![course.stage]! }
+public func expectedSeconds(_ course: Course, _ car: CarId) -> Double {
+  let pace = course.stage.pace
+  return (course.length == .full ? pace.full : pace.half) * PLAYER_PACE * CAR_PACE[car]![pace.surface]!
+}
 
 /// The same seed, rally and stage always give the same time, so a restart cannot make a rival slower.
 func rivalSeconds(_ index: Int, season: Season, rally: Int, stage: Int, seed: Int32) -> Double {
   let (rival, course) = (RIVALS[index], season.rallies[rally].courses[stage])
   let random = randomFrom(Int(seed) + season.number * 7919 + rally * 613 + stage * 97 + index * 13)
   let luck = 1 + (random() + random() - 1) * VARIATION
-  let home = rival.best == course.stage ? 1 - BEST_SURFACE : 1
+  let home = rival.best == course.stage.pace.surface ? 1 - BEST_SURFACE : 1
   return expectedSeconds(course, rivalCar(index, season)) * season.rivalPace * rival.strength * luck * home
 }
 

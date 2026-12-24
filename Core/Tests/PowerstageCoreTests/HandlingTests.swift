@@ -66,7 +66,7 @@ final class HandlingTests: XCTestCase {
     guard ProcessInfo.processInfo.environment["POWERSTAGE_HANDLING"] != nil else { throw XCTSkip("Opt-in") }
     let degrees = 180 / Double.pi
     for car in CarId.allCases {
-      for surface in StageId.allCases {
+      for surface in SURFACES {
         for speed in [60.0, 100] {
           for (name, controls) in manoeuvres {
             let field = Field(CarSetup(car).spec(), surface, speed: speed / 3.6)
@@ -101,7 +101,7 @@ final class HandlingTests: XCTestCase {
     let brake = angle(.golf, .snow, 60, Controls(brake: 0.5, steer: 0.6))
     let both = angle(.golf, .snow, 60, Controls(throttle: 0.5, brake: 0.5, steer: 0.6))
     XCTAssertLessThan(gas.slide, 8, "pushes wide on power")
-    XCTAssertGreaterThan(lift.yawRate, gas.yawRate + 0.15, "tightens its line off the throttle")
+    XCTAssertGreaterThan(lift.yawRate / lift.speed, gas.yawRate / gas.speed * 1.5, "tightens its line off the throttle")
     XCTAssertGreaterThan(both.slide, brake.slide + 10, "left-foot braking brings the rear round")
   }
 
@@ -139,14 +139,17 @@ final class HandlingTests: XCTestCase {
   }
 
   func testEverySlideCanBeCaught() {
-    for car in CarId.allCases {
-      for surface in StageId.allCases {
+    let isWhole = ProcessInfo.processInfo.environment["POWERSTAGE_PACE"] != nil
+    let everything = Dictionary(uniqueKeysWithValues: Component.allCases.map { ($0, Component.maxLevel) })
+    let fittings = [[:], everything] + (isWhole ? Component.allCases.map { [$0: Component.maxLevel] } : [])
+    for (car, levels) in CarId.allCases.flatMap({ car in fittings.map { (car, $0) } }) {
+      for surface in SURFACES {
         for speed in [60.0, 100] {
           for (name, controls) in manoeuvres {
-            let field = Field(CarSetup(car).spec(), surface, speed: speed / 3.6)
+            let field = Field(CarSetup(car, levels: levels).spec(), surface, speed: speed / 3.6)
             field.drive(Controls(throttle: 0.5, steer: 0.6), seconds: 0.4)
             field.drive(controls, seconds: name == "handbrake" ? 0.4 : 1)
-            XCTAssertNotNil(field.catchSlide(), "\(car) \(surface) \(speed) \(name)")
+            XCTAssertNotNil(field.catchSlide(), "\(car) \(levels) \(surface) \(speed) \(name)")
           }
         }
       }
@@ -154,7 +157,7 @@ final class HandlingTests: XCTestCase {
   }
 
   func testLaunchFromTheBrakes() {
-    for car in CarId.allCases where car != .yaris {
+    for car in CarId.allCases {
       let field = Field(CarSetup(car).spec(), .tarmac, speed: 0)
       let from = field.vehicle.state.z
       field.drive(Controls(throttle: 1, brake: 1), seconds: 2)
@@ -166,12 +169,32 @@ final class HandlingTests: XCTestCase {
     }
   }
 
-  func testEveryLevelIsAtLeastAsFast() {
-    let runs = [CarId.golf, .escort, .impreza].flatMap { car in Component.allCases.flatMap { component in (0...Component.maxLevel).map { (car, component, $0) } } }
-    let times = concurrentMap(runs.count) { index in timeStages(CarSetup(runs[index].0, levels: [runs[index].1: runs[index].2])).reduce(0, +) }
-    for (index, run) in runs.enumerated() where run.2 > 0 {
-      XCTAssertLessThan(times[index], times[index - 1] + 0.1, "\(run)")
-      XCTAssertLessThanOrEqual(times[index], times[index - run.2], "\(run)")
+  /// Every level of all six cars takes minutes in a debug build, so that is opt-in and the best parts of the Golf stand for them.
+  func testPartsHelpButCostSomething() {
+    let isWhole = ProcessInfo.processInfo.environment["POWERSTAGE_PACE"] != nil
+    for car in isWhole ? CarId.allCases : [.golf] {
+      let stock = timeStages(CarSetup(car))
+      var withDrawback = 0
+      for component in Component.allCases {
+        for level in (isWhole ? 1 : Component.maxLevel)...Component.maxLevel {
+          let gains = zip(stock, timeStages(CarSetup(car, levels: [component: level]))).map { $0 - $1 }
+          XCTAssertGreaterThan(gains.reduce(0, +), -0.8, "\(car) \(component) \(level)")
+          XCTAssertGreaterThan(gains.max()!, 0, "\(car) \(component) \(level)")
+          if level == Component.maxLevel, gains.min()! <= 0 { withDrawback += 1 }
+        }
+      }
+      XCTAssertGreaterThanOrEqual(withDrawback, 4, "\(car)")
+    }
+  }
+
+  func testEffectsFitTheMenu() {
+    for car in CarId.allCases {
+      for component in Component.allCases {
+        let lines = (0...Component.maxLevel).map { component.effect(for: car, level: $0) }
+        XCTAssertEqual(Set(lines).count, lines.count)
+        XCTAssertTrue(lines[0].hasPrefix("Standard: "))
+        XCTAssertLessThanOrEqual(lines.map(\.count).max()!, 60, "\(car) \(component)")
+      }
     }
   }
 
@@ -185,9 +208,27 @@ final class HandlingTests: XCTestCase {
   func testRivalsKnowTheCars() {
     let yaris = timeStages(CarSetup(.yaris))
     for car in CarId.allCases {
-      for (id, (time, reference)) in zip(StageId.allCases, zip(timeStages(CarSetup(car)), yaris)) {
+      for (id, (time, reference)) in zip(SURFACES, zip(timeStages(CarSetup(car)), yaris)) {
         let course = Course(stage: id, length: .half)
         XCTAssertEqual(expectedSeconds(course, car) / expectedSeconds(course, .yaris), time / reference, accuracy: 0.01, "\(car) \(id)")
+      }
+    }
+  }
+
+  func testMeasureCharacter() throws {
+    guard ProcessInfo.processInfo.environment["POWERSTAGE_PACE"] != nil else { throw XCTSkip("Opt-in") }
+    for (car, component) in [CarId.golf, .escort, .impreza].flatMap({ car in Component.allCases.map { (car, $0) } }) {
+      for surface in [StageId.snow, .tarmac] {
+        for (name, controls) in manoeuvres where name != "brake .5 gas 1" {
+          let results = (0...Component.maxLevel).map { level in
+            let field = Field(CarSetup(car, levels: [component: level]).spec(), surface, speed: 60 / 3.6)
+            field.drive(Controls(throttle: 0.5, steer: 0.6), seconds: 0.4)
+            field.drive(controls, seconds: name == "handbrake" ? 0.4 : 1)
+            let state = field.vehicle.state
+            return String(format: "%.1f/%.2f/%.0f", abs(slide(state)) * 180 / .pi, state.yawRate, hypot(state.velocityX, state.velocityZ) * 3.6)
+          }
+          print("C", car, component, surface, name, results.joined(separator: "  "))
+        }
       }
     }
   }
@@ -201,19 +242,25 @@ final class HandlingTests: XCTestCase {
       let text = { (times: [Double]) in times.map { String(format: "%.2f", $0) }.joined(separator: " ") + String(format: " sum %.2f", times.reduce(0, +)) }
       print("T", car, "stock", text(stock), "full", text(full))
       for component in Component.allCases {
-        let gains = (1...3).map { level in stock.reduce(0, +) - timeStages(CarSetup(car, levels: [component: level])).reduce(0, +) }
-        print("T", car, component, gains.map { String(format: "%.2f", $0) }.joined(separator: " "))
+        for level in 1...3 {
+          let gains = zip(stock, timeStages(CarSetup(car, levels: [component: level]))).map { $0 - $1 }
+          print("T", car, component, level, text(gains))
+        }
       }
     }
   }
 }
 
-private let halves = StageId.allCases.map { Road(Course(stage: $0, length: .half).road) }
+/// One stage of each surface, which the pace of the cars is measured on.
+private let SURFACES: [StageId] = [.snow, .sand, .tarmac]
+private let halves = SURFACES.map { Road(Course(stage: $0, length: .half).road) }
 
 /// The test driver knows the grip and the brakes of the car, and takes corners as fast as all six can.
 private func timeStages(_ setup: CarSetup, damage: CarDamage = CarDamage()) -> [Double] {
-  zip(StageId.allCases, halves).map { id, road in
-    let (spec, surface) = (setup.spec(damage: damage), id.definition.grip.road)
+  zip(SURFACES, halves).map { id, road in
+    let spec = setup.spec(damage: damage)
+    let grip = id.definition.grip
+    let surface = grip.road * (grip.keepsTraction ? spec.pavedGrip : spec.looseGrip)
     var pace = DriverPace()
     pace.cornering = 8 * surface * spec.grip
     pace.braking = 0.45 * min(spec.brakeForce / spec.mass, GRAVITY * surface * spec.grip * (1 + spec.brakingBite))

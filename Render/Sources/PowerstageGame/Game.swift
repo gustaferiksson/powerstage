@@ -217,6 +217,7 @@ public final class Game {
     events = []
     hud.setMode(.driving)
     hud.beginRun()
+    audio?.change(to: car)
     audio?.start()
     guard let race, race.isWaiting else { return }
     hud.showCount(Int(race.countdown.rounded(.up)))
@@ -269,7 +270,8 @@ public final class Game {
     switch (hud.mode, hud.screen) {
     case (.paused, _): resume()
     case (.finished, _): leave()
-    case (.title, .garage), (.title, .report): openCareer()
+    case (.title, .garage): if !hud.closePart() { openCareer() }
+    case (.title, .report): openCareer()
     case (.title, .career): openTitle()
     default: return
     }
@@ -348,7 +350,8 @@ public final class Game {
       career.startSeason(number)
       openCareer()
     case .car(let car): pick(car)
-    case .component(let component): career.upgrade(component)
+    case .component(let component): hud.open(component, at: career.selected.setup[component])
+    case .level(let component, let level): choose(component, level)
     case .repair(let part): career.repair(part)
     case .ghost:
       settings.hasGhost.toggle()
@@ -367,6 +370,12 @@ public final class Game {
     if !career.canEnter { return openGarage() }
     career.enterRally()
     startCareerStage()
+  }
+
+  private func choose(_ component: Component, _ level: Int) {
+    let bought = career.boughtLevel(of: component)
+    if level == bought + 1 { career.upgrade(component) } else { career.fit(component, level: level) }
+    stage?.vehicle.change(to: spec(of: model.id))
   }
 
   private func pick(_ car: CarId) {

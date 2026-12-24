@@ -30,7 +30,7 @@ public struct Season: Sendable {
         Rally(name: "Serpentine Rally", courses: [half(.tarmac), half(.sand), full(.tarmac)]),
         Rally(name: "Red Mesa Rally", courses: [half(.sand), half(.snow), full(.sand), half(.tarmac)]),
       ],
-      wealth: 2.2, rivalPace: 1),
+      wealth: 2.6, rivalPace: 1.005),
     Season(
       number: 3, name: "Continental Series", cars: [.delta, .impreza],
       rallies: [
@@ -38,7 +38,7 @@ public struct Season: Sendable {
         Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.snow), half(.tarmac)]),
         Rally(name: "Thousand Dunes Rally", courses: [full(.sand), half(.tarmac), half(.sand), full(.snow)]),
       ],
-      wealth: 4.5, rivalPace: 0.985),
+      wealth: 5.2, rivalPace: 0.995),
     Season(
       number: 4, name: "World Series", cars: [.yaris],
       rallies: [
@@ -47,7 +47,7 @@ public struct Season: Sendable {
         Rally(name: "Three Summits Rally", courses: [full(.tarmac), half(.sand), full(.snow), half(.tarmac)]),
         Rally(name: "Powerstage Finale", courses: [full(.snow), full(.sand), full(.tarmac), half(.snow)]),
       ],
-      wealth: 8, rivalPace: 0.975),
+      wealth: 9, rivalPace: 0.985),
   ]
 }
 

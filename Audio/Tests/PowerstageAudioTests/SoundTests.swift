@@ -222,6 +222,52 @@ final class SoundTests: XCTestCase {
     XCTAssertGreaterThan(level(), -25)
   }
 
+  /// Octaves of a car's engine alone at full throttle, and how strong the beat of a whole engine cycle is against that of the cylinders.
+  private func listen(to car: CarId, rpm: Double) -> (octaves: [Float], burble: Float, level: Float) {
+    var player = EnginePlayer(EngineParts(car))
+    player.start(0)
+    player.aim(rpm: Float(rpm), gains: loopGains(rpm: rpm, load: 1))
+    let samples = (0..<96000).map { player.next($0) }.suffix(65536)
+    func power(_ order: Double) -> Float {
+      let step = 2 * Double.pi * rpm / 120 * order / 48000
+      var (real, imaginary) = (0.0, 0.0)
+      for (index, sample) in samples.enumerated() {
+        let window = 1 - cos(2 * .pi * Double(index) / Double(samples.count))
+        (real, imaginary) = (real + Double(sample) * window * cos(step * Double(index)), imaginary + Double(sample) * window * sin(step * Double(index)))
+      }
+      return Float((real * real + imaginary * imaginary) / pow(Double(samples.count), 2))
+    }
+    let uneven = [1.0, 2, 3, 5, 6, 7].map(power).reduce(0, +)
+    return (octaves(samples), decibels(uneven) - decibels(power(4) + power(8)), decibels(vDSP.meanSquare(samples)))
+  }
+
+  func testEveryCarHasItsOwnVoice() {
+    let voices = Dictionary(uniqueKeysWithValues: CarId.allCases.map { ($0, listen(to: $0, rpm: 4000)) })
+    for (car, voice) in voices { print("voice \(car): burble \(voice.burble), level \(voice.level), octaves \(voice.octaves.map { ($0 * 10).rounded() / 10 })") }
+    func top(_ car: CarId) -> Float { voices[car]!.octaves[5...7].map { pow(10, $0 / 10) }.reduce(0, +) }
+    for car in CarId.allCases where car != .impreza { XCTAssertGreaterThan(voices[.impreza]!.burble, voices[car]!.burble + 3, "\(car)") }
+    for car in [CarId.volvo, .impreza, .yaris] { XCTAssertGreaterThan(decibels(top(.golf)), decibels(top(car)) + 3, "\(car)") }
+    for (car, voice) in voices { XCTAssertEqual(voice.level, voices[.yaris]!.level, accuracy: 3, "\(car)") }
+    for car in [CarId.golf, .escort] { XCTAssertEqual(EngineVoice(car).turbo, 0) }
+  }
+
+  func testChangesEngineWhileItSounds() {
+    let synth = makeSynth()
+    let render = synth.render
+    var mix = SoundMix()
+    var samples = [Float](repeating: 0, count: STEP)
+    for car in [CarId.golf, .impreza, .yaris, .golf] {
+      synth.install(EngineParts(car))
+      mix.voice = EngineVoice(car)
+      for _ in 0..<60 {
+        mix.update(scene(at: 2), delta: 0.016, synth: synth)
+        render(&samples, STEP)
+        XCTAssertTrue(samples.allSatisfy { abs($0) < 1.2 })
+      }
+      XCTAssertGreaterThan(decibels(vDSP.meanSquare(samples)), -25, "\(car)")
+    }
+  }
+
   func testCallsOnlyTheNextNoteAndInTime() {
     let notes = [note(.left, start: 200), note(.right, start: 210)]
     XCTAssertNil(noteToCall(notes, arc: 87.9, speed: 20))
