@@ -192,7 +192,7 @@ public final class Game {
     hud.cards = StageId.allCases.map { id in
       let course = Course(stage: id, length: settings.length)
       let best = results.best(course, settings.car)?.total
-      return StageCard(id: id, name: id.definition.name, kilometres: (roads[course]?.finishArc ?? 0) / 1000, best: best, medal: best.flatMap { medal($0, course, settings.car) })
+      return StageCard(id: id, name: id.definition.name, place: id.definition.place, kilometres: (roads[course]?.finishArc ?? 0) / 1000, best: best, medal: best.flatMap { medal($0, course, settings.car) })
     }
   }
 

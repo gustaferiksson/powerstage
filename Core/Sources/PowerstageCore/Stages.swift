@@ -60,6 +60,7 @@ public struct TrackLook {
 
 public struct StageDefinition {
   public let name: String
+  public let place: String
   public let road: RoadPlan
   public let grip: Grip
   public let steering: Steering
@@ -72,6 +73,7 @@ public struct StageDefinition {
 
   static let snow = StageDefinition(
     name: "Winter Forest",
+    place: "Lapland",
     road: RoadPlan(
       bends: [
         [35, 60, 40], [-70, 38, 30], [85, 24, 50], [-40, 70, 25], [-60, 30, 20], [105, 18, 60], [-35, 90, 95], [-60, 70, 40],
@@ -102,6 +104,7 @@ public struct StageDefinition {
 
   static let sand = StageDefinition(
     name: "Desert Dunes",
+    place: "Sahara",
     road: RoadPlan(
       bends: [
         [-40, 90, 60], [75, 50, 40], [-90, 40, 30], [110, 22, 80], [-55, 120, 100], [-30, 260, 60], [45, 300, 70], [-35, 280, 60],
@@ -132,6 +135,7 @@ public struct StageDefinition {
 
   static let tarmac = StageDefinition(
     name: "Alpine Pass",
+    place: "The Alps",
     road: RoadPlan(
       bends: [
         [30, 110, 40], [-60, 70, 50], [50, 90, 90], [-65, 45, 30], [100, 19, 60], [-50, 280, 60], [-30, 320, 70], [35, 300, 60],
@@ -158,16 +162,74 @@ public struct StageDefinition {
     tracks: TrackLook(color: Color(0.012, 0.012, 0.013), opacity: 0.5, fromSlip: 0.6),
     isPaved: true
   )
+
+  static let vargasen = StageDefinition(
+    name: "Colin's Crest",
+    place: "Vargåsen, Sweden",
+    road: RoadPlan(
+      bends: [], jumps: [], chicanes: [], widths: [],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 0, bank: 0.72, cornerCut: 0.9, rolling: 0.8, hills: 40, dunes: 0, hillside: 0),
+      woodland: 0.25,
+      mapped: MappedRoad(
+        survey: .vargasen,
+        jumps: [(4371, 1.5)],
+        widths: [(250, 1880, 3.3), (1960, 2240, 4.3), (3800, 3990, 4.2), (4240, 4480, 4.6), (4560, 4780, 3.4)],
+        fields: [(1950, 2230), (3800, 3980), (4180, 4560)],
+        crowds: [4354, 4394],
+        half: (2225, 4945)
+      )
+    ),
+    grip: snow.grip,
+    steering: snow.steering,
+    handbrake: snow.handbrake,
+    sides: snow.sides,
+    sky: snow.sky,
+    spray: snow.spray,
+    tracks: snow.tracks,
+    isPaved: false
+  )
+
+  static let ouninpohja = StageDefinition(
+    name: "Ouninpohja",
+    place: "Finland",
+    road: RoadPlan(
+      bends: [], jumps: [], chicanes: [], widths: [],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 0, bank: 0.2, cornerCut: 0.6, rolling: 0.7, hills: 25, dunes: 0, hillside: 0, ditch: 0.45),
+      mapped: MappedRoad(
+        survey: .ouninpohja,
+        jumps: [(767, 1.25), (2010, 1.05), (5965, 1.15)],
+        widths: [(20, 1800, 4.5), (2600, 3350, 4.2), (3960, 5480, 3.4), (5560, 7450, 4.5)],
+        fields: [(715, 900), (2450, 2740), (5560, 5730)],
+        crowds: [750, 790],
+        yellowHouse: (790, -21),
+        half: (0, 3870)
+      )
+    ),
+    grip: Grip(road: 1.05, loose: 0.6, frontBite: 11.7, rearBite: 9.25, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    steering: Steering(speed: 8.5, rate: 7, recovery: 1, lock: 1.15),
+    handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
+    sides: Sides(hold: 2200, stopping: 1000, friction: 0.17, plough: 600, drag: 115, thud: 0.3),
+    sky: tarmac.sky,
+    spray: SprayLook(shade: Color(0.5, 0.43, 0.34), sunlit: Color(0.62, 0.54, 0.43), floating: 0.16, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0),
+    tracks: TrackLook(color: Color(0.17, 0.115, 0.07), opacity: 0.3, fromSlip: 0),
+    isPaved: false
+  )
 }
 
 public enum StageId: String, CaseIterable, Sendable {
-  case snow, sand, tarmac
+  case snow, sand, tarmac, vargasen, ouninpohja
+
+  var hasSnow: Bool { self == .snow || self == .vargasen }
 
   public var definition: StageDefinition {
     switch self {
     case .snow: .snow
     case .sand: .sand
     case .tarmac: .tarmac
+    case .vargasen: .vargasen
+    case .ouninpohja: .ouninpohja
     }
   }
 }
@@ -185,6 +247,12 @@ public struct Course: Hashable, Sendable {
   public var road: RoadPlan {
     let plan = stage.definition.road
     if length == .full { return plan }
+    if let mapped = plan.mapped {
+      return RoadPlan(
+        bends: [], jumps: [], chicanes: [], widths: [],
+        rails: plan.rails, relief: plan.relief, woodland: plan.woodland, mapped: mapped.halved
+      )
+    }
     let kept = (plan.bends.count + 1) / 2
     return RoadPlan(
       bends: Array(plan.bends.prefix(kept)),

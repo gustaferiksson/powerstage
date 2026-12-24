@@ -7,7 +7,7 @@ public struct Rival: Sendable {
   let best: Surface
 }
 
-enum Surface { case snow, sand, tarmac }
+enum Surface { case snow, sand, tarmac, gravel }
 
 public let RIVALS = [
   Rival(name: "Aksel Nordvik", strength: 1, best: .snow),
@@ -29,6 +29,8 @@ extension StageId {
     case .snow: (.snow, full: 233.75, half: 120.47)
     case .sand: (.sand, full: 233.4, half: 130.43)
     case .tarmac: (.tarmac, full: 187.88, half: 94.95)
+    case .vargasen: (.snow, full: 187.1, half: 105.63)
+    case .ouninpohja: (.gravel, full: 240.17, half: 119.9)
     }
   }
 }
@@ -38,12 +40,12 @@ private let PLAYER_PACE = 0.805
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
 private let CAR_PACE: [CarId: [Surface: Double]] = [
-  .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139],
-  .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074],
-  .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08],
-  .delta: [.snow: 1.028, .sand: 1.037, .tarmac: 1.05],
-  .impreza: [.snow: 1.024, .sand: 1.028, .tarmac: 1.039],
-  .yaris: [.snow: 1, .sand: 1, .tarmac: 1],
+  .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139, .gravel: 1.15],
+  .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074, .gravel: 1.092],
+  .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08, .gravel: 1.101],
+  .delta: [.snow: 1.028, .sand: 1.037, .tarmac: 1.05, .gravel: 1.051],
+  .impreza: [.snow: 1.024, .sand: 1.028, .tarmac: 1.039, .gravel: 1.037],
+  .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1],
 ]
 
 /// How long a good drive takes in a standard car.

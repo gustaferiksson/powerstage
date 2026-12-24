@@ -8,6 +8,7 @@ private let RUN_OFF = 1100.0
 private let FINISH_STRAIGHT = 70.0
 private let Z_STEP = 0.5
 private let ARC_STEP = 0.1
+private let SURVEY = (step: 5.0, entryRadius: 90.0, gentlest: 25, leastTurn: 0.14)
 private let CELL = 8.0
 private let SIDE_ROOM = 470.0
 private let WIDTH_FADE = 22.0
@@ -49,6 +50,53 @@ public struct Relief {
   let hills: Double
   let dunes: Double
   let hillside: Double
+  var ditch = 0.0
+}
+
+struct Survey {
+  let startHeading: Double
+  let heightStep: Double
+  // Every 5 m of arc, in 1/10000 per metre, positive is left.
+  let curvatures: [Int]
+  // Metres above the start.
+  let heights: [Double]
+
+  /// The part between two distances, which must be multiples of heightStep.
+  func cut(_ from: Double, _ to: Double) -> Survey {
+    let (first, last) = (Int(from / SURVEY.step), Int(to / SURVEY.step))
+    let before = curvatures[...first]
+    let turned = Double(2 * before.reduce(0, +) - before.first! - before.last!) / 20000 * SURVEY.step
+    return Survey(
+      startHeading: startHeading + turned * 180 / .pi,
+      heightStep: heightStep,
+      curvatures: Array(curvatures[first...last]),
+      heights: Array(heights[Int(from / heightStep)...Int(to / heightStep)])
+    )
+  }
+}
+
+/// A road from a survey, with what is placed on it by hand. All distances are metres from the start of the survey.
+struct MappedRoad {
+  let survey: Survey
+  let jumps: [(at: Double, height: Double)]
+  let widths: [(from: Double, to: Double, halfWidth: Double)]
+  let fields: [(from: Double, to: Double)]
+  let crowds: [Double]
+  var yellowHouse: (at: Double, offset: Double)?
+  let half: (from: Double, to: Double)
+
+  var halved: MappedRoad {
+    let (start, end) = half
+    return MappedRoad(
+      survey: survey.cut(start, end),
+      jumps: jumps.filter { $0.at > start && $0.at < end }.map { ($0.at - start, $0.height) },
+      widths: widths.filter { $0.to > start && $0.from < end }.map { ($0.from - start, $0.to - start, $0.halfWidth) },
+      fields: fields.map { ($0.from - start, $0.to - start) },
+      crowds: crowds.map { $0 - start },
+      yellowHouse: yellowHouse.map { ($0.at - start, $0.offset) },
+      half: (0, end - start)
+    )
+  }
 }
 
 public struct RoadPlan {
@@ -59,6 +107,8 @@ public struct RoadPlan {
   let widths: [(fromBend: Int, toBend: Int, halfWidth: Double)]
   let rails: (valley: Double, hillside: Double)
   let relief: Relief
+  var woodland = 0.0
+  var mapped: MappedRoad?
 }
 
 public struct Bend {
@@ -101,11 +151,11 @@ private func liftAt(_ arc: Double, _ jumps: [Jump]) -> Double {
   return lift / Double(LIP_ROUNDING.count)
 }
 
-private func widthAt(_ arc: Double, bends: [Bend], turns: [Bend], widths: [(fromBend: Int, toBend: Int, halfWidth: Double)]) -> Double {
+private func widthAt(_ arc: Double, turns: [Bend], widths: [(from: Double, to: Double, halfWidth: Double)]) -> Double {
   func within(_ start: Double, _ end: Double) -> Double {
     smoothstep(start - WIDTH_FADE, start, arc) * smoothstep(end + WIDTH_FADE, end, arc)
   }
-  let section = widths.reduce(0) { $0 + ($1.halfWidth - ROAD_HALF_WIDTH) * within(bends[$1.fromBend].middle, bends[$1.toBend].middle) }
+  let section = widths.reduce(0) { $0 + ($1.halfWidth - ROAD_HALF_WIDTH) * within($1.from, $1.to) }
   var corner = 0.0
   var tightness = 0.0
   for turn in turns {
@@ -176,11 +226,54 @@ private struct RoadTracer {
   }
 }
 
-private func traceRoad(_ plan: RoadPlan) -> (table: RoadTable, bends: [Bend], chicanes: [Chicane], finishArc: Double) {
+private func surveyBends(_ curvatures: [Int], from start: Double) -> [Bend] {
+  var bends: [Bend] = []
+  var index = 0
+  while index < curvatures.count {
+    let first = index
+    let sign = curvatures[first].signum()
+    index += 1
+    if curvatures[first] * sign < SURVEY.gentlest { continue }
+    while index < curvatures.count, curvatures[index] * sign >= SURVEY.gentlest { index += 1 }
+
+    let run = curvatures[first..<index].map { Double(abs($0)) / 10000 }
+    if run.reduce(0, +) * SURVEY.step < SURVEY.leastTurn { continue }
+    let (from, to) = (start + Double(first) * SURVEY.step, start + Double(index - 1) * SURVEY.step)
+    bends.append(Bend(start: from, end: to, middle: (from + to) / 2, sign: Double(sign), radius: 1 / run.max()!))
+  }
+  return bends
+}
+
+private func between(_ values: [Double], _ place: Double) -> Double {
+  let held = max(0, min(Double(values.count - 1), place))
+  let index = min(values.count - 2, Int(held))
+  return values[index] + (values[index + 1] - values[index]) * (held - Double(index))
+}
+
+private func smoothly(_ values: [Double], _ place: Double) -> Double {
+  let held = max(0, min(Double(values.count - 1), place))
+  let index = Int(held)
+  let t = held - Double(index)
+  func value(_ step: Int) -> Double { values[max(0, min(values.count - 1, index + step))] }
+  let (before, after) = (value(-1) * pow(1 - t, 3), value(2) * pow(t, 3))
+  let here = value(0) * (3 * t * t * t - 6 * t * t + 4)
+  let next = value(1) * (3 * t * (1 + t - t * t) + 1)
+  return (before + here + next + after) / 6
+}
+
+private func traceRoad(_ plan: RoadPlan) -> (table: RoadTable, bends: [Bend], chicanes: [Chicane], surveyStart: Double, finishArc: Double) {
   var pen = RoadTracer()
   pen.walk(LEAD + LEAD_IN)
   var bends: [Bend] = []
   var chicanes: [Chicane] = []
+  var surveyStart = 0.0
+  if let survey = plan.mapped?.survey {
+    let entry = pen.turn(survey.startHeading, SURVEY.entryRadius)
+    surveyStart = pen.arc
+    bends = [entry] + surveyBends(survey.curvatures, from: surveyStart)
+    let curvatures = survey.curvatures.map { Double($0) / 10000 }
+    pen.walk(Double(curvatures.count - 1) * SURVEY.step) { between(curvatures, $0 / SURVEY.step) }
+  }
   for entry in plan.bends {
     bends.append(pen.turn(entry[0], entry[1]))
     guard let chicane = plan.chicanes.first(where: { $0.afterBend == bends.count - 1 }) else {
@@ -199,7 +292,7 @@ private func traceRoad(_ plan: RoadPlan) -> (table: RoadTable, bends: [Bend], ch
   pen.walk(60)
   if abs(pen.heading) > 0.01 { pen.turn(-pen.heading * 180 / .pi, 90) }
   pen.walk(RUN_OFF)
-  return (pen.table, bends, chicanes, finishArc)
+  return (pen.table, bends, chicanes, surveyStart, finishArc)
 }
 
 private struct NearestGrid {
@@ -275,6 +368,10 @@ public final class Road {
   public let chicanes: [Chicane]
   public let rails: [Rail]
   public let finishArc: Double
+  let crowds: [Double]
+  let yellowHouse: (arc: Double, offset: Double)?
+  private let fields: [(from: Double, to: Double)]
+  private let woodland: Double
   private let relief: Relief
   private let table: RoadTable
   private let nearest: NearestGrid
@@ -286,22 +383,28 @@ public final class Road {
 
   public init(_ plan: RoadPlan) {
     let relief = plan.relief
-    let (table, bends, chicanes, finishArc) = traceRoad(plan)
-    let jumps = plan.jumps.map { jump in
-      Jump(lip: bends[jump.afterBend].end + jump.run, height: jump.height, ramp: 10 + 10 * jump.height, landing: 16 + 14 * jump.height)
-    }
+    let (table, bends, chicanes, surveyStart, finishArc) = traceRoad(plan)
+    let mapped = plan.mapped
+    let lips = plan.jumps.map { (bends[$0.afterBend].end + $0.run, $0.height) } + (mapped?.jumps ?? []).map { (surveyStart + $0.at, $0.height) }
+    let jumps = lips.map { Jump(lip: $0, height: $1, ramp: 10 + 10 * $1, landing: 16 + 14 * $1) }
+    let widths = plan.widths.map { (bends[$0.fromBend].middle, bends[$0.toBend].middle, $0.halfWidth) }
+      + (mapped?.widths ?? []).map { (surveyStart + $0.from, surveyStart + $0.to, $0.halfWidth) }
     let turns = bends + chicanes.flatMap { [$0.entry, $0.exit] }
     (self.table, self.bends, self.chicanes, self.finishArc) = (table, bends, chicanes, finishArc)
-    (self.relief, self.jumps) = (relief, jumps)
+    (self.relief, self.jumps, woodland) = (relief, jumps, plan.woodland)
+    fields = (mapped?.fields ?? []).map { (surveyStart + $0.from, surveyStart + $0.to) }
+    crowds = (mapped?.crowds ?? []).map { surveyStart + $0 }
+    yellowHouse = mapped?.yellowHouse.map { (surveyStart + $0.at, $0.offset) }
     rails = bends
       .filter { $0.radius <= ($0.sign == -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside) }
       .map { Rail(start: $0.start - 8, end: $0.end + 8, side: -$0.sign) }
-    halfWidths = table.arc.map { widthAt($0, bends: bends, turns: turns, widths: plan.widths) }
+    halfWidths = table.arc.map { widthAt($0, turns: turns, widths: widths) }
     leftBanks = table.arc.map { bankAt($0, turns: turns, side: 1, cornerCut: relief.cornerCut) }
     rightBanks = table.arc.map { bankAt($0, turns: turns, side: -1, cornerCut: relief.cornerCut) }
     nearest = NearestGrid(table.x)
     last = table.x.count - 2
     elevations = table.arc.map { arc in
+      if let survey = mapped?.survey { return smoothly(survey.heights, (arc - surveyStart) / survey.heightStep) + liftAt(arc, jumps) }
       let climbs = 15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)
       return relief.climb * climbs + liftAt(arc, jumps)
     }
@@ -368,8 +471,9 @@ public final class Road {
     let drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread)
     let rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread)
     let hills = relief.hills * max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance)
+    let ditch = relief.ditch * smoothstep(4.6, 5.8, spread) * smoothstep(8.6, 6.8, spread)
     let hillside = relief.hillside * -VALLEY_SIDE * jsSign(offset) * smoothstep(4, 130, distance)
-    if relief.dunes == 0 { return surface + bank * bankScale + drifts + rolling + hills + hillside }
+    if relief.dunes == 0 { return surface + bank * bankScale + drifts + rolling + hills + hillside - ditch }
 
     let warp = 14 * noise(x / 60, z / 60 + 9)
     let ridge = noise((x + warp) / 95, (z - x * 0.35) / 170 + 5)
@@ -389,6 +493,15 @@ public final class Road {
 
   public func isRailed(_ arc: Double, _ side: Double) -> Bool {
     rails.contains { $0.side == side && arc > $0.start && arc < $0.end }
+  }
+
+  /// How much of a place is farmland, from 0 to 1.
+  func farmlandAt(_ place: RoadPlace) -> Double {
+    fields.reduce(0) { max($0, smoothstep($1.from - 40, $1.from, place.row.arc) * smoothstep($1.to + 40, $1.to, place.row.arc)) } * smoothstep(150, 95, place.distance)
+  }
+
+  func forestDensity(_ place: RoadPlace, _ x: Double, _ z: Double) -> Double {
+    forestDensityAt(x, z) + woodland - 1.6 * farmlandAt(place)
   }
 
   func isOpenGround(_ place: RoadPlace) -> Bool {

@@ -487,6 +487,7 @@ private struct TitleScreen: View {
           MenuButton(hud: hud, item: .stage(card.id), color: isPicked ? .white : .white.opacity(0.1)) {
             VStack(alignment: .leading, spacing: 8 * u) {
               Text(card.name).type(30)
+              Text(card.place).type(22, .demiBold)
               Text(String(format: "%.1f km", card.kilometres)).type(22)
               HStack(spacing: 8 * u) {
                 Text(card.best.map { "Best \(formatTime($0))" } ?? "No time yet").type(22)
@@ -519,7 +520,7 @@ private struct TitleScreen: View {
       }
       Text("Car measured from a model by vecarz (sketchfab.com/heynic), CC BY 4.0").type(18).opacity(0.75)
     }
-    .frame(width: 706 * u)
+    .frame(width: 1000 * u)
     .padding(.vertical, 26 * u)
     .padding(.horizontal, 32 * u)
     .panelled()

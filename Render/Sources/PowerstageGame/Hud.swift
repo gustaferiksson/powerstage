@@ -12,6 +12,7 @@ enum MenuScreen { case title, career, garage, report }
 struct StageCard: Equatable {
   let id: StageId
   let name: String
+  let place: String
   let kilometres: Double
   let best: Double?
   let medal: Medal?

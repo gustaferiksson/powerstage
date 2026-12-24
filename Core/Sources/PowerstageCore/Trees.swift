@@ -12,8 +12,6 @@ private let TWIGS = [
   Twig(source: CGRect(x: 1310, y: 920, width: 655, height: 780), stemX: 1613, stemY: 1697),
   Twig(source: CGRect(x: 1330, y: 65, width: 595, height: 695), stemX: 1656, stemY: 752),
 ]
-private let NEAR_TREES = 230
-private let FAR_TREES = 240
 private let NEAR_DISTANCE = 62.0
 private let DETAIL_DISTANCE = 80.0
 private let SPARSE_DISTANCE = 230.0
@@ -81,13 +79,14 @@ private func paintBough(_ photo: CGImage, snowfall: Int) -> Texture {
   return Texture(canvas.image, TextureOptions(isSrgb: true, isPremultiplied: true, anisotropy: 4))
 }
 
-private func buildBoughs(seed: Int, slenderness: Double, whorls: Int, boughsPerWhorl: Int, rows: Int, widen: Double) -> Geometry {
-  let random = randomFrom(seed)
+private func buildBoughs(_ shape: TreeShape, whorls: Int, boughsPerWhorl: Int, rows: Int, widen: Double) -> Geometry {
+  let random = randomFrom(shape.seed)
   var arrays = MeshArrays()
 
   for whorl in 0..<whorls {
-    let height = 0.04 + 0.95 * (1 - pow(1 - Double(whorl) / Double(whorls - 1), 1.3))
-    let reach = (pow(1 - height, 0.8) * slenderness + 0.022) * (0.8 + random() * 0.4)
+    let height = shape.crown + (0.99 - shape.crown) * (1 - pow(1 - Double(whorl) / Double(whorls - 1), 1.3))
+    let taper = shape.crown > 0.1 ? 0.6 * pow((1 - height) / (1 - shape.crown), 0.35) : pow(1 - height, 0.8)
+    let reach = (taper * shape.slenderness + 0.022) * (0.8 + random() * 0.4)
     let twist = random() * .pi * 2
 
     for bough in 0..<boughsPerWhorl {
@@ -124,10 +123,22 @@ private func buildBoughs(seed: Int, slenderness: Double, whorls: Int, boughsPerW
   return arrays.geometry()
 }
 
-private let SPECIES = [
-  (seed: 11, slenderness: 0.17),
-  (seed: 23, slenderness: 0.21),
-  (seed: 37, slenderness: 0.14),
+struct TreeShape {
+  let seed: Int
+  let slenderness: Double
+  /// The height of the lowest bough, as a share of the tree.
+  let crown: Double
+}
+
+let FIRS = [
+  TreeShape(seed: 11, slenderness: 0.17, crown: 0.04),
+  TreeShape(seed: 23, slenderness: 0.21, crown: 0.04),
+  TreeShape(seed: 37, slenderness: 0.14, crown: 0.04),
+]
+let PINES = [
+  TreeShape(seed: 11, slenderness: 0.17, crown: 0.04),
+  TreeShape(seed: 53, slenderness: 0.27, crown: 0.44),
+  TreeShape(seed: 61, slenderness: 0.23, crown: 0.52),
 ]
 
 struct Planting {
@@ -152,17 +163,22 @@ final class Forest: Plants {
   private let trunkMaterial: StandardMaterial
   private let trunk: Geometry
   private let species: [Species]
+  private let hasBareTrunks: Bool
+  private let nearTrees: Int
+  private let farTrees: Int
 
-  init(_ road: Road, snowfall: Int, foliage: Color) throws {
-    self.road = road
+  /// The counts are attempts per chunk; the clearings take their share.
+  init(_ road: Road, snowfall: Int, foliage: Color, shapes: [TreeShape] = FIRS, nearTrees: Int = 230, farTrees: Int = 240) throws {
+    (self.road, self.nearTrees, self.farTrees) = (road, nearTrees, farTrees)
+    let hasBareTrunks = shapes.contains { $0.crown > 0.1 }
+    self.hasBareTrunks = hasBareTrunks
     let painting = BackgroundTask { paintBough(try loadImage("fir-twig.webp"), snowfall: snowfall) }
     let bark = Texture(try loadImage("bark.jpg"), TextureOptions(isSrgb: true, isRepeating: true, repeats: SIMD2(1, 7)))
-    species = concurrentMap(SPECIES.count) { kind in
-      let (seed, slenderness) = SPECIES[kind]
+    species = concurrentMap(shapes.count) { kind in
       return Species(
-        detailed: buildBoughs(seed: seed, slenderness: slenderness, whorls: 30, boughsPerWhorl: 6, rows: 2, widen: 1),
-        simple: buildBoughs(seed: seed, slenderness: slenderness, whorls: 19, boughsPerWhorl: 5, rows: 1, widen: 1.45),
-        sparse: buildBoughs(seed: seed, slenderness: slenderness, whorls: 12, boughsPerWhorl: 4, rows: 1, widen: 2)
+        detailed: buildBoughs(shapes[kind], whorls: 30, boughsPerWhorl: 6, rows: 2, widen: 1),
+        simple: buildBoughs(shapes[kind], whorls: 19, boughsPerWhorl: 5, rows: 1, widen: 1.45),
+        sparse: buildBoughs(shapes[kind], whorls: 12, boughsPerWhorl: 4, rows: 1, widen: 2)
       )
     }
     let bough = try painting.value()
@@ -178,7 +194,7 @@ final class Forest: Plants {
     }
     trunkMaterial = StandardMaterial {
       $0.map = bark
-      $0.color = Color(hex: 0x9a8f88)
+      $0.color = Color(hex: hasBareTrunks ? 0xc08a62 : 0x9a8f88)
     }
     trunk = createCylinder(top: 0.0008, bottom: 0.014, height: 0.94, sides: 7, isOpen: true).translate(0, 0.47, 0)
   }
@@ -190,22 +206,22 @@ final class Forest: Plants {
     let group = Node()
     group.position = Vector3(originX, 0, startZ)
     var colliders: [Collider] = []
-    var near: [[Matrix4]] = SPECIES.map { _ in [] }
+    var near: [[Matrix4]] = species.map { _ in [] }
     var far = near
 
-    for attempt in 0..<NEAR_TREES + FAR_TREES {
-      let isNear = attempt < NEAR_TREES
+    for attempt in 0..<nearTrees + farTrees {
+      let isNear = attempt < nearTrees
       let side = random() < 0.5 ? -1.0 : 1.0
       let spread = random()
       let offset = side * (isNear ? 7.2 + spread * (NEAR_DISTANCE - 7.2) : NEAR_DISTANCE + spread * 270)
       let z = startZ + random() * CHUNK_LENGTH
-      let kind = Int(random() * Double(SPECIES.count))
+      let kind = Int(random() * Double(species.count))
       let size = random()
       let spin = random() * .pi * 2
       let x = road.at(z).x + offset * 1.25
       let place = road.locate(x, z)
       if place.distance < place.row.halfWidth + 3.5 || road.isOpenGround(place) { continue }
-      if forestDensityAt(x, z) < random() * 0.6 { continue }
+      if road.forestDensity(place, x, z) < random() * 0.6 { continue }
 
       let edge = smoothstep(7, 20, place.distance)
       let height = (3.2 + size * size * 5) * (1 - edge) + (8.5 + size * 11) * edge
@@ -217,7 +233,7 @@ final class Forest: Plants {
         rotation: rotation,
         scale: Vector3(girth, height, girth)
       )
-      if isNear { near[kind].append(matrix) } else { far[kind].append(matrix) }
+      if isNear { near[kind].append(matrix) } else { far[hasBareTrunks ? 0 : kind].append(matrix) }
       if place.distance < 30 { colliders.append(Collider(x: x, z: z, radius: 0.12 + height * 0.012)) }
     }
 
@@ -229,7 +245,7 @@ final class Forest: Plants {
       return mesh
     }
 
-    let species = self.species
+    let (species, hasBareTrunks) = (self.species, self.hasBareTrunks)
     let nearBoughs = near.enumerated().map { plant($1, species[$0].simple, needles) }
     let nearTrunks = near.map { plant($0, trunk, trunkMaterial) }
     for (kind, matrices) in far.enumerated() { _ = plant(matrices, species[kind].sparse, needles) }
@@ -242,7 +258,7 @@ final class Forest: Plants {
         mesh.castShadow = distance < 150
       }
       for mesh in nearTrunks {
-        mesh.visible = isDetailed
+        mesh.visible = isDetailed || hasBareTrunks && distance < SPARSE_DISTANCE
         mesh.castShadow = isDetailed
       }
     }

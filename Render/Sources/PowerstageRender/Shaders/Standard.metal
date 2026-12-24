@@ -416,6 +416,14 @@ fragment half4 standardFragment(
   half middling = groundColor.sample(smoothSampler, ground / 6.1, bias(2.0)).r / 0.19h;
   half broad = groundColor.sample(smoothSampler, ground / 23.0, bias(4.0)).r / 0.19h;
   float ragged = middling - 1.0;
+#ifdef GRAVEL
+  trodden = half(1.0 - smoothstep(3.2, 4.0, away + ragged * 0.7));
+  half streaks = groundColor.sample(smoothSampler, float2(roadOffset / 1.9, roadAlong / 40.0)).r / 0.19h;
+  float worn = smoothstep(0.75, 0.2, abs(away - 0.95)) * 0.75;
+  half3 roadway = half3(0.36, 0.315, 0.25) * mix(half3(1.0), fine, 0.75h) * mix(1.0h, broad, 0.4h) * mix(1.0h, streaks, 0.45h);
+  roadway *= mix(half3(1.0), half3(0.74, 0.68, 0.6), half(worn));
+  float grassFrom = 4.4;
+#else
   trodden = half(1.0 - smoothstep(3.66, 3.72, away + ragged * 0.16));
 
   float side = roadOffset < 0.0 ? -1.0 : 1.0;
@@ -426,23 +434,25 @@ fragment half4 standardFragment(
   float mended = step(0.72, fract(dice.x * 7.0));
   float patched = mended * smoothstep(0.0, blur, min(inset.x, inset.y));
   float seam = mended * smoothstep(0.02 + blur, 0.01, abs(min(inset.x, inset.y))) * min(1.0, 0.04 / blur);
-  half3 asphalt = half3(0.128, 0.13, 0.134) * mix(half3(1.0), fine, 0.7h) * mix(1.0h, broad, 0.45h) * mix(1.0h, middling, 0.15h);
-  asphalt *= half(mix(1.0, 0.7, patched) * mix(1.0, 0.5, seam));
+  half3 roadway = half3(0.128, 0.13, 0.134) * mix(half3(1.0), fine, 0.7h) * mix(1.0h, broad, 0.45h) * mix(1.0h, middling, 0.15h);
+  roadway *= half(mix(1.0, 0.7, patched) * mix(1.0, 0.5, seam));
 
   float dash = step(floorMod(roadAlong, 9.0), 3.0);
   float2 stripes = saturate((float2(0.06, 0.055) - abs(float2(away - 3.4, roadOffset))) / blur + 0.5) * min(1.0, 0.11 / blur);
   float paint = max(stripes.x, stripes.y * dash * (1.0 - patched)) * smoothstep(0.35, 0.75, float(fine.g * 0.5h + middling * 0.5h)) * 0.88;
-  asphalt = mix(asphalt, half3(0.56, 0.56, 0.53), half(paint));
+  roadway = mix(roadway, half3(0.56, 0.56, 0.53), half(paint));
   float dirt = smoothstep(2.7, 3.8, away + ragged * 1.3);
-  asphalt = mix(asphalt, half3(0.2, 0.17, 0.125) * fine, half(dirt * 0.42));
+  roadway = mix(roadway, half3(0.2, 0.17, 0.125) * fine, half(dirt * 0.42));
+  float grassFrom = 3.85;
+#endif
 
   half3 blades = grassColor.sample(groundSampler, ground / 1.6).rgb;
   half3 tufts = grassColor.sample(smoothSampler, ground / 11.0).rgb;
   half meadow = grassColor.sample(smoothSampler, ground / 60.0).g / 0.155h;
   half3 grass = mix(blades, tufts, 0.4h) * mix(half3(0.6, 0.76, 0.66), half3(0.96, 0.9, 0.78), saturate(meadow * 1.5h - 1.0h));
   half3 gravel = half3(0.25, 0.22, 0.175) * mix(half3(1.0), fine, 1.2h);
-  half3 verge = mix(gravel, grass, half(smoothstep(3.85, 4.5, away + (float(tufts.g) / 0.155 - 1.0) * 0.7 + ragged)));
-  diffuseColor.rgb = mix(verge, asphalt, trodden);
+  half3 verge = mix(gravel, grass, half(smoothstep(grassFrom, grassFrom + 0.65, away + (float(tufts.g) / 0.155 - 1.0) * 0.7 + ragged)));
+  diffuseColor.rgb = mix(verge, roadway, trodden);
 #elif defined(FOLIAGE)
   half4 leaf = map.sample(leafSampler, mapUv);
   float2 texels = mapUv * 1024.0;

@@ -44,7 +44,7 @@ private struct PaintedTwig {
   let depth: Int
 }
 
-private func growTwig(_ canvas: Canvas, _ random: () -> Double, _ twig: PaintedTwig) {
+private func growTwig(_ canvas: Canvas, _ random: () -> Double, _ twig: PaintedTwig, hasLeaves: Bool) {
   let steps = 9
   let step = twig.length / Double(steps)
   var (x, y, angle) = (twig.x, twig.y, twig.angle)
@@ -66,16 +66,23 @@ private func growTwig(_ canvas: Canvas, _ random: () -> Double, _ twig: PaintedT
     canvas.lineTo(nextX - width * 0.3, nextY - width * 0.2)
     canvas.stroke()
     (x, y) = (nextX, nextY)
+    for _ in 0..<(hasLeaves ? 2 : 0) {
+      let tone = 0.7 + random() * 0.5
+      canvas.fillStyle = "rgb(\(112 * tone),\(134 * tone),\(62 * tone))"
+      canvas.beginPath()
+      canvas.ellipse(x + (random() - 0.5) * 130, y + (random() - 0.5) * 130, 7 + random() * 5, 11 + random() * 7, random() * .pi)
+      canvas.fill()
+    }
     if twig.depth == 2 || segment == 0 { continue }
     let side = segment % 2 == 0 ? 1.0 : -1.0
     let reach = twig.length * (0.62 - Double(segment) * 0.045) * (0.7 + random() * 0.5)
-    growTwig(canvas, random, PaintedTwig(x: x, y: y, angle: angle + side * (0.4 + random() * 0.4), length: reach, width: max(3.6, width * 0.62), depth: twig.depth + 1))
+    growTwig(canvas, random, PaintedTwig(x: x, y: y, angle: angle + side * (0.4 + random() * 0.4), length: reach, width: max(3.6, width * 0.62), depth: twig.depth + 1), hasLeaves: hasLeaves)
   }
 }
 
-private func paintTwigs(_ canvas: Canvas) {
+private func paintTwigs(_ canvas: Canvas, hasLeaves: Bool) {
   canvas.lineCap = .round
-  growTwig(canvas, randomFrom(31), PaintedTwig(x: 512, y: 1020, angle: 0, length: 900, width: 9, depth: 0))
+  growTwig(canvas, randomFrom(31), PaintedTwig(x: 512, y: 1020, angle: 0, length: 900, width: 9, depth: 0), hasLeaves: hasLeaves)
 }
 
 extension MeshArrays {
@@ -179,7 +186,10 @@ final class Birches {
   private let twigMaterial: StandardMaterial
   private let variants = SEEDS.map(growBirch)
 
-  init() {
+  private let commonness: Double
+
+  init(hasLeaves: Bool) {
+    commonness = hasLeaves ? 0.75 : 0.4
     let bark = paintTexture(width: 512, height: 1024, isSrgb: true, paint: paintBark)
     barkMaterial = StandardMaterial {
       $0.map = bark
@@ -190,18 +200,18 @@ final class Birches {
       $0.isDoubleSided = true
     }
     twigMaterial = StandardMaterial {
-      $0.map = paintTexture(width: 1024, height: 1024, isSrgb: true, paint: paintTwigs)
+      $0.map = paintTexture(width: 1024, height: 1024, isSrgb: true) { paintTwigs($0, hasLeaves: hasLeaves) }
       $0.alphaTest = 0.4
       $0.hasAlphaToCoverage = true
       $0.isDoubleSided = true
       $0.roughness = 0.9
-      $0.variant = .foliage(mipBoost: 0.36)
+      $0.variant = .foliage(mipBoost: hasLeaves ? 0.1 : 0.36)
     }
   }
 
   func scatter(_ site: Site, _ colliders: inout [Collider]) -> [Node] {
     let random = randomFrom(site.index * 3407 + 29)
-    if random() > 0.4 { return [] }
+    if random() > commonness { return [] }
 
     let side = random() < 0.5 ? -1.0 : 1.0
     let spread = random()

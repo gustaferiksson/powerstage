@@ -36,8 +36,10 @@ public final class Chunk {
 func createPlants(_ road: Road, _ stage: StageId) throws -> Plants {
   switch stage {
   case .snow: try Forest(road, snowfall: 420, foliage: Color(1, 1, 1))
+  case .vargasen: try Forest(road, snowfall: 420, foliage: Color(1, 1, 1), nearTrees: 180, farTrees: 120)
   case .sand: Desert(road)
   case .tarmac: try Forest(road, snowfall: 0, foliage: Color(1.15, 1.6, 0.95))
+  case .ouninpohja: try Forest(road, snowfall: 0, foliage: Color(1.2, 1.55, 1.05), shapes: PINES, nearTrees: 185, farTrees: 140)
   }
 }
 

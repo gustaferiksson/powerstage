@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
-  fatalError("usage: render-scene <png> <snow|sand|tarmac> <steps> [name=value ...]")
+  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja> <steps> [name=value ...]")
 }
 let options = Dictionary(uniqueKeysWithValues: arguments.dropFirst(4).map { argument in
   let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)

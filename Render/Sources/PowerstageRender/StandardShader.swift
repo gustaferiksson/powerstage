@@ -28,6 +28,7 @@ func shaderMacros(for material: StandardMaterial, layout: VertexLayout, isInstan
   case .sandGround: flags.append(("SAND_GROUND", true))
   case .foliage: flags.append(("FOLIAGE", true))
   case .tarmacGround: flags.append(("TARMAC_GROUND", true))
+  case .gravelGround: flags += [("TARMAC_GROUND", true), ("GRAVEL", true)]
   case .paint: flags.append(("PAINT", true))
   case .cabin: flags.append(("CABIN", true))
   case .cockpitDisplay: flags.append(("COCKPIT_DISPLAY", true))
@@ -68,7 +69,8 @@ func textureSlots(of material: StandardMaterial) -> [(slot: Int, texture: Textur
   let own = maps.enumerated().compactMap { index, texture in texture.map { (slot: index + 2, texture: $0) } }
   switch material.variant {
   case .snowGround(let color, let normal), .sandGround(let color, let normal): return own + [(7, color), (8, normal)]
-  case .tarmacGround(let color, let normal, let grassColor, let grassNormal): return own + [(7, color), (8, normal), (9, grassColor), (10, grassNormal)]
+  case .tarmacGround(let color, let normal, let grassColor, let grassNormal), .gravelGround(let color, let normal, let grassColor, let grassNormal):
+    return own + [(7, color), (8, normal), (9, grassColor), (10, grassNormal)]
   default: return own
   }
 }
