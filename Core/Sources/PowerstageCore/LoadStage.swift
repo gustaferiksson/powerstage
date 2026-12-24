@@ -15,13 +15,13 @@ public final class Stage {
   public let paceNotes: PaceNotes
   public private(set) var origin = Vector3()
 
-  public init(_ id: StageId, _ road: Road) throws {
+  public init(_ id: StageId, _ road: Road, car spec: CarSpec = CarSpec()) throws {
     let definition = id.definition
     self.id = id
     self.road = road
     sky = try SkySetup(definition.sky)
     world = try World(road, id)
-    vehicle = Vehicle(road: road, stage: definition)
+    vehicle = Vehicle(road: road, stage: definition, spec: spec)
     spray = Spray(sunDirection: sky.sky.sun.direction, look: definition.spray)
     tracks = TyreTracks(road, definition.tracks)
     chase = ChaseCamera(road)

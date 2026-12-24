@@ -51,9 +51,11 @@ public final class GhostCar {
   private let body: Node
   private let wheels: [CarWheel]
   private let glow = GhostGlow()
+  private let wheelRadius: Double
 
   // Copies the car as it is now, so it must come before the cockpit is added.
   public init(_ car: Car) {
+    wheelRadius = car.wheelRadius
     var copier = Copier(glow: glow)
     root = copier.copyTree(car.root)
     root.rotation.order = .yxz
@@ -77,9 +79,9 @@ public final class GhostCar {
 
     for wheel in wheels {
       let (x, z) = (wheel.steer.position.x, wheel.steer.position.z)
-      wheel.steer.position.y = WHEEL_RADIUS + min(max(x * pose.roll - z * pose.pitch, -MAX_DROOP), MAX_BUMP)
+      wheel.steer.position.y = wheelRadius + min(max(x * pose.roll - z * pose.pitch, -MAX_DROOP), MAX_BUMP)
       wheel.steer.rotation.y = z > 0 ? pose.steerAngle : 0
-      wheel.spin.rotation.x = (ghost.rolled / WHEEL_RADIUS).truncatingRemainder(dividingBy: .pi * 2)
+      wheel.spin.rotation.x = (ghost.rolled / wheelRadius).truncatingRemainder(dividingBy: .pi * 2)
     }
   }
 }

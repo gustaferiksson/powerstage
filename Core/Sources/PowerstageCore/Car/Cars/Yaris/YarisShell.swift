@@ -125,10 +125,6 @@ private func shellPoint(_ degrees: Double, _ z: Double, _ inset: Double) -> Vect
   return Vector3(side * cos(angle) * reach, AXIS_HEIGHT + sin(angle) * reach, z)
 }
 
-func range(_ from: Double, _ to: Double, _ steps: Int) -> [Double] {
-  (0...steps).map { from + (to - from) * Double($0) / Double(steps) }
-}
-
 private func bisect(_ from: Double, _ to: Double, _ isBefore: (Double) -> Bool) -> Double {
   var (low, high) = (from, to)
   for _ in 0..<16 {
@@ -138,11 +134,11 @@ private func bisect(_ from: Double, _ to: Double, _ isBefore: (Double) -> Bool) 
   return low
 }
 
-func flankPoint(_ y: Double, _ z: Double) -> Vector3 {
+func yarisFlankPoint(_ y: Double, _ z: Double) -> Vector3 {
   shellPoint(bisect(0, 60) { shellPoint($0, z, 0).y < y }, z, 0)
 }
 
-func nosePoint(_ x: Double, _ y: Double) -> Vector3 {
+func yarisNosePoint(_ x: Double, _ y: Double) -> Vector3 {
   let degrees = atan2(y - AXIS_HEIGHT, x) * 180 / .pi
   let z = bisect(1.2, LAST_Z) { shellPoint(degrees, $0, 0).x > x }
   if z < LAST_Z - 0.001 { return Vector3(x, y, z) }
@@ -157,7 +153,7 @@ func nosePoint(_ x: Double, _ y: Double) -> Vector3 {
   return Vector3(x, y, depth + (LAST_Z - depth) * seam)
 }
 
-func hatchPoint(_ x: Double, _ y: Double) -> Vector3 { Vector3(x, y, faceDepth(TAIL, x, y)) }
+func yarisHatchPoint(_ x: Double, _ y: Double) -> Vector3 { Vector3(x, y, faceDepth(TAIL, x, y)) }
 
 private let FLANK_STEPS = 48
 private let TOP_STEPS = 56
@@ -223,20 +219,20 @@ private func createBumper() -> Geometry {
     let face = profile.map { Vector3(0, $0.y, 0) + point + inward[step] * $0.x }
     return [Vector3(point.x * 0.8, crease + 0.035, point.z + 0.24)] + face
   }
-  return projectLivery(creaseNormals(createGrid(rows), 0.6)) { quad in
+  return YARIS_SHEET.project(creaseNormals(createGrid(rows), 0.6)) { quad in
     let step = quad / 4
     if abs(inward[step].x) < 0.75 { return .rear }
     return Double(step) < Double(steps) / 2 ? .left : .right
   }
 }
 
-func createShell() -> Geometry {
-  let body = projectLivery(createGrid(range(FIRST_Z, LAST_Z, ROWS).map { z in anglesAcross(z).map { shellPoint($0, z, 0) } }), flankOrTop)
-  let nose = projectLivery(createFace(NOSE, z: LAST_Z, centre: NOSE_CENTRE)) { _ in .front }
-  let tail = projectLivery(createFace(TAIL, z: FIRST_Z, centre: 0.5)) { _ in .rear }
+func createYarisShell() -> Geometry {
+  let body = YARIS_SHEET.project(createGrid(range(FIRST_Z, LAST_Z, ROWS).map { z in anglesAcross(z).map { shellPoint($0, z, 0) } }), flankOrTop)
+  let nose = YARIS_SHEET.project(createFace(NOSE, z: LAST_Z, centre: NOSE_CENTRE)) { _ in .front }
+  let tail = YARIS_SHEET.project(createFace(TAIL, z: FIRST_Z, centre: 0.5)) { _ in .rear }
   return mergeGeometries([body, nose, tail, createBumper()])
 }
 
-func createGlass() -> Geometry {
+func createYarisGlass() -> Geometry {
   createGrid(range(-1.35, 1.53, 60).map { z in range(20, 160, 96).map { shellPoint($0, z, 0.008) } })
 }

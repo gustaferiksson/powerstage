@@ -10,7 +10,7 @@ public struct RaceResult {
 public final class Results {
   private let defaults: UserDefaults
   private let folder: URL
-  private var known: [Course: RaceResult?] = [:]
+  private var known: [String: RaceResult?] = [:]
 
   public init(defaults: UserDefaults = .standard, folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]) {
     (self.defaults, self.folder) = (defaults, folder)
@@ -23,31 +23,34 @@ public final class Results {
     }
   }
 
-  public func best(_ course: Course) -> RaceResult? {
-    if let cached = known[course] { return cached }
-    let best = read(course)
-    known[course] = .some(best)
+  /// Every car has its own times. Those of the Yaris have the names from before there were other cars.
+  public func best(_ course: Course, _ car: CarId = .yaris) -> RaceResult? {
+    let name = car == .yaris ? course.name : "\(course.name)-\(car.rawValue)"
+    if let cached = known[name] { return cached }
+    let best = read(name)
+    known[name] = .some(best)
     return best
   }
 
-  public func save(_ course: Course, _ result: RaceResult) {
-    known[course] = result
-    defaults.set(([result.total] + result.splits).map { "\($0)" }.joined(separator: ","), forKey: "powerstage.v4.best.\(course.name)")
+  public func save(_ course: Course, _ car: CarId = .yaris, _ result: RaceResult) {
+    let name = car == .yaris ? course.name : "\(course.name)-\(car.rawValue)"
+    known[name] = result
+    defaults.set(([result.total] + result.splits).map { "\($0)" }.joined(separator: ","), forKey: "powerstage.v4.best.\(name)")
     do {
-      try encodeTrail(result.trail).write(to: trailFile(course), atomically: true, encoding: .utf8)
+      try encodeTrail(result.trail).write(to: trailFile(name), atomically: true, encoding: .utf8)
     } catch {
-      NSLog("GAME ghost for %@ was not saved: %@", course.name, String(describing: error))
-      try? FileManager.default.removeItem(at: trailFile(course))
+      NSLog("GAME ghost for %@ was not saved: %@", name, String(describing: error))
+      try? FileManager.default.removeItem(at: trailFile(name))
     }
   }
 
-  private func trailFile(_ course: Course) -> URL { folder.appendingPathComponent("powerstage-v4-ghost-\(course.name).txt") }
+  private func trailFile(_ name: String) -> URL { folder.appendingPathComponent("powerstage-v4-ghost-\(name).txt") }
 
-  private func read(_ course: Course) -> RaceResult? {
-    let stored = defaults.string(forKey: "powerstage.v4.best.\(course.name)") ?? ""
+  private func read(_ name: String) -> RaceResult? {
+    let stored = defaults.string(forKey: "powerstage.v4.best.\(name)") ?? ""
     let times = stored.split(separator: ",", omittingEmptySubsequences: false).map { Double($0) ?? .nan }
     guard let total = times.first, times.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
-    let trail = (try? String(contentsOf: trailFile(course), encoding: .utf8)) ?? ""
+    let trail = (try? String(contentsOf: trailFile(name), encoding: .utf8)) ?? ""
     return RaceResult(total: total, splits: Array(times.dropFirst()), trail: decodeTrail(trail, seconds: total))
   }
 }

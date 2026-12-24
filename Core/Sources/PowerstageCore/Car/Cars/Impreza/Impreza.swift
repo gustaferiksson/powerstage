@@ -1,0 +1,1 @@
+func buildImpreza() -> CarBody { buildYaris() }

@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 
 // render-scene <png> <stage> <steps of 1/60 s on autopilot> [name=value ...]
 // z: start here. view: a camera. best: a file with "times;trail" as the browser version stores it. back: metres to fall behind at the end.
+// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
@@ -22,17 +23,18 @@ let options = Dictionary(uniqueKeysWithValues: arguments.dropFirst(4).map { argu
 let (width, height) = (1600, 900)
 let delta = 1.0 / 60
 
-func writePNG(_ texture: MTLTexture, hud: CGImage?, to url: URL) {
+func readImage(_ texture: MTLTexture) -> CGImage {
   var pixels = [UInt8](repeating: 0, count: width * height * 4)
   texture.getBytes(&pixels, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
   let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-  let image = CGImage(
+  return CGImage(
     width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
     bitmapInfo: info, provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
-  let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: image.colorSpace!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-  let frame = CGRect(x: 0, y: 0, width: width, height: height)
-  canvas.draw(image, in: frame)
-  if let hud { canvas.draw(hud, in: frame) }
+}
+
+func writePNG(width: Int, height: Int, to url: URL, _ draw: (CGContext) -> Void) {
+  let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+  draw(canvas)
   let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
   CGImageDestinationAddImage(destination, canvas.makeImage()!, nil)
   CGImageDestinationFinalize(destination)
@@ -61,6 +63,7 @@ if let best = options["best"] {
   try parts[1].write(to: folder.appendingPathComponent("powerstage-v4-ghost-\(id.rawValue)-full.txt"), atomically: true, encoding: .utf8)
 }
 
+guard let car = CarId(rawValue: options["car"] ?? "yaris") else { fatalError("No such car") }
 var started = Date()
 let renderer = try Renderer(device: device, outputFormat: .bgra8Unorm)
 try renderer.resize(height: height)
@@ -68,14 +71,14 @@ let hud = Hud()
 hud.hasPad = options["pad"] != "no"
 let game = Game(
   renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: Settings(defaults: defaults), results: Results(defaults: defaults, folder: folder),
-  isTest: options["race"] == nil)
+  car: car, isTest: options["race"] == nil)
 game.open(try game.build(id))
 guard let stage = game.stage else { fatalError("No stage") }
 print("loaded in", Date().timeIntervalSince(started))
 
 if options["title"] == nil { game.start() }
 if let view = CameraView.allCases.first(where: { String(describing: $0) == options["view"] }) { game.view = view }
-if let z = options["z"].flatMap(Double.init) { game.place(at: z) }
+if let z = options["z"].flatMap(Double.init) ?? (options["studio"] == nil ? nil : 1500) { game.place(at: z) }
 if options["finish"] != nil { game.place(at: stage.road.zAtArc(stage.road.finishArc - 60)) }
 for _ in 0..<steps {
   game.step(delta, controls: nil, lines: height)
@@ -103,14 +106,60 @@ if let eye = vector("eye"), let look = vector("look") {
 let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
 descriptor.usage = [.renderTarget, .shaderRead]
 descriptor.storageMode = .shared
-guard let target = device.makeTexture(descriptor: descriptor), let commands = renderer.queue.makeCommandBuffer() else { fatalError("No target") }
-try renderer.render(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) { target }
-commands.commit()
-commands.waitUntilCompleted()
-if let error = commands.error { fatalError("\(error)") }
+guard let target = device.makeTexture(descriptor: descriptor) else { fatalError("No target") }
+
+func takePicture() throws -> CGImage {
+  guard let commands = renderer.queue.makeCommandBuffer() else { fatalError("No commands") }
+  try renderer.render(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) { target }
+  commands.commit()
+  commands.waitUntilCompleted()
+  if let error = commands.error { fatalError("\(error)") }
+  print("GPU", (commands.gpuEndTime - commands.gpuStartTime) * 1000, "ms", renderer.counts)
+  return readImage(target)
+}
+
+func takeCarPictures() throws -> [CGImage] {
+  for _ in 0..<90 { game.step(delta, controls: Controls(), lines: height) }
+  let state = stage.vehicle.state
+  let middle = Vector3(state.x, state.y + 0.62, state.z) - stage.origin
+  let outside = try [(0.0, 0.75), (0.62, 1.5), (.pi / 2, 0.75), (.pi - 0.62, 1.5), (.pi, 0.75)].map { turn, eyeHeight in
+    let camera = stage.chase.camera
+    let angle = state.yaw + turn
+    camera.position = middle + Vector3(sin(angle) * 8.5, eyeHeight - 0.62, cos(angle) * 8.5)
+    camera.fov = 19
+    camera.up = Vector3(0, 1, 0)
+    camera.viewShift = SIMD2()
+    camera.lookAt(middle.x, middle.y, middle.z)
+    camera.update()
+    return try takePicture()
+  }
+  game.view = .driver
+  for _ in 0..<30 { game.step(delta, controls: Controls(), lines: height) }
+  return try outside + [takePicture()]
+}
+
 let state = stage.vehicle.state
 print("state", state.x, state.y, state.z, state.forwardSpeed, "time", stage.world.time, "race", game.race?.time ?? 0, hud.mode)
-print("GPU", (commands.gpuEndTime - commands.gpuStartTime) * 1000, "ms", renderer.counts)
-writePNG(target, hud: options["hud"] == nil ? nil : MainActor.assumeIsolated { hudImage(hud) }, to: URL(fileURLWithPath: arguments[1]))
+let output = URL(fileURLWithPath: arguments[1])
+if options["studio"] != nil {
+  let pictures = try takeCarPictures()
+  var meshes: [Mesh] = []
+  createCar(car).root.traverse { if let mesh = $0 as? Mesh { meshes.append(mesh) } }
+  let triangles = meshes.reduce(0) { $0 + ($1.geometry.index?.count ?? $1.geometry.position.count) / 3 }
+  print("car", car, triangles, "triangles", meshes.count, "meshes", Set(meshes.map { ObjectIdentifier($0.material) }).count, "materials")
+  writePNG(width: width * 2, height: height * 3, to: output) { canvas in
+    for (index, picture) in pictures.enumerated() {
+      canvas.draw(picture, in: CGRect(x: index % 2 * width, y: (2 - index / 2) * height, width: width, height: height))
+    }
+  }
+} else {
+  let picture = try takePicture()
+  let overlay = options["hud"] == nil ? nil : MainActor.assumeIsolated { hudImage(hud) }
+  let frame = CGRect(x: 0, y: 0, width: width, height: height)
+  writePNG(width: width, height: height, to: output) { canvas in
+    canvas.draw(picture, in: frame)
+    if let overlay { canvas.draw(overlay, in: frame) }
+  }
+}
 defaults.removePersistentDomain(forName: suite)
 try FileManager.default.removeItem(at: folder)

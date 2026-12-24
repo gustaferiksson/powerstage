@@ -2,7 +2,12 @@ import Foundation
 import Observation
 import PowerstageCore
 
-public enum MenuItem: Hashable { case stage(StageId), start, length, ghost, sound, resume, restart, leave }
+public enum MenuItem: Hashable {
+  case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave
+  case career, rally, garage, retire, season(Int), car(CarId), component(Component), repair(DamagePart), carryOn
+}
+
+enum MenuScreen { case title, career, garage, report }
 
 struct StageCard: Equatable {
   let id: StageId
@@ -44,12 +49,14 @@ struct Delta: Equatable {
   }
 }
 
+/// The twelve parts of a car, as the garage lays them out.
+let componentRows = stride(from: 0, to: Component.allCases.count, by: 4).map { Array(Component.allCases[$0..<$0 + 4]) }
+
 func formatTime(_ seconds: Double) -> String {
   let tenths = Int(seconds * 10)
   return String(format: "%d:%04.1f", tenths / 600, Double(tenths % 600) / 10)
 }
 
-private let rpmLimit = 8400.0
 private let finishGuard = 0.8
 
 /// Everything the HUD shows. Each value is written only when it changes, so that a frame redraws only what moved.
@@ -58,6 +65,16 @@ public final class Hud {
   public private(set) var mode = GameMode.loading
   public var failure: String?
   public var hasPad = false
+  /// Which menu is open while the mode is title.
+  private(set) var screen = MenuScreen.title
+  var career: Career?
+  var report: StageReport?
+  var retired: RallyReport?
+  /// Something costly that waits for a second press.
+  private(set) var armed: MenuItem?
+  var isCareerStage = false
+  var freeCar = CarId.yaris
+  var rpmLimit = 8400.0
   var progress = 0.0
 
   var cards: [StageCard] = []
@@ -91,16 +108,41 @@ public final class Hud {
 
   public init() {}
 
-  var isTooSoonToConfirm: Bool { mode == .finished && secondsInMode < finishGuard }
+  var isTooSoonToConfirm: Bool { (mode == .finished || screen == .report) && secondsInMode < finishGuard }
+
+  /// Where back leads out of the app.
+  public var isAtTop: Bool { mode == .title && screen == .title }
+
+  func showReport(_ report: StageReport) {
+    (self.report, retired, screen) = (report, nil, .report)
+    setMode(.finished)
+  }
+
+  func showRetirement(_ report: RallyReport?) {
+    (self.report, retired) = (nil, report)
+    open(.report)
+  }
 
   /// The buttons of the open screen, row by row.
   private var menu: [[MenuItem]] {
     switch mode {
-    case .title: [StageId.allCases.map(MenuItem.stage), [.start], [.length, .ghost, .sound]]
-    case .paused: [[.resume], [.restart], [.leave], [.ghost, .sound]]
-    case .finished: [[.restart, .leave]]
+    case .title:
+      switch screen {
+      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.length, .freeCar], [.ghost, .sound]]
+      case .career: careerMenu
+      case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
+      case .report: [[.carryOn]]
+      }
+    case .paused: isCareerStage ? [[.resume], [.restart], [.leave], [.sound]] : [[.resume], [.restart], [.leave], [.ghost, .sound]]
+    case .finished: screen == .report ? [[.carryOn]] : [[.restart, .leave]]
     case .loading, .driving: []
     }
+  }
+
+  private var careerMenu: [[MenuItem]] {
+    guard let career else { return [] }
+    if career.isSeasonOver { return [career.unlockedSeasons.reversed().map { .season($0.number) }, [.garage]] }
+    return [[.rally], career.progress == nil ? [.garage] : [.garage, .retire]]
   }
 
   /// False when there is no button that way.
@@ -112,6 +154,19 @@ public final class Hud {
     guard menu.indices.contains(nextRow) else { return false }
     if nextRow == row && !menu[row].indices.contains(nextColumn) { return false }
     self.selection = menu[nextRow][min(nextColumn, menu[nextRow].count - 1)]
+    armed = nil
+    return true
+  }
+
+  func open(_ next: MenuScreen) {
+    screen = next
+    armed = nil
+    setMode(.title)
+  }
+
+  /// True on the second press.
+  func confirmsTwice(_ item: MenuItem) -> Bool {
+    if armed == item { armed = nil } else { armed = item; return false }
     return true
   }
 
@@ -119,9 +174,9 @@ public final class Hud {
     mode = next
     secondsInMode = 0
     selection = switch next {
-    case .title: .start
+    case .title: screen == .title ? .career : screen == .garage ? career.map { .car($0.selected.setup.car) } : menu.first?.first
     case .paused: .resume
-    case .finished: .restart
+    case .finished: screen == .report ? .carryOn : .restart
     case .loading, .driving: nil
     }
   }

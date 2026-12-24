@@ -11,6 +11,22 @@ private let cabinSpeedBlur = 0.45
 /// Half the browser's 4096: saves 3 ms a frame on an A12.
 private let shadowMapSize = 2048
 
+/// One car as it is shown: built off the main thread, used on it.
+private struct CarModel {
+  let id: CarId
+  let rig: CarRig
+  let ghost: GhostCar
+  let cockpit: Cockpit
+
+  init(_ id: CarId) {
+    self.id = id
+    rig = CarRig(id)
+    // The ghost copies the car, so it comes before the cockpit does.
+    ghost = GhostCar(rig.car)
+    cockpit = Cockpit(rig.car)
+  }
+}
+
 /// The session of main.ts: one loaded stage, the car, the race, and what the HUD shows of them.
 /// `enter`, `press` and `refreshHud` belong to the main thread; `step` may run elsewhere as long as nothing else uses the game.
 public final class Game {
@@ -25,21 +41,27 @@ public final class Game {
   private let results: Results
   private let audio: GameAudio?
   private let rumble: PadRumble?
-  private let rig = CarRig()
-  private let ghostCar: GhostCar
-  private let cockpit: Cockpit
+  private let career: Career
+  private var model: CarModel
+  private var isSwapping = false
+  private var wantedCar: CarId
+  private var afterSwap: [() -> Void] = []
+  private var course: Course?
+  private var isCareerStage = false
   private var roads: [Course: Road] = [:]
   private var events: [Race.Event] = []
   private var controls = Controls()
 
   /// Tests need no controller, skip the countdown and must bring their own results, so that they never beat the player's.
-  public init(renderer: Renderer, hud: Hud, aspect: Double, settings: Settings, results: Results, isTest: Bool, hasSoundAndRumble: Bool = false) {
+  public init(renderer: Renderer, hud: Hud, aspect: Double, settings: Settings, results: Results, car: CarId? = nil, isTest: Bool, hasSoundAndRumble: Bool = false) {
     (self.renderer, self.hud, self.aspect, self.settings, self.results, self.isTest) = (renderer, hud, aspect, settings, results, isTest)
     audio = hasSoundAndRumble ? GameAudio(isMuted: !settings.hasSound) : nil
     rumble = hasSoundAndRumble ? PadRumble() : nil
-    // The ghost copies the car, so it comes before the cockpit does.
-    ghostCar = GhostCar(rig.car)
-    cockpit = Cockpit(rig.car)
+    career = Career(defaults: settings.defaults)
+    wantedCar = car ?? settings.car
+    model = CarModel(wantedCar)
+    hud.career = career
+    if let car { settings.car = car }
   }
 
   public var arc: Double {
@@ -52,13 +74,15 @@ public final class Game {
   // MARK: Stages
 
   /// Loads in the background. The old stage goes first, because two do not fit well in the memory of an Apple TV.
-  public func enter(_ id: StageId, then done: @escaping (Error?) -> Void = { _ in }) {
+  public func enter(_ id: StageId, then done: @escaping (Error?) -> Void = { _ in }) { load(Course(stage: id, length: settings.length), then: done) }
+
+  private func load(_ course: Course, then done: @escaping (Error?) -> Void) {
     hud.setMode(.loading)
     hud.progress = 0.2
     (stage, race) = (nil, nil)
     renderer.forgetStage()
     DispatchQueue.global(qos: .userInitiated).async { [self] in
-      let built = Result { try build(id) }
+      let built = Result { try build(course) }
       DispatchQueue.main.async { [self] in
         do {
           open(try built.get())
@@ -70,15 +94,17 @@ public final class Game {
     }
   }
 
-  public func build(_ id: StageId) throws -> Stage {
-    for candidate in StageId.allCases {
-      let course = Course(stage: candidate, length: settings.length)
-      if roads[course] == nil { roads[course] = Road(course.road) }
+  public func build(_ id: StageId) throws -> Stage { try build(Course(stage: id, length: settings.length)) }
+
+  private func build(_ course: Course) throws -> Stage {
+    for needed in StageId.allCases.map({ Course(stage: $0, length: settings.length) }) + [course] where roads[needed] == nil {
+      roads[needed] = Road(needed.road)
     }
-    let built = try Stage(id, roads[Course(stage: id, length: settings.length)]!)
+    let built = try Stage(course.stage, roads[course]!, car: spec(of: model.id))
     built.chase.camera.aspect = aspect
+    (built.chase.eye, built.chase.bonnet) = (model.rig.car.eye, model.rig.car.layout.bonnetCamera)
     built.sky.sky.sun.shadow.size = shadowMapSize
-    built.scene.add(rig.root, ghostCar.root)
+    built.scene.add(model.rig.root, model.ghost.root)
     built.vehicle.placeOnRoad(START_Z)
     built.world.fill(START_Z)
     try renderer.prepareStage(built.scene)
@@ -96,27 +122,98 @@ public final class Game {
 
   public func open(_ built: Stage) {
     stage = built
+    course = Course(stage: built.id, length: built.road === roads[Course(stage: built.id, length: .half)] ? .half : .full)
     showStages()
     hud.setMode(.title)
+  }
+
+  // MARK: Cars
+
+  /// Free play has the cars of the career as they are upgraded, but never damaged.
+  private func spec(of car: CarId) -> CarSpec { (career.cars.first { $0.setup.car == car }?.setup ?? CarSetup(car)).spec() }
+
+  private var freeCars: [CarId] { CarId.allCases.filter { career.owns($0) || $0 == .yaris } }
+
+  /// Builds the body in the background and then puts it on the stage. Of quick changes only the last one counts.
+  private func show(_ car: CarId, then done: @escaping () -> Void = {}) {
+    wantedCar = car
+    afterSwap.append(done)
+    if isSwapping { return }
+    isSwapping = true
+    swapCar()
+  }
+
+  private func swapCar() {
+    let car = wantedCar
+    if car == model.id { return finishSwap() }
+    DispatchQueue.global(qos: .userInitiated).async { [self] in
+      let next = CarModel(car)
+      let prepared = Result { try renderer.prepare(next.rig.root); try renderer.prepare(next.ghost.root) }
+      DispatchQueue.main.async { [self] in
+        if case .failure(let error) = prepared { report(error) }
+        stage?.scene.remove(model.rig.root, model.ghost.root)
+        model = next
+        stage?.scene.add(next.rig.root, next.ghost.root)
+        if let chase = stage?.chase { (chase.eye, chase.bonnet) = (next.rig.car.eye, next.rig.car.layout.bonnetCamera) }
+        stage?.vehicle.change(to: spec(of: car))
+        car == wantedCar ? finishSwap() : swapCar()
+      }
+    }
+  }
+
+  private func finishSwap() {
+    isSwapping = false
+    let waiting = afterSwap
+    afterSwap = []
+    for done in waiting { done() }
   }
 
   private func showStages() {
     guard let stage else { return }
     hud.length = settings.length
+    hud.freeCar = settings.car
     hud.hasGhost = settings.hasGhost
     hud.hasSound = settings.hasSound
     hud.stage = stage.id
     hud.cards = StageId.allCases.map { id in
       let course = Course(stage: id, length: settings.length)
-      return StageCard(id: id, name: id.definition.name, kilometres: (roads[course]?.finishArc ?? 0) / 1000, best: results.best(course)?.total)
+      return StageCard(id: id, name: id.definition.name, kilometres: (roads[course]?.finishArc ?? 0) / 1000, best: results.best(course, settings.car)?.total)
     }
   }
 
   // MARK: Actions
 
+  /// Free play, on the stage that is open.
   public func start() {
     guard let stage, hud.hasPad || isTest else { return }
-    race = Race(Course(stage: stage.id, length: settings.length), stage, results, hasCountdown: !isTest)
+    let car = settings.car
+    prepare(Course(stage: stage.id, length: settings.length), car) { [self] course in run(course, car: car, spec: spec(of: car), isCareer: false) }
+  }
+
+  /// The next stage of the rally, or the same one again after a restart.
+  private func startCareerStage() {
+    guard hud.hasPad || isTest, let course = career.nextCourse else { return }
+    prepare(course, career.selected.setup.car) { [self] _ in
+      guard let start = career.beginStage() else { return }
+      run(start.course, car: start.car, spec: start.spec, isCareer: true)
+    }
+  }
+
+  private func prepare(_ course: Course, _ car: CarId, then begin: @escaping (Course) -> Void) {
+    show(car) { [self] in
+      if stage != nil && self.course == course { return begin(course) }
+      load(course) { [self] error in
+        if let error { return report(error) }
+        begin(course)
+      }
+    }
+  }
+
+  private func run(_ course: Course, car: CarId, spec: CarSpec, isCareer: Bool) {
+    guard let stage else { return }
+    stage.vehicle.change(to: spec)
+    (isCareerStage, hud.isCareerStage, hud.rpmLimit) = (isCareer, isCareer, spec.maxRpm)
+    race = Race(course, stage, isCareer ? nil : results, car: car, hasCountdown: !isTest)
     events = []
     hud.setMode(.driving)
     hud.beginRun()
@@ -134,11 +231,48 @@ public final class Game {
 
   private func leave() {
     guard hud.mode == .paused || hud.mode == .finished else { return }
+    if isCareerStage { abandon() }
     silence()
     race = nil
     place(at: START_Z)
+    isCareerStage ? openCareer() : openTitle()
+  }
+
+  /// The damage stays when a stage is left or restarted before the finish.
+  private func abandon() {
+    if let race, !race.isFinished { career.abandonStage(damage: race.damage) }
+  }
+
+  private func restart() {
+    if !isCareerStage { return start() }
+    abandon()
+    startCareerStage()
+  }
+
+  private func openTitle() {
     showStages()
-    hud.setMode(.title)
+    hud.open(.title)
+    show(settings.car)
+  }
+
+  private func openCareer() {
+    hud.open(.career)
+    show(career.selected.setup.car)
+  }
+
+  private func openGarage() {
+    place(at: START_Z)
+    hud.open(.garage)
+  }
+
+  private func goBack() {
+    switch (hud.mode, hud.screen) {
+    case (.paused, _): resume()
+    case (.finished, _): leave()
+    case (.title, .garage), (.title, .report): openCareer()
+    case (.title, .career): openTitle()
+    default: return
+    }
   }
 
   public func pause() {
@@ -162,9 +296,10 @@ public final class Game {
     switch action {
     case .up, .down, .left, .right: move(action)
     case .confirm: confirm()
-    case .back: hud.mode == .paused ? resume() : leave()
+    case .back: goBack()
     case .pause: hud.mode == .paused ? resume() : hud.mode == .finished ? confirm() : pause()
-    case .restart: if isRacing { start() }
+    // A restart costs time in a career, so there it takes the pause menu.
+    case .restart: if isRacing { isCareerStage ? pause() : start() }
     case .recover:
       guard hud.mode == .driving, let stage, race?.isWaiting == false else { return }
       stage.vehicle.placeOnRoad(stage.road.locate(stage.vehicle.state.x, stage.vehicle.state.z).row.z)
@@ -175,8 +310,13 @@ public final class Game {
   }
 
   private func move(_ direction: Action) {
-    if hud.move(direction) { return }
-    guard hud.mode == .title, hud.selection == .start, direction == .left || direction == .right, let stage else { return }
+    if hud.move(direction) {
+      if hud.screen == .garage {
+        if case .car(let car) = hud.selection { show(car) } else { show(career.selected.setup.car) }
+      }
+      return
+    }
+    guard hud.isAtTop, hud.selection == .start, direction == .left || direction == .right, let stage else { return }
     let stages = StageId.allCases
     let current = stages.firstIndex(of: stage.id)!
     enter(stages[(current + (direction == .left ? -1 : 1) + stages.count) % stages.count], then: report)
@@ -184,15 +324,32 @@ public final class Game {
 
   private func confirm() {
     if hud.isTooSoonToConfirm { return }
-    switch hud.selection {
+    guard let item = hud.selection else { return }
+    switch item {
     case .stage(let id): id == stage?.id ? start() : enter(id, then: report)
-    case .start, .restart: start()
+    case .start: start()
+    case .restart: restart()
     case .resume: resume()
     case .leave: leave()
     case .length:
       guard let stage else { return }
       settings.length = settings.length == .full ? .half : .full
       enter(stage.id, then: report)
+    case .freeCar:
+      let cars = freeCars
+      settings.car = cars[((cars.firstIndex(of: settings.car) ?? 0) + 1) % cars.count]
+      showStages()
+      show(settings.car)
+    case .career, .carryOn: leaveReport()
+    case .garage: openGarage()
+    case .rally: driveRally()
+    case .retire: if hud.confirmsTwice(item) { hud.showRetirement(career.retireRally()) }
+    case .season(let number):
+      career.startSeason(number)
+      openCareer()
+    case .car(let car): pick(car)
+    case .component(let component): career.upgrade(component)
+    case .repair(let part): career.repair(part)
     case .ghost:
       settings.hasGhost.toggle()
       hud.hasGhost = settings.hasGhost
@@ -200,7 +357,23 @@ public final class Game {
       settings.hasSound.toggle()
       hud.hasSound = settings.hasSound
       audio?.setMuted(!settings.hasSound)
-    case nil: return
+    }
+  }
+
+  private func leaveReport() { hud.mode == .finished ? leave() : openCareer() }
+
+  private func driveRally() {
+    if career.progress != nil { return startCareerStage() }
+    if !career.canEnter { return openGarage() }
+    career.enterRally()
+    startCareerStage()
+  }
+
+  private func pick(_ car: CarId) {
+    if career.owns(car) {
+      career.select(car)
+    } else if career.money >= car.price, hud.confirmsTwice(.car(car)) {
+      career.buy(car)
     }
   }
 
@@ -217,6 +390,7 @@ public final class Game {
     guard let stage else { return }
     let vehicle = stage.vehicle
     controls = hud.mode == .finished ? rollToStop(stage.road, vehicle.state) : (hud.mode == .driving ? wanted : nil) ?? driveAlongRoad(stage.road, vehicle.state)
+    if race == nil && hud.screen == .garage { controls = Controls(handbrake: 1) }
     if let race {
       if let event = race.update(delta, controls) { events.append(event) }
     } else {
@@ -228,11 +402,15 @@ public final class Game {
     let (state, origin, camera) = (vehicle.state, stage.origin, stage.chase.camera)
     let shownView = shownView
     stage.world.update(state.z, delta: delta)
-    rig.update(state, origin: origin, isBraking: controls.brake > 0.1 || controls.handbrake > 0.5)
+    model.rig.update(state, origin: origin, isBraking: controls.brake > 0.1 || controls.handbrake > 0.5)
     stage.tracks.update(state, origin: origin)
-    cockpit.setVisible(shownView == .driver)
-    if shownView == .driver { cockpit.update(state, delta: delta, handbrake: controls.handbrake) }
+    model.cockpit.setVisible(shownView == .driver)
+    if shownView == .driver { model.cockpit.update(state, delta: delta, handbrake: controls.handbrake) }
     stage.chase.update(state: state, delta: delta, origin: origin, view: shownView)
+    if race == nil && hud.screen != .title {
+      stage.chase.camera.viewShift.x = hud.screen == .garage ? -0.31 : -0.27
+      stage.chase.camera.update()
+    }
     placeGhost()
 
     let pixelScale = Double(lines) / (2 * tan(camera.fov * .pi / 360))
@@ -264,7 +442,7 @@ public final class Game {
   private func placeGhost() {
     guard let stage else { return }
     let pose = isRacing && settings.hasGhost ? race?.ghostPose : nil
-    ghostCar.update(pose, origin: stage.origin, player: rig.root.position, camera: stage.chase.camera.position)
+    model.ghost.update(pose, origin: stage.origin, player: model.rig.root.position, camera: stage.chase.camera.position)
   }
 
   public func film(delta: Double) -> FilmOptions {
@@ -298,6 +476,10 @@ public final class Game {
     case .split(let kilometre, let seconds, let best): hud.showSplit(kilometre: kilometre, seconds: seconds, best: best)
     case .stranded: hud.showMessage("Press X to get back on the road")
     case .finished(let seconds, let best):
+      if isCareerStage {
+        if let report = career.finishStage(seconds: seconds, damage: race.damage) { hud.showReport(report) }
+        return
+      }
       if isTest { return start() }
       let name = stage.id.definition.name
       hud.finish = Finish(name: race.course.length == .half ? "Half \(name)" : name, seconds: seconds, best: best)

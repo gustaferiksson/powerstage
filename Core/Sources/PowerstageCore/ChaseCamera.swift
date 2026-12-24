@@ -4,6 +4,9 @@ public enum CameraView: CaseIterable { case chase, far, bonnet, driver, tracksid
 
 public final class ChaseCamera {
   public let camera = PerspectiveCamera(near: 0.12, far: 6000)
+  /// The driver's eye and the bonnet camera [height, distance ahead] of the car in use, measured from the road.
+  public var eye = Vector3(DRIVER_X, 1.165, -0.09)
+  public var bonnet = SIMD2(1.2, 0.98)
   private let road: Road
   private var head = DriverHead()
   private var trackside = Vector3()
@@ -53,14 +56,14 @@ public final class ChaseCamera {
 
     case .bonnet:
       let (sine, cosine) = (sin(state.yaw), cos(state.yaw))
-      let forward = 0.98
+      let forward = bonnet.y
       camera.up = Vector3(-state.roll * cosine, 1, state.roll * sine)
-      camera.position = Vector3(car.x + sine * forward + jitterX, car.y + 1.2 - state.pitch * forward + jitterY, car.z + cosine * forward)
-      camera.lookAt(car.x + sine * 12, car.y + 0.95 - state.pitch * 12, car.z + cosine * 12)
+      camera.position = Vector3(car.x + sine * forward + jitterX, car.y + bonnet.x - state.pitch * forward + jitterY, car.z + cosine * forward)
+      camera.lookAt(car.x + sine * 12, car.y + bonnet.x - 0.25 - state.pitch * 12, car.z + cosine * 12)
       camera.fov = 62 + min(1, speed / 50) * 14
 
     case .driver:
-      let gaze = head.update(state: state, delta: delta, drift: drift, position: car)
+      let gaze = head.update(state: state, delta: delta, drift: drift, seat: eye, position: car)
       camera.up = gaze.up
       camera.position = gaze.eye
       camera.lookAt(gaze.target.x, gaze.target.y, gaze.target.z)

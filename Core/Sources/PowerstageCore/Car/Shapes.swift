@@ -19,6 +19,10 @@ func smoothOutline(_ points: Outline, _ steps: Int) -> Outline {
   }
 }
 
+func range(_ from: Double, _ to: Double, _ steps: Int) -> [Double] {
+  (0...steps).map { from + (to - from) * Double($0) / Double(steps) }
+}
+
 func createGrid(_ points: [[Vector3]]) -> Geometry {
   let columns = points[0].count
   var arrays = MeshArrays()

@@ -20,11 +20,13 @@ private func paintContactShadow() -> Texture {
 
 public final class CarRig {
   public let root = Node()
-  public let car = createCar()
+  public let car: Car
   private let shadow: Mesh
 
-  public init() {
-    let geometry = createPlane(width: 2.7, height: 5.3).rotateX(-.pi / 2)
+  public init(_ id: CarId = .yaris) {
+    car = createCar(id)
+    let size = car.layout.size
+    let geometry = createPlane(width: size.width * 1.5, height: size.length * 1.2927).rotateX(-.pi / 2)
     shadow = Mesh(geometry, StandardMaterial {
       $0.map = paintContactShadow()
       $0.isUnlit = true
@@ -46,7 +48,7 @@ public final class CarRig {
     for (wheel, parts) in zip(state.wheels, car.wheels) {
       let mount = wheel.left * state.roll - wheel.forward * state.pitch
       let travel = min(max(mount + wheel.compression - state.restCompression, -MAX_DROOP), MAX_BUMP)
-      parts.steer.position.y += (WHEEL_RADIUS + travel - parts.steer.position.y) * 0.4
+      parts.steer.position.y += (car.wheelRadius + travel - parts.steer.position.y) * 0.4
       parts.steer.rotation.y = wheel.isFront ? state.steerAngle : 0
       parts.spin.rotation.x = wheel.spin.truncatingRemainder(dividingBy: .pi * 2)
     }

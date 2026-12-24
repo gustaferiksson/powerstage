@@ -1,0 +1,1 @@
+func buildEscort() -> CarBody { buildYaris() }

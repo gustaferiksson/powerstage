@@ -160,7 +160,7 @@ public struct StageDefinition {
   )
 }
 
-public enum StageId: String, CaseIterable {
+public enum StageId: String, CaseIterable, Sendable {
   case snow, sand, tarmac
 
   public var definition: StageDefinition {
@@ -172,9 +172,9 @@ public enum StageId: String, CaseIterable {
   }
 }
 
-public enum StageLength: String, CaseIterable { case full, half }
+public enum StageLength: String, CaseIterable, Sendable { case full, half }
 
-public struct Course: Hashable {
+public struct Course: Hashable, Sendable {
   public let stage: StageId
   public let length: StageLength
 
