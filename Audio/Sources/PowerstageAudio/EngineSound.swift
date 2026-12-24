@@ -21,8 +21,12 @@ struct EngineVoice {
   var loudness = 1.0
   var turbo = 1.0
   var gearWhine = 1.0
+  /// How much louder the exhaust part makes the engine, but not the bangs.
+  var openness = 1.0
+  /// Added to the chance of a backfire at high revs.
+  var extraPops = 0.0
 
-  init(_ car: CarId) {
+  init(_ car: CarId, exhaustLevel: Int = 0) {
     turbo = car.hasTurbo ? 1 : 0
     switch car {
     case .golf:
@@ -52,7 +56,16 @@ struct EngineVoice {
       (loudness, gearWhine) = (1.05, 0.8)
     case .yaris: break
     }
+
+    let level = Double(min(Component.maxLevel, max(0, exhaustLevel)))
+    openness = 1 + 0.05 * level
+    extraPops = 0.025 * level
+    rasp += 0.14 * level
+    drive *= 1 + 0.08 * level
+    brightness *= 1 + 0.08 * level
   }
+
+  func popChance(rpm: Double) -> Double { BACKFIRE_CHANCE + (rpm > HIGH_REVS ? extraPops : 0) }
 }
 
 let ENGINE_VOLUME: Float = 1.5
@@ -64,6 +77,7 @@ private let LOOP_SECONDS = 1.7
 private let SOUND_SPEED = 480.0
 private let LOOP_RATE = 32000.0
 private let BACKFIRE_CHANCE = 0.35
+private let HIGH_REVS = 6000.0
 private let BANG_SEEDS: [UInt32] = [11, 23, 47, 91]
 
 private struct Random {
@@ -193,7 +207,7 @@ private func renderBang(_ voice: EngineVoice, _ seed: UInt32) -> [Float] {
     dulled += (exhaust.next(burst) - dulled) * 0.12
     return Float(dulled)
   }
-  return normalise(samples, 0.2)
+  return normalise(samples, 0.2 / voice.openness)
 }
 
 /// Samples that live as long as the app, with the first one repeated at the end for reading between two.
@@ -223,9 +237,9 @@ struct EngineParts {
 
   let loudness: Float
 
-  init(_ car: CarId = .yaris) {
-    let voice = EngineVoice(car)
-    loudness = Float(voice.loudness)
+  init(_ car: CarId = .yaris, exhaustLevel: Int = 0) {
+    let voice = EngineVoice(car, exhaustLevel: exhaustLevel)
+    loudness = Float(voice.loudness * voice.openness)
     let (loops, bangs) = (UnsafeMutablePointer<Recording>.allocate(capacity: ANCHORS.count * 2), UnsafeMutablePointer<Recording>.allocate(capacity: BANG_SEEDS.count))
     DispatchQueue.concurrentPerform(iterations: ANCHORS.count * 2 + BANG_SEEDS.count) { index in
       if index < ANCHORS.count * 2 {
@@ -260,8 +274,8 @@ struct Backfire {
   var count = 0
   var delays = SIMD2<Double>(), strengths = SIMD2<Float>(), rates = SIMD2<Double>(), recordings = SIMD2<Int32>()
 
-  init(random: () -> Double) {
-    count = random() < BACKFIRE_CHANCE ? 1 + Int(random() * Double(MOST_BANGS)) : 0
+  init(chance: Double, random: () -> Double) {
+    count = random() < chance ? 1 + Int(random() * Double(MOST_BANGS)) : 0
     for bang in 0..<count {
       delays[bang] = 0.06 + Double(bang) * 0.09 + random() * 0.06
       strengths[bang] = Float(0.1 + random() * 0.12)

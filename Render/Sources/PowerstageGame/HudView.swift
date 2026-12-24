@@ -67,6 +67,7 @@ public struct HudView: View {
       case .finished where hud.screen == .report: ReportScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .finished: FinishScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .loading: LoadingScreen(hud: hud)
+      case .replay: ReplayScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .driving: EmptyView()
       }
     }
@@ -88,6 +89,35 @@ private struct DriveScreen: View {
       .frame(maxHeight: .infinity, alignment: .top)
       Dash(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
+  }
+}
+
+private struct ReplayScreen: View {
+  let hud: Hud
+
+  var body: some View {
+    HStack(spacing: 24 * u) {
+      Text("REPLAY").type(44, .heavyItalic)
+      Text(hud.time).type(44)
+      Legend(rows: [[("Y", "Camera"), ("B", "Back")]])
+    }
+    .padding(.vertical, 12 * u)
+    .padding(.horizontal, 20 * u)
+    .panelled()
+  }
+}
+
+struct MedalIcon: View {
+  let medal: Medal
+  let size: CGFloat
+
+  var body: some View {
+    let color = switch medal {
+    case .gold: Color(red: 0.96, green: 0.72, blue: 0.14)
+    case .silver: Color(red: 0.66, green: 0.7, blue: 0.76)
+    case .bronze: Color(red: 0.76, green: 0.46, blue: 0.25)
+    }
+    Image(systemName: "medal.fill").font(.system(size: size * u)).foregroundStyle(color)
   }
 }
 
@@ -445,7 +475,10 @@ private struct TitleScreen: View {
             VStack(alignment: .leading, spacing: 8 * u) {
               Text(card.name).type(30)
               Text(String(format: "%.1f km", card.kilometres)).type(22)
-              Text(card.best.map { "Best \(formatTime($0))" } ?? "No time yet").type(22)
+              HStack(spacing: 8 * u) {
+                Text(card.best.map { "Best \(formatTime($0))" } ?? "No time yet").type(22)
+                if let medal = card.medal { MedalIcon(medal: medal, size: 20) }
+              }
             }
             .foregroundStyle(isPicked ? ink : .white)
             .padding(.vertical, 16 * u)
@@ -513,10 +546,12 @@ private struct FinishScreen: View {
       HStack(spacing: 18 * u) {
         Text(formatTime(finish.seconds)).type(96)
         DeltaBadge(delta: Delta(finish.seconds, best: finish.best))
+        if let medal = finish.medal { MedalIcon(medal: medal, size: 64) }
       }
       Text(finish.best.map { finish.seconds < $0 ? "New best time" : "Best time \(formatTime($0))" } ?? "New best time").type(26, .demiBold)
       HStack(spacing: 16 * u) {
         BigButton(hud: hud, item: .restart, title: "Run again", isMain: true)
+        BigButton(hud: hud, item: .replay, title: "Replay")
         BigButton(hud: hud, item: .leave, title: "Change stage")
       }
       Legend(rows: [[("A", "Select"), ("B", "Change stage")]])

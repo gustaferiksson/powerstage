@@ -3,7 +3,7 @@ import Observation
 import PowerstageCore
 
 public enum MenuItem: Hashable {
-  case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave
+  case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave, replay
   case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
 }
 
@@ -14,6 +14,7 @@ struct StageCard: Equatable {
   let name: String
   let kilometres: Double
   let best: Double?
+  let medal: Medal?
 }
 
 struct ShownNote {
@@ -31,6 +32,7 @@ struct Finish {
   let name: String
   let seconds: Double
   let best: Double?
+  let medal: Medal?
 }
 
 struct Delta: Equatable {
@@ -84,7 +86,7 @@ public final class Hud {
   var length = StageLength.full
   var hasGhost = true
   var hasSound = true
-  var finish = Finish(name: "", seconds: 0, best: nil)
+  var finish = Finish(name: "", seconds: 0, best: nil, medal: nil)
   private(set) var selection: MenuItem?
 
   private(set) var distance = "0.00"
@@ -137,8 +139,8 @@ public final class Hud {
       case .report: [[.carryOn]]
       }
     case .paused: isCareerStage ? [[.resume], [.restart], [.leave], [.sound]] : [[.resume], [.restart], [.leave], [.ghost, .sound]]
-    case .finished: screen == .report ? [[.carryOn]] : [[.restart, .leave]]
-    case .loading, .driving: []
+    case .finished: screen == .report ? [[.carryOn, .replay]] : [[.restart, .replay, .leave]]
+    case .loading, .driving, .replay: []
     }
   }
 
@@ -189,9 +191,23 @@ public final class Hud {
     case .title: screen == .title ? .career : screen == .garage ? career.map { .car($0.selected.setup.car) } : menu.first?.first
     case .paused: .resume
     case .finished: screen == .report ? .carryOn : .restart
-    case .loading, .driving: nil
+    case .loading, .driving, .replay: nil
     }
   }
+
+  /// After loading, the button that asked for it stays selected.
+  func reopenTitle(at item: MenuItem?) {
+    setMode(.title)
+    if let item, menu.contains(where: { $0.contains(item) }) { selection = item }
+  }
+
+  /// Back from a replay, to the button that started it.
+  func endReplay() {
+    setMode(.finished)
+    selection = .replay
+  }
+
+  func showReplay(seconds: Double) { write(\.time, formatTime(seconds)) }
 
   func beginRun() {
     (count, split, message, cut) = (nil, nil, nil, 1)

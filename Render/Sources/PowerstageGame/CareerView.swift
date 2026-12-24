@@ -284,7 +284,10 @@ struct ReportScreen: View {
           }
         }
       }
-      BigButton(hud: hud, item: .carryOn, title: "Continue", isMain: true)
+      HStack(spacing: 16 * u) {
+        BigButton(hud: hud, item: .carryOn, title: "Continue", isMain: true)
+        if hud.mode == .finished { BigButton(hud: hud, item: .replay, title: "Replay") }
+      }
     }
     .frame(width: 640 * u)
     .padding(.vertical, 26 * u)

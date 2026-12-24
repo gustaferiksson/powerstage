@@ -223,8 +223,8 @@ final class SoundTests: XCTestCase {
   }
 
   /// Octaves of a car's engine alone at full throttle, and how strong the beat of a whole engine cycle is against that of the cylinders.
-  private func listen(to car: CarId, rpm: Double) -> (octaves: [Float], burble: Float, level: Float) {
-    var player = EnginePlayer(EngineParts(car))
+  private func listen(to car: CarId, rpm: Double, exhaustLevel: Int = 0) -> (octaves: [Float], burble: Float, level: Float) {
+    var player = EnginePlayer(EngineParts(car, exhaustLevel: exhaustLevel))
     player.start(0)
     player.aim(rpm: Float(rpm), gains: loopGains(rpm: rpm, load: 1))
     let samples = (0..<96000).map { player.next($0) }.suffix(65536)
@@ -249,6 +249,32 @@ final class SoundTests: XCTestCase {
     for car in [CarId.volvo, .impreza, .yaris] { XCTAssertGreaterThan(decibels(top(.golf)), decibels(top(car)) + 3, "\(car)") }
     for (car, voice) in voices { XCTAssertEqual(voice.level, voices[.yaris]!.level, accuracy: 3, "\(car)") }
     for car in [CarId.golf, .escort] { XCTAssertEqual(EngineVoice(car).turbo, 0) }
+  }
+
+  func testExhaustIsHeardButSeldomPops() {
+    for car in CarId.allCases {
+      let sounds = (0...3).map { listen(to: car, rpm: 6000, exhaustLevel: $0) }
+      print("exhaust \(car): level \(sounds.map(\.level)), 2 kHz octave \(sounds.map { $0.octaves[6] })")
+      for level in 1...3 {
+        XCTAssertGreaterThan(sounds[level].level, sounds[level - 1].level, "\(car) \(level)")
+        XCTAssertGreaterThan(sounds[level].octaves[6], sounds[level - 1].octaves[6], "\(car) \(level)")
+        XCTAssertEqual(EngineVoice(car, exhaustLevel: level).turbo, EngineVoice(car).turbo)
+      }
+      XCTAssertLessThan(sounds[3].level, sounds[0].level + 2.5, "\(car)")
+    }
+
+    let lifts = 50000
+    func share(_ level: Int, rpm: Double) -> Double {
+      let (random, chance) = (seeded(5), EngineVoice(.golf, exhaustLevel: level).popChance(rpm: rpm))
+      return Double((0..<lifts).filter { _ in Backfire(chance: chance, random: random).count > 0 }.count) / Double(lifts)
+    }
+    let high = (0...3).map { share($0, rpm: 7000) }
+    print("pops at high revs \(high), below \((0...3).map { share($0, rpm: 5500) })")
+    for level in 1...3 {
+      XCTAssertGreaterThan(high[level], high[level - 1])
+      XCTAssertEqual(share(level, rpm: 5500), share(0, rpm: 5500))
+    }
+    XCTAssertLessThan(high[3], 0.45)
   }
 
   func testChangesEngineWhileItSounds() {

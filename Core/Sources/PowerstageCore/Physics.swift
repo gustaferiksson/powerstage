@@ -106,6 +106,9 @@ public final class Vehicle {
     placeOnRoad(place)
   }
 
+  /// Puts the car as it was, for a replay.
+  public func show(_ recorded: VehicleState) { state = recorded }
+
   public func placeOnRoad(_ z: Double) {
     let row = road.at(z)
     (state.x, state.z, state.y) = (row.x, z, road.heightAt(row.x, z, BANK_FIRMNESS) + 0.05)

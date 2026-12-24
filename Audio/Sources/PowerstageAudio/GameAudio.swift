@@ -95,15 +95,15 @@ private final class Output {
 private final class Workshop {
   private let synth: Synth
   private let queue = DispatchQueue(label: "powerstage.engine", qos: .userInitiated)
-  private var parts: [CarId: EngineParts] = [:]
+  private var parts: [CarId: [Int: EngineParts]] = [:]
 
   init(_ synth: Synth) { self.synth = synth }
 
-  func fit(_ car: CarId) {
+  func fit(_ car: CarId, exhaustLevel: Int) {
     queue.async { [self] in
       let started = CACurrentMediaTime()
-      let engine = parts[car] ?? EngineParts(car)
-      parts[car] = engine
+      let engine = parts[car]?[exhaustLevel] ?? EngineParts(car, exhaustLevel: exhaustLevel)
+      parts[car, default: [:]][exhaustLevel] = engine
       synth.install(engine)
       NSLog("GAME engine sound of %@ ready in %.0f ms", car.rawValue, (CACurrentMediaTime() - started) * 1000)
     }
@@ -123,6 +123,7 @@ public final class GameAudio {
   private var isRunning = false
   private var lastCalled = 0
   private var car: CarId
+  private var exhaustLevel = 0
   private let workshop: Workshop
 
   /// Makes no sound yet, but takes a while: create it where the game loads.
@@ -132,17 +133,17 @@ public final class GameAudio {
     output = Output(synth)
     workshop = Workshop(synth)
     mix.voice = EngineVoice(car)
-    workshop.fit(car)
+    workshop.fit(car, exhaustLevel: 0)
     let british = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-GB" }
     voice = british.first { $0.name.contains("Daniel") } ?? british.first
   }
 
   /// Changes the engine in the background, in well under a second. Call it in the menus.
-  public func change(to next: CarId) {
-    if next == car { return }
-    car = next
-    mix.voice = EngineVoice(next)
-    workshop.fit(next)
+  public func change(to next: CarId, exhaustLevel nextLevel: Int = 0) {
+    if next == car, nextLevel == exhaustLevel { return }
+    (car, exhaustLevel) = (next, nextLevel)
+    mix.voice = EngineVoice(next, exhaustLevel: nextLevel)
+    workshop.fit(next, exhaustLevel: nextLevel)
   }
 
   /// Also resumes.

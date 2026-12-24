@@ -37,7 +37,7 @@ struct SoundMix {
     if throttle > 0.6 { isOnPower = true }
     if isLifting { isOnPower = false }
     if isLifting && rpm > 4800 {
-      synth.send(.lift(boost: Float(boost), blowOff: Float(voice.turbo), Backfire(random: random)))
+      synth.send(.lift(boost: Float(boost), blowOff: Float(voice.turbo), Backfire(chance: voice.popChance(rpm: rpm), random: random)))
     }
 
     if frame.gear > lastGear && throttle > 0.5 { cutUntil = now + SHIFT_CUT }

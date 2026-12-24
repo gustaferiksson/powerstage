@@ -52,6 +52,14 @@ public func expectedSeconds(_ course: Course, _ car: CarId) -> Double {
   return (course.length == .full ? pace.full : pace.half) * PLAYER_PACE * CAR_PACE[car]![pace.surface]!
 }
 
+public enum Medal: String, Sendable { case gold, silver, bronze }
+
+/// For a time in free play, against a good drive in the same car as standard.
+public func medal(_ seconds: Double, _ course: Course, _ car: CarId) -> Medal? {
+  let share = seconds / expectedSeconds(course, car)
+  return share <= 0.98 ? .gold : share <= 1.04 ? .silver : share <= 1.12 ? .bronze : nil
+}
+
 /// The same seed, rally and stage always give the same time, so a restart cannot make a rival slower.
 func rivalSeconds(_ index: Int, season: Season, rally: Int, stage: Int, seed: Int32) -> Double {
   let (rival, course) = (RIVALS[index], season.rallies[rally].courses[stage])

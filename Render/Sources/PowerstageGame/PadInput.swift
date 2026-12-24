@@ -21,7 +21,7 @@ private let deadzone: Float = 0.12
 private let repeatDelay = 0.4
 private let repeatInterval = 0.14
 private let driveButtons: [PadButton: Action] = [.x: .recover, .y: .camera, .options: .restart, .menu: .pause]
-private let menuButtons: [PadButton: Action] = [.a: .confirm, .b: .back, .menu: .pause, .up: .up, .down: .down, .left: .left, .right: .right]
+private let menuButtons: [PadButton: Action] = [.a: .confirm, .b: .back, .y: .camera, .menu: .pause, .up: .up, .down: .down, .left: .left, .right: .right]
 private let directions: Set<PadButton> = [.up, .down, .left, .right]
 
 /// The pad part of input.ts: turns readings into actions, with key repeat in menus.
