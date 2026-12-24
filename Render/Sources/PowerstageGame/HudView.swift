@@ -503,8 +503,9 @@ private struct TitleScreen: View {
       }
       BigButton(hud: hud, item: .start, title: "Drive stage")
       HStack(spacing: 14 * u) {
-        SettingButton(hud: hud, item: .length, name: "Length", value: hud.length == .full ? "Full" : "Half")
         SettingButton(hud: hud, item: .freeCar, name: "Car", value: hud.freeCar.shortName)
+        SettingButton(hud: hud, item: .length, name: "Length", value: hud.length == .full ? "Full" : "Half")
+        SettingButton(hud: hud, item: .night, name: "Time", value: hud.isNight ? "Night" : "Day")
       }
       HStack(spacing: 14 * u) {
         SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off")
@@ -518,7 +519,7 @@ private struct TitleScreen: View {
       } else {
         Text("Connect a game controller to drive.").type(26, .demiBold).foregroundStyle(muted)
       }
-      Text("Car measured from a model by vecarz (sketchfab.com/heynic), CC BY 4.0").type(18).opacity(0.75)
+      Text("Yaris measured from a model by vecarz (sketchfab.com/heynic), CC BY 4.0. Map data © OpenStreetMap contributors, ODbL").type(18).opacity(0.75)
     }
     .frame(width: 1000 * u)
     .padding(.vertical, 26 * u)

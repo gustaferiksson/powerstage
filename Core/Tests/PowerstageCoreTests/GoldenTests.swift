@@ -359,6 +359,7 @@ final class SceneGoldenTests: XCTestCase {
     XCTAssertEqual(best.total, total)
     XCTAssertEqual(Double(best.trail.count), best.total * 12, accuracy: 2)
     XCTAssertNil(results.best(Course(stage: .tarmac, length: .full)))
+    XCTAssertNil(results.best(Course(stage: .tarmac, length: .half, isNight: true)))
     let next = Race(course, stage, results)
     XCTAssertNotNil(next.ghostPose)
     XCTAssertEqual(next.gap ?? 1, 0, accuracy: 0.1)

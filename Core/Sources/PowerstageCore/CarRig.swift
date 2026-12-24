@@ -21,6 +21,7 @@ private func paintContactShadow() -> Texture {
 public final class CarRig {
   public let root = Node()
   public let car: Car
+  public private(set) var lights = CarLights()
   private let shadow: Mesh
 
   public init(_ id: CarId = .yaris) {
@@ -44,6 +45,8 @@ public final class CarRig {
     root.rotation.y = state.yaw
     car.body.rotation = Euler(x: state.pitch, y: 0, z: state.roll)
     car.brakeLight.emissiveIntensity = isBraking ? 4 : 1.2
+    let pose = Euler(x: state.pitch, y: state.yaw, z: state.roll, order: .yxz)
+    lights = CarLights(Matrix4(position: root.position, rotation: pose.quaternion, scale: .one), size: car.layout.size, isBraking: isBraking)
 
     for (wheel, parts) in zip(state.wheels, car.wheels) {
       let mount = wheel.left * state.roll - wheel.forward * state.pitch

@@ -87,7 +87,7 @@ public final class Game {
   // MARK: Stages
 
   /// Loads in the background. The old stage goes first, because two do not fit well in the memory of an Apple TV.
-  public func enter(_ id: StageId, then done: @escaping (Error?) -> Void = { _ in }) { load(Course(stage: id, length: settings.length), then: done) }
+  public func enter(_ id: StageId, then done: @escaping (Error?) -> Void = { _ in }) { load(Course(stage: id, length: settings.length, isNight: settings.isNight), then: done) }
 
   private func load(_ course: Course, then done: @escaping (Error?) -> Void) {
     let selected = hud.selection
@@ -108,13 +108,13 @@ public final class Game {
     }
   }
 
-  public func build(_ id: StageId) throws -> Stage { try build(Course(stage: id, length: settings.length)) }
+  public func build(_ id: StageId) throws -> Stage { try build(Course(stage: id, length: settings.length, isNight: settings.isNight)) }
 
   private func build(_ course: Course) throws -> Stage {
-    for needed in StageId.allCases.map({ Course(stage: $0, length: settings.length) }) + [course] where roads[needed] == nil {
+    for needed in StageId.allCases.map({ Course(stage: $0, length: settings.length) }) + [course.byDay] where roads[needed] == nil {
       roads[needed] = Road(needed.road)
     }
-    let built = try Stage(course.stage, roads[course]!, car: spec(of: model.id))
+    let built = try Stage(course.stage, roads[course.byDay]!, isNight: course.isNight, car: spec(of: model.id))
     built.chase.camera.aspect = aspect
     (built.chase.eye, built.chase.bonnet) = (model.rig.car.eye, model.rig.car.layout.bonnetCamera)
     built.sky.sky.sun.shadow.size = shadowMapSize
@@ -136,7 +136,7 @@ public final class Game {
 
   public func open(_ built: Stage, selected: MenuItem? = nil) {
     stage = built
-    course = Course(stage: built.id, length: built.road === roads[Course(stage: built.id, length: .half)] ? .half : .full)
+    course = Course(stage: built.id, length: built.road === roads[Course(stage: built.id, length: .half)] ? .half : .full, isNight: built.isNight)
     showStages()
     hud.reopenTitle(at: selected)
   }
@@ -185,14 +185,15 @@ public final class Game {
   private func showStages() {
     guard let stage else { return }
     hud.length = settings.length
+    hud.isNight = settings.isNight
     hud.freeCar = settings.car
     hud.hasGhost = settings.hasGhost
     hud.hasSound = settings.hasSound
     hud.stage = stage.id
     hud.cards = StageId.allCases.map { id in
-      let course = Course(stage: id, length: settings.length)
+      let course = Course(stage: id, length: settings.length, isNight: settings.isNight)
       let best = results.best(course, settings.car)?.total
-      return StageCard(id: id, name: id.definition.name, place: id.definition.place, kilometres: (roads[course]?.finishArc ?? 0) / 1000, best: best, medal: best.flatMap { medal($0, course, settings.car) })
+      return StageCard(id: id, name: id.definition.name, place: id.definition.place, kilometres: (roads[course.byDay]?.finishArc ?? 0) / 1000, best: best, medal: best.flatMap { medal($0, course, settings.car) })
     }
   }
 
@@ -202,7 +203,7 @@ public final class Game {
   public func start() {
     guard let stage, hud.hasPad || isTest else { return }
     let car = settings.car
-    prepare(Course(stage: stage.id, length: settings.length), car) { [self] course in run(course, car: car, spec: spec(of: car), isCareer: false) }
+    prepare(Course(stage: stage.id, length: settings.length, isNight: settings.isNight), car) { [self] course in run(course, car: car, spec: spec(of: car), isCareer: false) }
   }
 
   /// The next stage of the rally, or the same one again after a restart.
@@ -375,6 +376,10 @@ public final class Game {
       guard let stage else { return }
       settings.length = settings.length == .full ? .half : .full
       enter(stage.id, then: report)
+    case .night:
+      guard let stage else { return }
+      settings.isNight.toggle()
+      enter(stage.id, then: report)
     case .freeCar:
       let cars = freeCars
       settings.car = cars[((cars.firstIndex(of: settings.car) ?? 0) + 1) % cars.count]
@@ -457,6 +462,7 @@ public final class Game {
     let shownView = shownView
     stage.world.update(state.z, delta: delta)
     model.rig.update(state, origin: origin, isBraking: controls.brake > 0.1 || controls.handbrake > 0.5)
+    if stage.isNight { stage.sky.sky.lights = model.rig.lights }
     stage.tracks.update(state, origin: origin)
     model.cockpit.setVisible(shownView == .driver)
     if shownView == .driver { model.cockpit.update(state, delta: delta, handbrake: controls.handbrake) }
@@ -540,8 +546,7 @@ public final class Game {
         return
       }
       if isTest { return start() }
-      let name = stage.id.definition.name
-      hud.finish = Finish(name: race.course.length == .half ? "Half \(name)" : name, seconds: seconds, best: best, medal: medal(seconds, race.course, race.car))
+      hud.finish = Finish(name: race.course.title, seconds: seconds, best: best, medal: medal(seconds, race.course, race.car))
       hud.setMode(.finished)
     }
   }

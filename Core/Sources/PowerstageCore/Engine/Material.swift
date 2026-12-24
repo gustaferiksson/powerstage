@@ -55,6 +55,8 @@ public final class StandardMaterial {
   public var emissive = Color(0, 0, 0)
   public var emissiveMap: Texture?
   public var emissiveIntensity: Float = 1
+  /// At night: how strongly it throws the beams back, or in the cabin how brightly it is lit from behind.
+  public var nightGlow: Float = 0
   public var clearcoat: Float = 0
   public var clearcoatRoughness: Float = 0
   public var opacity: Float = 1
@@ -78,7 +80,7 @@ public final class StandardMaterial {
     (roughness, roughnessMap, metalness) = (source.roughness, source.roughnessMap, source.metalness)
     (normalMap, bumpMap, bumpScale) = (source.normalMap, source.bumpMap, source.bumpScale)
     (emissive, emissiveMap, emissiveIntensity) = (source.emissive, source.emissiveMap, source.emissiveIntensity)
-    (clearcoat, clearcoatRoughness) = (source.clearcoat, source.clearcoatRoughness)
+    (clearcoat, clearcoatRoughness, nightGlow) = (source.clearcoat, source.clearcoatRoughness, source.nightGlow)
     (isTransparent, isDoubleSided, isUnlit) = (source.isTransparent, source.isDoubleSided, source.isUnlit)
     (hasAlphaToCoverage, hasVertexColors, writesDepth) = (source.hasAlphaToCoverage, source.hasVertexColors, source.writesDepth)
     (polygonOffset, variant) = (source.polygonOffset, source.variant)

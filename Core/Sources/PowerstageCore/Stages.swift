@@ -33,13 +33,16 @@ public struct Sides {
 }
 
 public struct SkyLook {
-  let image: String
+  /// Nil for a sky that is painted, as at night.
+  let image: String?
   let sunElevation: Double
   let sunAzimuthInPanorama: Double
   let intensity: Double
   let ambient: Color
   let sun: Color
   let fog: Fog
+  var azimuth = 0.32
+  var night: NightLook?
 }
 
 public struct SprayLook {
@@ -239,10 +242,14 @@ public enum StageLength: String, CaseIterable, Sendable { case full, half }
 public struct Course: Hashable, Sendable {
   public let stage: StageId
   public let length: StageLength
+  public let isNight: Bool
 
-  public init(stage: StageId, length: StageLength) { (self.stage, self.length) = (stage, length) }
+  public init(stage: StageId, length: StageLength, isNight: Bool = false) { (self.stage, self.length, self.isNight) = (stage, length, isNight) }
 
-  public var name: String { "\(stage.rawValue)-\(length.rawValue)" }
+  public var name: String { "\(stage.rawValue)-\(length.rawValue)\(isNight ? "-night" : "")" }
+
+  /// The same road in daylight.
+  public var byDay: Course { Course(stage: stage, length: length) }
 
   public var road: RoadPlan {
     let plan = stage.definition.road

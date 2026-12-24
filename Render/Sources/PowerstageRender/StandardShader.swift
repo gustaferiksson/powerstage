@@ -4,7 +4,7 @@ import PowerstageCore
 import simd
 
 /// The preprocessor flags that writeStandardShader derives from a material in the browser version.
-func shaderMacros(for material: StandardMaterial, layout: VertexLayout, isInstanced: Bool) -> [String] {
+func shaderMacros(for material: StandardMaterial, layout: VertexLayout, isInstanced: Bool, isNight: Bool) -> [String] {
   var flags: [(String, Bool)] = [
     ("HAS_UV", layout.contains(.uv)),
     ("HAS_COLOR", layout.contains(.color)),
@@ -21,6 +21,7 @@ func shaderMacros(for material: StandardMaterial, layout: VertexLayout, isInstan
     ("IS_DOUBLE_SIDED", material.isDoubleSided),
     ("IS_TRANSPARENT", material.isTransparent),
     ("IS_UNLIT", material.isUnlit),
+    ("NIGHT", isNight),
   ]
   switch material.variant {
   case .standard: break
@@ -57,7 +58,7 @@ func uniforms(for material: StandardMaterial) -> MaterialUniforms {
   default: SIMD4()
   }
   return MaterialUniforms(
-    diffuse: SIMD4(material.color, material.opacity), emissive: SIMD4(material.emissive * material.emissiveIntensity, 0),
+    diffuse: SIMD4(material.color, material.opacity), emissive: SIMD4(material.emissive * material.emissiveIntensity, material.nightGlow),
     uvRepeat: material.map?.options.repeats ?? SIMD2(1, 1), bumpRepeat: material.bumpMap?.options.repeats ?? SIMD2(1, 1),
     alphaTest: material.alphaTest, roughness: material.roughness, metalness: material.metalness, clearcoat: material.clearcoat,
     clearcoatRoughness: material.clearcoatRoughness, bumpScale: material.bumpScale, variant: variant)
@@ -86,8 +87,8 @@ final class GpuMaterial {
     self.textures = textures
   }
 
-  func pipeline(layout: VertexLayout, isInstanced: Bool, use: Use, build: () throws -> MTLRenderPipelineState) rethrows -> MTLRenderPipelineState {
-    let slot = layout.rawValue * 4 + use.rawValue * 2 + (isInstanced ? 1 : 0)
+  func pipeline(layout: VertexLayout, isInstanced: Bool, isNight: Bool, use: Use, build: () throws -> MTLRenderPipelineState) rethrows -> MTLRenderPipelineState {
+    let slot = layout.rawValue * 8 + (isNight ? 4 : 0) + use.rawValue * 2 + (isInstanced ? 1 : 0)
     lock.lock()
     defer { lock.unlock() }
     if let known = pipelines[slot] { return known }

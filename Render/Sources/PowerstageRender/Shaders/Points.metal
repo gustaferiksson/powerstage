@@ -12,6 +12,9 @@ struct PointOut {
   float spin [[flat]];
   float lift [[flat]];
   float extent [[flat]];
+#ifdef NIGHT
+  float3 light [[flat]];
+#endif
 };
 
 vertex PointOut pointVertex(
@@ -22,6 +25,9 @@ vertex PointOut pointVertex(
   const device float *sizes [[buffer(3)]],
   const device float *opacities [[buffer(4)]],
   const device float *grounds [[buffer(5)]]
+#ifdef NIGHT
+  , constant Night &night [[buffer(6)]]
+#endif
 ) {
   float3 position = positions[id];
   float size = sizes[id];
@@ -36,6 +42,9 @@ vertex PointOut pointVertex(
   out.position = frame.projectionMatrix * viewPosition;
   float4 nearer = frame.projectionMatrix * float4(viewPosition.xy, viewPosition.z + min(size * 0.4, -viewPosition.z * 0.2), 1.0);
   out.position.z = nearer.z / nearer.w * out.position.w;
+#ifdef NIGHT
+  out.light = frame.sunColor.rgb * 0.2 + beamsAt(night, viewPosition.xyz) * (size < 0.06 ? 0.7 : 0.12) + tailLightAt(night, viewPosition.xyz) * 0.3;
+#endif
   if (opacities[id] <= 0.0) out.position = float4(0.0, 0.0, -2.0, 1.0);
   return out;
 }
@@ -54,6 +63,9 @@ fragment float4 pointFragment(
   float alpha = puff.sample(puffSampler, turned).a * in.opacity * smoothstep(0.5, 0.3, length(centre));
   alpha *= smoothstep(-0.05, 0.12 + in.extent * 0.3, in.lift - centre.y * in.extent);
   if (alpha < 0.004) discard_fragment();
+#ifdef NIGHT
+  return float4(look.shade.rgb * in.light, alpha);
+#endif
   float backlight = pow(max(dot(normalize(in.view), frame.sunWorldDirection.xyz), 0.0), 4.0);
   return float4(look.shade.rgb + look.sunlit.rgb * (0.5 + 1.5 * backlight), alpha);
 }

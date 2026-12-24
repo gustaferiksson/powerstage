@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 // z: start here. view: a camera. best: a file with "times;trail" as the browser version stores it. back: metres to fall behind at the end.
 // car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
+// spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
   fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja> <steps> [name=value ...]")
@@ -69,8 +70,10 @@ let renderer = try Renderer(device: device, outputFormat: .bgra8Unorm)
 try renderer.resize(height: height)
 let hud = Hud()
 hud.hasPad = options["pad"] != "no"
+let settings = Settings(defaults: defaults)
+settings.isNight = options["night"] != nil
 let game = Game(
-  renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: Settings(defaults: defaults), results: Results(defaults: defaults, folder: folder),
+  renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: settings, results: Results(defaults: defaults, folder: folder),
   car: car, isTest: options["race"] == nil)
 game.open(try game.build(id))
 guard let stage = game.stage else { fatalError("No stage") }
@@ -88,6 +91,7 @@ if let back = options["back"].flatMap(Double.init) {
   game.place(at: stage.vehicle.state.z - back)
   game.step(delta, controls: nil, lines: height)
 }
+for _ in 0..<(options["brake"].flatMap(Int.init) ?? 0) { game.step(delta, controls: Controls(brake: 0.8), lines: height) }
 if options["pause"] != nil { game.pause() }
 // The build queue runs in real time, the steps above do not.
 started = Date()
@@ -103,10 +107,19 @@ if let eye = vector("eye"), let look = vector("look") {
   camera.update()
 }
 
+if options["spray"] == "no" { for points in stage.spray.objects { points.visible = false } }
+
 let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
 descriptor.usage = [.renderTarget, .shaderRead]
 descriptor.storageMode = .shared
 guard let target = device.makeTexture(descriptor: descriptor) else { fatalError("No target") }
+
+if let rounds = options["profile"].flatMap(Int.init) {
+  let measured = try (0..<rounds).map { _ in
+    try renderer.profile(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, output: target)
+  }
+  for (pass, name) in measured[0].map(\.name).enumerated() { print("median", name, measured.map { $0[pass].milliseconds }.sorted()[rounds / 2]) }
+}
 
 func takePicture() throws -> CGImage {
   guard let commands = renderer.queue.makeCommandBuffer() else { fatalError("No commands") }

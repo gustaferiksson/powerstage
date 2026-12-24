@@ -58,6 +58,7 @@ struct DialCluster {
       $0.map = paintFaces(maxRpm: maxRpm)
       $0.roughness = 0.6
       $0.variant = .cabin
+      $0.nightGlow = 0.7
     }
     let orange = StandardMaterial {
       $0.color = Color(hex: 0xff5a1e)

@@ -19,7 +19,7 @@ extension CarId {
 }
 
 extension Course {
-  var title: String { length == .half ? "Half \(stage.definition.name)" : stage.definition.name }
+  var title: String { (length == .half ? "Half " : "") + stage.definition.name + (isNight ? ", night" : "") }
 }
 
 private struct Purse: View {

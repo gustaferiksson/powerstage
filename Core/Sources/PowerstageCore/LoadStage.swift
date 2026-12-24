@@ -4,6 +4,7 @@ private let REBASE_DISTANCE = 800.0
 
 public final class Stage {
   public let id: StageId
+  public let isNight: Bool
   public let road: Road
   public let scene = Scene()
   public let sky: SkySetup
@@ -15,11 +16,12 @@ public final class Stage {
   public let paceNotes: PaceNotes
   public private(set) var origin = Vector3()
 
-  public init(_ id: StageId, _ road: Road, car spec: CarSpec = CarSpec()) throws {
+  public init(_ id: StageId, _ road: Road, isNight: Bool = false, car spec: CarSpec = CarSpec()) throws {
     let definition = id.definition
     self.id = id
+    self.isNight = isNight
     self.road = road
-    sky = try SkySetup(definition.sky)
+    sky = try SkySetup(isNight ? id.nightSky : definition.sky)
     world = try World(road, id)
     vehicle = Vehicle(road: road, stage: definition, spec: spec)
     spray = Spray(sunDirection: sky.sky.sun.direction, look: definition.spray)

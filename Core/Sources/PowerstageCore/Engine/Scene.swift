@@ -141,14 +141,17 @@ public final class Sky {
   public var ambient: Color
   public var fog: Fog
   public var sun: Sun
+  /// Nil by day. At night the scene is drawn with the shaders that know these lights.
+  public var lights: CarLights?
 
-  public init(panorama: Texture, rotation: Float, intensity: Float, ambient: Color, fog: Fog, sun: Sun) {
+  public init(panorama: Texture, rotation: Float, intensity: Float, ambient: Color, fog: Fog, sun: Sun, lights: CarLights? = nil) {
     self.panorama = panorama
     self.rotation = rotation
     self.intensity = intensity
     self.ambient = ambient
     self.fog = fog
     self.sun = sun
+    self.lights = lights
   }
 }
 

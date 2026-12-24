@@ -37,6 +37,7 @@ extension StageId {
 
 /// A good player takes 3:08 where the autopilot takes 233.75 s. Measured on full snow only.
 private let PLAYER_PACE = 0.805
+private let NIGHT_PACE = 1.04
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
 private let CAR_PACE: [CarId: [Surface: Double]] = [
@@ -51,7 +52,7 @@ private let CAR_PACE: [CarId: [Surface: Double]] = [
 /// How long a good drive takes in a standard car.
 public func expectedSeconds(_ course: Course, _ car: CarId) -> Double {
   let pace = course.stage.pace
-  return (course.length == .full ? pace.full : pace.half) * PLAYER_PACE * CAR_PACE[car]![pace.surface]!
+  return (course.length == .full ? pace.full : pace.half) * PLAYER_PACE * CAR_PACE[car]![pace.surface]! * (course.isNight ? NIGHT_PACE : 1)
 }
 
 public enum Medal: String, Sendable { case gold, silver, bronze }

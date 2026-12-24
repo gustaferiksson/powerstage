@@ -3,7 +3,7 @@ import Observation
 import PowerstageCore
 
 public enum MenuItem: Hashable {
-  case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave, replay
+  case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
   case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
 }
 
@@ -85,6 +85,7 @@ public final class Hud {
   var cards: [StageCard] = []
   var stage = StageId.snow
   var length = StageLength.full
+  var isNight = false
   var hasGhost = true
   var hasSound = true
   var finish = Finish(name: "", seconds: 0, best: nil, medal: nil)
@@ -133,7 +134,7 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.length, .freeCar], [.ghost, .sound]]
+      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
       case .career: careerMenu
       case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]

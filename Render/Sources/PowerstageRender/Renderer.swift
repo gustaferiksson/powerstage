@@ -33,6 +33,20 @@ public final class Renderer {
     }
   }
 
+  /// What is drawn without a material.
+  private struct Backdrop {
+    let sky: MTLRenderPipelineState
+    let points: MTLRenderPipelineState
+
+    init(_ shaders: ShaderLibrary, macros: [String]) throws {
+      sky = try shaders.pipeline("scene", file: "Environment.metal", vertex: "fullscreenVertex", fragment: "backgroundFragment", macros: macros, configure: configureScenePass)
+      points = try shaders.pipeline("scene", file: "Points.metal", vertex: "pointVertex", fragment: "pointFragment", macros: macros) {
+        configureScenePass($0)
+        enableBlending($0)
+      }
+    }
+  }
+
   private struct Item {
     let mesh: Mesh
     let depth: Float
@@ -47,13 +61,14 @@ public final class Renderer {
   private let preparing = NSLock()
   private let visible: VisibleInstances
   private let post: Post
-  private let background: MTLRenderPipelineState
-  private let pointPipeline: MTLRenderPipelineState
+  private let byDay: Backdrop
+  private let byNight: Backdrop
   private let writingDepth: MTLDepthStencilState
   private let readingDepth: MTLDepthStencilState
   private var skies: [ObjectIdentifier: PreparedSky] = [:]
   private var pointBuffers: [ObjectIdentifier: [MTLBuffer]] = [:]
   private var frameIndex = 0
+  private var isNight = false
   /// The clock of flags, crowds and smoke.
   private var time: Float = 0
   private var meshes: [Mesh] = []
@@ -70,11 +85,8 @@ public final class Renderer {
     memory = GpuMemory(device: device, queue: queue)
     visible = VisibleInstances(device: device, frames: framesInFlight)
     post = try Post(shaders: shaders, outputFormat: outputFormat)
-    background = try shaders.pipeline("scene", file: "Environment.metal", vertex: "fullscreenVertex", fragment: "backgroundFragment", configure: configureScenePass)
-    pointPipeline = try shaders.pipeline("scene", file: "Points.metal", vertex: "pointVertex", fragment: "pointFragment") {
-      configureScenePass($0)
-      enableBlending($0)
-    }
+    byDay = try Backdrop(shaders, macros: [])
+    byNight = try Backdrop(shaders, macros: ["NIGHT"])
     let depth = MTLDepthStencilDescriptor()
     depth.depthCompareFunction = .lessEqual
     readingDepth = device.makeDepthStencilState(descriptor: depth)!
@@ -99,8 +111,8 @@ public final class Renderer {
   }
 
   private func pipeline(_ material: StandardMaterial, layout: VertexLayout, isInstanced: Bool, use: GpuMaterial.Use) throws -> MTLRenderPipelineState {
-    try gpuMaterial(material).pipeline(layout: layout, isInstanced: isInstanced, use: use) {
-      let macros = shaderMacros(for: material, layout: layout, isInstanced: isInstanced)
+    try gpuMaterial(material).pipeline(layout: layout, isInstanced: isInstanced, isNight: isNight, use: use) {
+      let macros = shaderMacros(for: material, layout: layout, isInstanced: isInstanced, isNight: isNight)
       let isCutOut = material.alphaTest > 0 && material.map != nil
       if use == .shadow {
         return try shaders.pipeline("shadow", file: "Standard.metal", vertex: "shadowVertex", fragment: isCutOut ? "shadowFragment" : nil, macros: macros) {
@@ -128,6 +140,7 @@ public final class Renderer {
 
   /// Decodes, uploads and compiles a whole stage on all cores. Only for loading: nothing else may use the scene meanwhile.
   public func prepareStage(_ scene: Scene) throws {
+    isNight = scene.sky?.lights != nil
     let meshes = filledMeshes(scene)
     let materials = Dictionary(grouping: meshes) { ObjectIdentifier($0.material) }.values.map { $0 }
 
@@ -138,7 +151,7 @@ public final class Renderer {
     DispatchQueue.concurrentPerform(iterations: textures.count) { _ = memory.texture(textures[$0]) }
 
     // Errors come up again below, where they can be thrown.
-    let variants = Array(Set(meshes.map { shaderMacros(for: $0.material, layout: memory.geometry($0.geometry).layout, isInstanced: $0 is InstancedMesh) }))
+    let variants = Array(Set(meshes.map { shaderMacros(for: $0.material, layout: memory.geometry($0.geometry).layout, isInstanced: $0 is InstancedMesh, isNight: isNight) }))
     DispatchQueue.concurrentPerform(iterations: variants.count) { _ = try? shaders.library(file: "Standard.metal", macros: variants[$0]) }
     DispatchQueue.concurrentPerform(iterations: materials.count) { slot in
       for mesh in materials[slot] { try? preparePipelines(mesh) }
@@ -262,9 +275,14 @@ public final class Renderer {
     encoder.setFragmentBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 0)
     encoder.setFragmentTexture(prepared.environment, index: 0)
     encoder.setFragmentTexture(prepared.shadow, index: 1)
+    if let lights = sky.lights {
+      var night = NightUniforms(lights, view: camera.view)
+      encoder.setFragmentBytes(&night, length: MemoryLayout<NightUniforms>.stride, index: 3)
+      encoder.setVertexBytes(&night, length: MemoryLayout<NightUniforms>.stride, index: 6)
+    }
     try drawMeshes(opaque, planes: planes, encoder: encoder)
 
-    encoder.setRenderPipelineState(background)
+    encoder.setRenderPipelineState((isNight ? byNight : byDay).sky)
     encoder.setDepthStencilState(readingDepth)
     encoder.setCullMode(.none)
     encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
@@ -410,7 +428,7 @@ public final class Renderer {
   }
 
   private func drawPoints(encoder: MTLRenderCommandEncoder, frame: inout FrameUniforms) {
-    encoder.setRenderPipelineState(pointPipeline)
+    encoder.setRenderPipelineState((isNight ? byNight : byDay).points)
     encoder.setDepthStencilState(readingDepth)
     encoder.setCullMode(.none)
     encoder.setDepthBias(0, slopeScale: 0, clamp: 0)

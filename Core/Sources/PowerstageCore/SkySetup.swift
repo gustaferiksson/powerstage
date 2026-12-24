@@ -1,6 +1,5 @@
 import Foundation
 
-private let SUN_AZIMUTH = 0.32
 private let SHADOW_RADIUS = 95.0
 private let SHADOW_MAP_SIZE = 4096
 
@@ -12,19 +11,22 @@ public final class SkySetup {
 
   init(_ look: SkyLook) throws {
     let elevation = look.sunElevation * .pi / 180
-    sunDirection = Vector3(cos(SUN_AZIMUTH) * cos(elevation), sin(elevation), sin(SUN_AZIMUTH) * cos(elevation))
+    sunDirection = Vector3(cos(look.azimuth) * cos(elevation), sin(elevation), sin(look.azimuth) * cos(elevation))
     right = Vector3(0, 1, 0).cross(sunDirection).normalized
     up = sunDirection.cross(right)
+    let direction = sunDirection
+    let image = try look.night.map { paintNight($0, moon: direction) } ?? loadImage(look.image!)
     sky = Sky(
-      panorama: Texture(try loadImage(look.image), TextureOptions(isSrgb: true, isRepeating: true)),
-      rotation: Float(look.sunAzimuthInPanorama - SUN_AZIMUTH),
+      panorama: Texture(image, TextureOptions(isSrgb: true, isRepeating: true)),
+      rotation: Float(look.sunAzimuthInPanorama - look.azimuth),
       intensity: Float(look.intensity),
       ambient: look.ambient,
       fog: look.fog,
       sun: Sun(
         direction: SIMD3<Float>(sunDirection), color: look.sun, distance: 210,
         shadow: ShadowSettings(size: SHADOW_MAP_SIZE, radius: Float(SHADOW_RADIUS), far: 420, bias: -0.0004, normalBias: 0.05)
-      )
+      ),
+      lights: look.night == nil ? nil : CarLights()
     )
   }
 
