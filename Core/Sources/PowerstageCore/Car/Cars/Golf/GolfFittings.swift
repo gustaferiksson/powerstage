@@ -9,15 +9,20 @@ private func buildBlack() -> [Geometry] {
       return createRoundBezel(radius: radius, width: 0.01, depth: 0.03).translate(middle.x, middle.y, middle.z + 0.012)
     }
   }
+  let slats = stride(from: 0.592, to: 0.75, by: 0.0245).map { y in
+    creaseNormals(createGrid([(-0.007, 0.0), (-0.002, 0.012), (0.003, 0.012), (0.007, 0.0)].map { rise, out in
+      range(-0.725, 0.725, 14).map { GOLF_BODY.front($0, y + rise) + Vector3(0, 0, out) }
+    }), 0.5)
+  }
   let mirrors = SIDES.map { side -> Geometry in
     let root = GOLF_BODY.flank(0.9, 0.57)
-    return createMirror(at: Vector3(side * 0.92, 1.0, 0.56), root: Vector3(side * (root.x - 0.01), 0.915, 0.6), size: (0.16, 0.105, 0.06))
+    return createMirror(at: Vector3(side * 0.905, 0.988, 0.56), root: Vector3(side * (root.x - 0.01), 0.915, 0.6), size: (0.13, 0.085, 0.055))
   }
   let wipers = [0.42, -0.12].map { x -> Geometry in
     let (foot, tip) = (GOLF_GLASSHOUSE.front(x, 0.945), GOLF_GLASSHOUSE.front(x - 0.44, 1.0))
     return createTube([foot, foot.lerp(tip, 0.5) + Vector3(0, 0, 0.02), tip].map { $0 + Vector3(0, 0.008, 0.012) }, 0.006)
   }
-  return bezels + mirrors + wipers + [
+  return bezels + slats + mirrors + wipers + [
     GOLF_BODY.wrap(bumper, isFront: true, to: 1.64),
     GOLF_BODY.wrap(bumper, isFront: false, to: -1.64),
     GOLF_BODY.wrap(lip, isFront: true, to: 1.64),
@@ -39,7 +44,7 @@ private func buildBadge(_ middle: Vector3, facing: Double) -> Geometry {
 
 func createGolfFittings() -> [Mesh] {
   let plastic = StandardMaterial {
-    $0.color = Color(hex: 0x131417)
+    $0.color = Color(hex: 0x1b1c20)
     $0.roughness = 0.62
     $0.isDoubleSided = true
   }

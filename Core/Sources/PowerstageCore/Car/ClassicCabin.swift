@@ -26,19 +26,19 @@ struct ClassicCabin {
     let board = createSidePanel([[front, dash.top - 0.02], [back + 0.02, dash.top], [back, dash.top - 0.03], [back + 0.03, dash.top - 0.2], [back + 0.12, dash.top - 0.32], [front, dash.top - 0.32]], x: 0, width: half * 2, bevel: 0.008)
     let shift = eye - DRIVER_EYE
     let dials = Vector3(DRIVER_X, 0.7305, 0.8145) + shift
-    let hood = createSidePanel([[0, 0.075], [0.015, 0.09], [0.2, 0.075], [0.2, -0.1], [0.05, -0.1], [0.03, 0.055]], x: 0, width: 0.31, bevel: 0.006).translate(dials.x, dials.y, dials.z - 0.02)
-    let cheeks = SIDES.map { createSidePanel([[0, 0.08], [0.2, 0.08], [0.2, -0.1], [0.05, -0.1]], x: $0 * 0.15, width: 0.02, bevel: 0.004).translate(dials.x, dials.y, dials.z - 0.02) }
+    let hood = createSidePanel([[0, 0.09], [0.015, 0.105], [0.2, 0.09], [0.2, -0.1], [0.05, -0.1], [0.03, 0.075]], x: 0, width: 0.31, bevel: 0.006).translate(dials.x, dials.y, dials.z - 0.02)
+    let cheeks = SIDES.map { createSidePanel([[0, 0.095], [0.2, 0.09], [0.2, -0.1], [0.05, -0.1]], x: $0 * 0.15, width: 0.02, bevel: 0.004).translate(dials.x, dials.y, dials.z - 0.02) }
 
     let stations = range(back - 1.1, front, 8)
     let doors = SIDES.map { side -> Geometry in
       let rows = stations.map { z -> [Vector3] in
         let belt = follow(body.top, z)
-        return [(belt + 0.004, 0.03), (belt + 0.004, 0.075), (belt - 0.03, 0.09), (floor, 0.09)].map { Vector3(side * (body.flank(min($0.0, belt - 0.03), z).x - $0.1), $0.0, z) }
+        return [(belt + 0.012, 0.02), (belt + 0.02, 0.06), (belt + 0.014, 0.135), (belt - 0.04, 0.15), (floor, 0.13)].map { Vector3(side * (body.flank(min($0.0, belt - 0.03), z).x - $0.1), $0.0, z) }
       }
       return creaseNormals(createGrid(rows), 0.5)
     }
     let roof = glasshouse.shrunk(by: 0.03)
-    let ceiling = createGrid(range(roof.nose.map(\.y).min()!, roof.nose.map(\.y).min()! - 1.2, 10).map { z in
+    let ceiling = createGrid(range(roof.nose.map(\.y).min()! + 0.03, roof.nose.map(\.y).min()! - 1.2, 10).map { z in
       let y = follow(glasshouse.top, z) - 0.035
       return range(-1, 1, 16).map { Vector3($0 * roof.flank(y, z).x, y + follow(glasshouse.crown, z) * (1 - $0 * $0), z) }
     })

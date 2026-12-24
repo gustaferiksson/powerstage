@@ -2,7 +2,7 @@ import Foundation
 
 private let WHITE = "#e6e7e8"
 private let RED = "#cf1020"
-private let BLUE = "#12356f"
+private let BLUE = "#1b4a9c"
 private let SKY = "#3f9bd8"
 private let BLACK = "#101114"
 private let SEAM = "rgba(16,18,22,0.75)"
@@ -62,7 +62,6 @@ private extension LiveryBrush {
     fill(BLUE, box(-0.9, 0.1, 0.9, 0.42))
     fill(BLACK, box(-0.745, 0.565, 0.745, 0.768))
     line(RED, box(-0.74, 0.57, 0.74, 0.763) + [[-0.74, 0.57]], width: 0.009)
-    for y in stride(from: 0.592, to: 0.75, by: 0.0245) { line("#2c2f33", [[-0.72, y], [0.72, y]], width: 0.006) }
     fill("#050506", [[-0.52, 0.27], [0.52, 0.27], [0.52, 0.36], [-0.52, 0.36]])
     for y in [0.3, 0.33] { line("#33363a", [[-0.52, y], [0.52, y]], width: 0.005) }
     fill(BLACK, grow(WINDSCREEN, 0.022))
