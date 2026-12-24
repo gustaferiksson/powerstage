@@ -1,5 +1,5 @@
-import { type AudioFrame, createAudio } from '../../src/audio';
-import type { PaceNote } from '../../src/pacenotes';
+import { type AudioFrame, createAudio } from '../web/src/audio';
+import type { PaceNote } from '../web/src/pacenotes';
 
 const RATE = 48000;
 const STEP = 768;
