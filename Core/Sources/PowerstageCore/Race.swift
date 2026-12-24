@@ -3,6 +3,8 @@ import Foundation
 public let START_Z = 20.0
 private let COUNTDOWN = 5.0
 private let CAMERA_SETTLE = 5.0
+private let HARMLESS = (crash: 4.0, landing: 6.0)
+private let HIT_PAUSE = 0.5
 
 public final class Race {
   public enum Event {
@@ -17,20 +19,25 @@ public final class Race {
   public private(set) var time = 0.0
   public private(set) var distance = 0.0
   public private(set) var isFinished = false
+  /// What this run has done to the car. The car feels it from the next stage.
+  public private(set) var damage = CarDamage()
+  public let car: CarId
   private let stage: Stage
-  private let results: Results
+  private let results: Results?
   private let ghost: Ghost?
   private var recorder: Recorder
   private var splits: [Double] = []
   private var strandedFor = 0.0
+  private var sinceHit = 0.0
 
-  public init(_ course: Course, _ stage: Stage, _ results: Results, hasCountdown: Bool = true) {
-    (self.course, self.stage, self.results) = (course, stage, results)
+  /// Without results there is no ghost and no best time is saved, as in a career.
+  public init(_ course: Course, _ stage: Stage, _ results: Results?, car: CarId = .yaris, hasCountdown: Bool = true) {
+    (self.course, self.stage, self.results, self.car) = (course, stage, results, car)
     countdown = hasCountdown ? COUNTDOWN : 0
     stage.vehicle.placeOnRoad(START_Z)
     stage.world.fill(START_Z)
     stage.chase.update(state: stage.vehicle.state, delta: CAMERA_SETTLE, origin: stage.origin, view: .chase)
-    let trail = results.best(course)?.trail ?? []
+    let trail = results?.best(course, car)?.trail ?? []
     ghost = trail.isEmpty ? nil : Ghost(trail, stage.road)
     recorder = Recorder(stage.vehicle.state)
   }
@@ -45,7 +52,9 @@ public final class Race {
   public func update(_ delta: Double, _ controls: Controls) -> Event? {
     let vehicle = stage.vehicle
     if isWaiting { return waitForGo(delta, controls) }
+    let wasAirborne = vehicle.state.isAirborne
     vehicle.update(delta, controls, stage.world.treesNear(vehicle.state.z))
+    if !isFinished { takeDamage(delta, isLanding: wasAirborne && !vehicle.state.isAirborne) }
     return isFinished ? nil : trackProgress(delta)
   }
 
@@ -57,16 +66,26 @@ public final class Race {
     return left == shown ? nil : .count(Int(left))
   }
 
+  private func takeDamage(_ delta: Double, isLanding: Bool) {
+    sinceHit += delta
+    let force = stage.vehicle.state.impact - (isLanding ? HARMLESS.landing : HARMLESS.crash)
+    if force <= 0 || sinceHit < HIT_PAUSE { return }
+    sinceHit = 0
+    let harm = min(0.35, force * 0.022)
+    let landing = harm * (1 - stage.vehicle.spec.softLanding)
+    damage = damage.adding(isLanding ? CarDamage(steering: landing * 0.3, suspension: landing) : CarDamage(engine: harm, steering: harm, suspension: harm * 0.4))
+  }
+
   private func trackProgress(_ delta: Double) -> Event? {
     let (state, row) = (stage.vehicle.state, row)
-    let best = results.best(course)
+    let best = results?.best(course, car)
     time += delta
     recorder.record(time, state)
     distance = max(0, row.arc - START_Z)
 
     if row.arc >= stage.road.finishArc {
       isFinished = true
-      if best.map({ time < $0.total }) ?? true { results.save(course, RaceResult(total: time, splits: splits, trail: recorder.trail)) }
+      if best.map({ time < $0.total }) ?? true { results?.save(course, car, RaceResult(total: time, splits: splits, trail: recorder.trail)) }
       return .finished(seconds: time, best: best?.total)
     }
     if row.arc >= Double(splits.count + 1) * 1000 {

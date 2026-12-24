@@ -1,0 +1,1 @@
+func buildVolvo() -> CarBody { buildYaris() }

@@ -196,7 +196,7 @@ final class GameViewController: GCEventViewController {
     if hud.hasPad != canDrive { hud.hasPad = canDrive }
     for action in input.poll(reading, now: now, isMenu: hud.mode != .driving) { game.press(action) }
     // On the title screen the system gets the menu button, which must lead out of the app there.
-    controllerUserInteractionEnabled = hud.mode == .title
+    controllerUserInteractionEnabled = hud.isAtTop
 
     if options.bool(forKey: "hold") { return Controls(handbrake: 1) }
     return isTest ? nil : input.controls(reading)

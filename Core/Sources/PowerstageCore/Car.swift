@@ -1,13 +1,5 @@
 import Foundation
 
-private let HUB_HEIGHT = 0.16
-private let WHEELBASE_CENTRE = 0.29
-private let FRONT_AXLE = 1.563
-private let REAR_AXLE = -0.982
-private let HALF_TRACK = 0.79
-
-let CHASSIS_OFFSET = Vector3(0, WHEEL_RADIUS - HUB_HEIGHT, -WHEELBASE_CENTRE)
-
 public struct CarWheel {
   public let steer: Node
   public let spin: Node
@@ -19,13 +11,21 @@ public struct Car {
   let chassis: Node
   public let wheels: [CarWheel]
   public let brakeLight: StandardMaterial
+  public let layout: CarLayout
+  public let wheelRadius: Double
+  let maxRpm: Double
+  let cabin: Cabin
   private let paint: StandardMaterial
   private let hiddenInside: [Mesh]
 
-  fileprivate init(root: Node, body: Node, chassis: Node, wheels: [CarWheel], brakeLight: StandardMaterial, paint: StandardMaterial, hiddenInside: [Mesh]) {
+  fileprivate init(root: Node, body: Node, chassis: Node, wheels: [CarWheel], spec: CarSpec, parts: CarBody) {
     (self.root, self.body, self.chassis, self.wheels) = (root, body, chassis, wheels)
-    (self.brakeLight, self.paint, self.hiddenInside) = (brakeLight, paint, hiddenInside)
+    (brakeLight, layout, wheelRadius, maxRpm, cabin) = (parts.brakeLight, parts.layout, spec.wheelRadius, spec.maxRpm, parts.cabin)
+    (paint, hiddenInside) = (parts.paint, parts.hiddenInside)
   }
+
+  /// The driver's eye, measured from the road.
+  public var eye: Vector3 { cabin.eye + layout.chassisOffset }
 
   func showInside(_ isInside: Bool) {
     paint.variant = .paint(isSeenFromInside: isInside)
@@ -33,59 +33,48 @@ public struct Car {
   }
 }
 
-public func createCar() -> Car {
-  let paint = StandardMaterial {
-    $0.map = paintLivery()
-    $0.roughness = 0.42
-    $0.clearcoat = 0.6
-    $0.clearcoatRoughness = 0.1
-    $0.alphaTest = 0.5
-    $0.hasAlphaToCoverage = true
-    $0.isDoubleSided = true
-    $0.variant = .paint(isSeenFromInside: false)
+private func buildBody(_ id: CarId) -> CarBody {
+  switch id {
+  case .golf: buildGolf()
+  case .volvo: buildVolvo()
+  case .escort: buildEscort()
+  case .delta: buildDelta()
+  case .impreza: buildImpreza()
+  case .yaris: buildYaris()
   }
-  let glass = StandardMaterial {
-    $0.color = Color(hex: 0x07090b)
-    $0.opacity = 0.62
-    $0.roughness = 0.1
-    $0.clearcoat = 1
-    $0.clearcoatRoughness = 0
-    $0.isTransparent = true
-    $0.writesDepth = false
-  }
+}
 
-  let lamps = createLamps()
-  let shell = Mesh(createShell(), paint)
-  shell.castShadow = true
-  let windows = Mesh(createGlass(), glass)
-  let fittings = createFittings()
-  let shellParts = [shell, windows] + lamps.meshes + fittings
-  for mesh in shellParts { mesh.receiveShadow = true }
+public func createCar(_ id: CarId) -> Car {
+  let parts = buildBody(id)
+  let layout = parts.layout
+  let spec = CarSetup(id).spec()
+  // The Yaris was drawn before its physics, and the golden tests lock both.
+  let (front, rear, halfTrack) = id == .yaris ? (1.273, -1.272, 0.79) : (spec.frontAxle, spec.rearAxle, spec.halfTrack)
+  var wheelLook = parts.wheels
+  wheelLook.radius = spec.wheelRadius
+  for mesh in parts.meshes { mesh.receiveShadow = true }
 
   let root = Node()
   let body = Node()
   let chassis = Node()
-  chassis.position = CHASSIS_OFFSET
-  chassis.add(shellParts)
+  chassis.position = layout.chassisOffset
+  chassis.add(parts.meshes)
   body.add(chassis)
   root.add(body)
 
-  let buildWheel = createWheels()
-  func mountWheel(_ side: Double, _ axle: Double) -> CarWheel {
+  let buildWheel = createWheels(wheelLook)
+  func mountWheel(_ side: Double, isFront: Bool) -> CarWheel {
     let steer = Node()
     let spin = Node()
-    let parts = buildWheel(side)
-    steer.position = Vector3(side * HALF_TRACK, WHEEL_RADIUS, axle - WHEELBASE_CENTRE)
-    spin.add(parts.spinning)
+    let wheel = buildWheel(side)
+    steer.position = Vector3(side * halfTrack, spec.wheelRadius, isFront ? front : rear)
+    spin.add(wheel.spinning)
     steer.add(spin)
-    steer.add(parts.fixed)
+    steer.add(wheel.fixed)
     root.add(steer)
     return CarWheel(steer: steer, spin: spin)
   }
-  let wheels = [mountWheel(1, FRONT_AXLE), mountWheel(-1, FRONT_AXLE), mountWheel(1, REAR_AXLE), mountWheel(-1, REAR_AXLE)]
+  let wheels = [mountWheel(1, isFront: true), mountWheel(-1, isFront: true), mountWheel(1, isFront: false), mountWheel(-1, isFront: false)]
 
-  return Car(
-    root: root, body: body, chassis: chassis, wheels: wheels, brakeLight: lamps.brakeLight,
-    paint: paint, hiddenInside: [windows, fittings[1], fittings[2]]
-  )
+  return Car(root: root, body: body, chassis: chassis, wheels: wheels, spec: spec, parts: parts)
 }

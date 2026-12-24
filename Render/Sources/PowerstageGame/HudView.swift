@@ -2,17 +2,17 @@ import CoreText
 import PowerstageCore
 import SwiftUI
 
-private typealias Color = SwiftUI.Color
+typealias Color = SwiftUI.Color
 
 /// The unit of hud.css. Larger than in the browser, because a TV is watched from across the room.
-private let u: CGFloat = 1.15
-private let red = Color(red: 235 / 255, green: 10 / 255, blue: 30 / 255)
-private let ink = Color(red: 9 / 255, green: 12 / 255, blue: 17 / 255)
-private let muted = Color(red: 185 / 255, green: 194 / 255, blue: 206 / 255)
-private let grey = Color(red: 57 / 255, green: 66 / 255, blue: 79 / 255)
-private let panel = ink.opacity(0.82)
+let u: CGFloat = 1.15
+let red = Color(red: 235 / 255, green: 10 / 255, blue: 30 / 255)
+let ink = Color(red: 9 / 255, green: 12 / 255, blue: 17 / 255)
+let muted = Color(red: 185 / 255, green: 194 / 255, blue: 206 / 255)
+let grey = Color(red: 57 / 255, green: 66 / 255, blue: 79 / 255)
+let panel = ink.opacity(0.82)
 
-private enum Face: String { case demiBold = "DemiBold", bold = "Bold", heavyItalic = "HeavyItalic" }
+enum Face: String { case demiBold = "DemiBold", bold = "Bold", heavyItalic = "HeavyItalic" }
 
 /// tvOS has no Avenir Next Condensed; 0.8 is its width relative to Avenir Next.
 private func condensed(_ face: Face, size: CGFloat) -> Font {
@@ -26,17 +26,17 @@ private func condensed(_ face: Face, size: CGFloat) -> Font {
 
 extension View {
   /// As tall as its size, like the line height of 1 in hud.css.
-  fileprivate func type(_ size: CGFloat, _ face: Face = .bold) -> some View {
+  func type(_ size: CGFloat, _ face: Face = .bold) -> some View {
     font(condensed(face, size: size * u))
       .lineLimit(1)
       .fixedSize()
       .frame(height: size * u)
   }
 
-  fileprivate func panelled(_ color: Color = panel) -> some View { background(color, in: .rect(cornerRadius: 4 * u)) }
+  func panelled(_ color: Color = panel) -> some View { background(color, in: .rect(cornerRadius: 4 * u)) }
 }
 
-private struct Label: View {
+struct Label: View {
   let text: String
   var color = muted
 
@@ -53,8 +53,18 @@ public struct HudView: View {
       Color(red: 11 / 255, green: 20 / 255, blue: 34 / 255).opacity(hud.cut).ignoresSafeArea()
       if hud.mode == .driving || hud.mode == .paused { DriveScreen(hud: hud) }
       switch hud.mode {
-      case .title: TitleScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+      case .title:
+        Group {
+          switch hud.screen {
+          case .title: TitleScreen(hud: hud)
+          case .career: CareerScreen(hud: hud)
+          case .garage: GarageScreen(hud: hud)
+          case .report: ReportScreen(hud: hud)
+          }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .paused: PausedScreen(hud: hud)
+      case .finished where hud.screen == .report: ReportScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .finished: FinishScreen(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       case .loading: LoadingScreen(hud: hud)
       case .driving: EmptyView()
@@ -285,7 +295,7 @@ private struct Announcements: View {
   }
 }
 
-private struct DeltaBadge: View {
+struct DeltaBadge: View {
   let delta: Delta
 
   var body: some View {
@@ -351,7 +361,7 @@ private struct RevBar: View {
 
 // MARK: Menus
 
-private struct MenuButton<Content: View>: View {
+struct MenuButton<Content: View>: View {
   let hud: Hud
   let item: MenuItem
   var color = grey
@@ -366,7 +376,7 @@ private struct MenuButton<Content: View>: View {
   }
 }
 
-private struct BigButton: View {
+struct BigButton: View {
   let hud: Hud
   let item: MenuItem
   let title: String
@@ -382,7 +392,7 @@ private struct BigButton: View {
   }
 }
 
-private struct SettingButton: View {
+struct SettingButton: View {
   let hud: Hud
   let item: MenuItem
   let name: String
@@ -401,7 +411,7 @@ private struct SettingButton: View {
   }
 }
 
-private struct Legend: View {
+struct Legend: View {
   let rows: [[(key: String, action: String)]]
 
   var body: some View {
@@ -426,7 +436,8 @@ private struct TitleScreen: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14 * u) {
       Text("POWERSTAGE").type(118, .heavyItalic)
-      Text("Toyota GR Yaris Rally1. Pick a stage.").type(26, .demiBold)
+      BigButton(hud: hud, item: .career, title: "Career", isMain: true)
+      Text("Or drive one stage for a best time.").type(26, .demiBold)
       HStack(spacing: 14 * u) {
         ForEach(hud.cards, id: \.id) { card in
           let isPicked = card.id == hud.stage
@@ -443,9 +454,12 @@ private struct TitleScreen: View {
           }
         }
       }
-      BigButton(hud: hud, item: .start, title: "Start", isMain: true)
+      BigButton(hud: hud, item: .start, title: "Drive stage")
       HStack(spacing: 14 * u) {
         SettingButton(hud: hud, item: .length, name: "Length", value: hud.length == .full ? "Full" : "Half")
+        SettingButton(hud: hud, item: .freeCar, name: "Car", value: hud.freeCar.shortName)
+      }
+      HStack(spacing: 14 * u) {
         SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off")
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
@@ -473,10 +487,10 @@ private struct PausedScreen: View {
     VStack(alignment: .leading, spacing: 8 * u) {
       Text("PAUSED").type(64, .heavyItalic)
       BigButton(hud: hud, item: .resume, title: "Resume", isMain: true, isWide: true)
-      BigButton(hud: hud, item: .restart, title: "Restart stage", isWide: true)
+      BigButton(hud: hud, item: .restart, title: hud.isCareerStage ? "Restart stage, 20 s penalty" : "Restart stage", isWide: true)
       BigButton(hud: hud, item: .leave, title: "Leave stage", isWide: true)
       HStack(spacing: 14 * u) {
-        SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off")
+        if !hud.isCareerStage { SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off") }
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
       .padding(.vertical, 6 * u)

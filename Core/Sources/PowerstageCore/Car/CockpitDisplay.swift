@@ -1,8 +1,5 @@
 import Foundation
 
-private let FIRST_LIGHT_RPM = 5600.0
-private let SHIFT_RPM = 8100.0
-
 private func paintDigits() -> Texture {
   let canvas = Canvas(width: 640, height: 96)
   canvas.fillStyle = "#000"
@@ -23,8 +20,10 @@ public final class DisplayReadout {
 struct CockpitDisplay {
   let mesh: Mesh
   let readout: DisplayReadout
+  private let lights: (first: Double, shift: Double)
 
-  init() {
+  init(maxRpm: Double) {
+    lights = (maxRpm * 2 / 3, maxRpm - 300)
     let readout = DisplayReadout()
     self.readout = readout
     mesh = Mesh(createPlane(width: 0.182, height: 0.09).rotateY(.pi), StandardMaterial {
@@ -35,8 +34,8 @@ struct CockpitDisplay {
   }
 
   func update(_ state: VehicleState, _ clock: Double) {
-    let isFlashing = state.rpm > SHIFT_RPM && Int(floor(clock * 14)) % 2 == 0
-    let lit = ceil(12 * (state.rpm - FIRST_LIGHT_RPM) / (SHIFT_RPM - FIRST_LIGHT_RPM))
+    let isFlashing = state.rpm > lights.shift && Int(floor(clock * 14)) % 2 == 0
+    let lit = ceil(12 * (state.rpm - lights.first) / (lights.shift - lights.first))
     readout.gear = Float(state.gear)
     readout.speed = Float(jsRound(abs(state.forwardSpeed) * 3.6))
     readout.revs = Float(jsRound(state.rpm / 100) * 100)

@@ -11,7 +11,7 @@ struct DriverHead {
   private var before = Vector3()
   private var gaze = (yaw: 0.0, pitch: 0.0, roll: 0.0)
 
-  mutating func update(state: VehicleState, delta: Double, drift: Double, position: Vector3) -> (eye: Vector3, target: Vector3, up: Vector3) {
+  mutating func update(state: VehicleState, delta: Double, drift: Double, seat: Vector3, position: Vector3) -> (eye: Vector3, target: Vector3, up: Vector3) {
     let velocity = Vector3(state.velocityX, state.velocityY, state.velocityZ)
     var change = velocity - before
     before = velocity
@@ -37,7 +37,7 @@ struct DriverHead {
 
     let body = Euler(x: state.pitch, y: state.yaw, z: state.roll, order: .yxz)
     let turn = Matrix4(position: .zero, rotation: body.quaternion, scale: .one)
-    let eye = (DRIVER_EYE + CHASSIS_OFFSET + lean).applying(turn) + position
+    let eye = (seat + lean).applying(turn) + position
     let target = Vector3(sin(gaze.yaw) * cos(lift), sin(lift), cos(gaze.yaw) * cos(lift)).applying(turn) + eye
     return (eye, target, Vector3(sin(level), cos(level), 0).applying(turn))
   }

@@ -18,9 +18,9 @@ private struct Hand {
   let forearm = Node()
   let elbow: Vector3
 
-  init(_ side: Double, glove: StandardMaterial, sleeve: StandardMaterial) {
+  init(_ side: Double, shift: Vector3, glove: StandardMaterial, sleeve: StandardMaterial) {
     self.side = side
-    elbow = Vector3(DRIVER_X + side * 0.25, 0.52, 0.16)
+    elbow = Vector3(DRIVER_X + side * 0.25, 0.52, 0.16) + shift
     hand.add(Mesh(buildGlove(side), glove))
     forearm.add(Mesh(buildSleeve(), sleeve))
   }
@@ -38,7 +38,9 @@ private struct Hand {
 public final class Cockpit {
   private let car: Car
   private let root = Node()
-  private let display = CockpitDisplay()
+  private let instruments: Instruments
+  private let shift: Vector3
+  private let flatReach: Double
   private let wheel = Node()
   private let handbrake = Node()
   private let shifter = Node()
@@ -46,10 +48,14 @@ public final class Cockpit {
   private var clock = 0.0
   private var pull = 0.0
   private var gear = 1
-  private var shift = 0.0
+  private var gearChange = 0.0
 
   public init(_ car: Car) {
     self.car = car
+    let look = car.cabin
+    shift = look.eye - DRIVER_EYE
+    instruments = look.isClassic ? .dials(DialCluster(maxRpm: car.maxRpm)) : .screen(CockpitDisplay(maxRpm: car.maxRpm))
+    flatReach = look.isClassic ? .infinity : FLAT_REACH
     func cabin(_ color: Int, roughness: Float, metalness: Float = 0) -> StandardMaterial {
       StandardMaterial {
         $0.color = Color(hex: color)
@@ -59,8 +65,8 @@ public final class Cockpit {
         $0.variant = .cabin
       }
     }
-    let trim = cabin(0x303237, roughness: 0.95)
-    let cage = cabin(0x9ba0a6, roughness: 0.55)
+    let trim = cabin(look.trimColor, roughness: 0.95)
+    let cage = cabin(look.cageColor, roughness: 0.55)
     let carbon = cabin(0x4a4e55, roughness: 0.42)
     let suede = cabin(0x34363b, roughness: 1)
     let metal = cabin(0xb4b8bd, roughness: 0.35, metalness: 0.8)
@@ -74,35 +80,41 @@ public final class Cockpit {
       $0.metalness = 1
     }
 
-    display.mesh.rotation.x = 0.42
-    display.mesh.position = Vector3(DRIVER_X, 0.7305, 0.8145)
+    instruments.node.rotation.x = 0.42
+    instruments.node.position = Vector3(DRIVER_X, 0.7305, 0.8145) + shift
 
     let column = Node()
-    column.position = WHEEL_CENTRE
+    column.position = WHEEL_CENTRE + shift
     column.rotation.x = WHEEL_TILT
-    wheel.add(
-      Mesh(buildSteeringRim(), suede),
-      Mesh(buildSpokes(), carbon),
-      Mesh(buildSteeringRimMark(), yellow),
-      Mesh(buildButtons([[0.082, 0.01], [-0.082, 0.01], [0.032, -0.018]]), red),
-      Mesh(buildButtons([[0.108, 0.008], [-0.108, 0.008], [-0.032, -0.018], [0.032, 0.022]]), yellow)
-    )
+    if look.isClassic {
+      wheel.add(Mesh(buildClassicRim(), suede), Mesh(buildClassicSpokes(), metal), Mesh(buildClassicHub(), trim))
+    } else {
+      wheel.add(
+        Mesh(buildSteeringRim(), suede),
+        Mesh(buildSpokes(), carbon),
+        Mesh(buildSteeringRimMark(), yellow),
+        Mesh(buildButtons([[0.082, 0.01], [-0.082, 0.01], [0.032, -0.018]]), red),
+        Mesh(buildButtons([[0.108, 0.008], [-0.108, 0.008], [-0.032, -0.018], [0.032, 0.022]]), yellow)
+      )
+    }
     column.add(wheel)
 
-    handbrake.position = HANDBRAKE
+    handbrake.position = HANDBRAKE + shift
     handbrake.add(Mesh(buildLever(height: 0.44, grip: 0.12), carbon))
-    shifter.position = SHIFTER
+    shifter.position = SHIFTER + shift
     shifter.add(Mesh(buildLever(height: 0.44, grip: 0.055), metal))
 
-    hands = [1, -1].map { Hand($0, glove: glove, sleeve: sleeve) }
-    let mirrors = [1.0, -1.0].map { side -> Mesh in
-      let glass = Mesh(createPlane(width: 0.075, height: 0.1).rotateY(.pi - side * 0.12), mirror)
-      glass.position = Vector3(side * 0.92, 0.862, 0.971)
+    hands = [1, -1].map { [shift] in Hand($0, shift: shift, glove: glove, sleeve: sleeve) }
+    let mirrors = zip(SIDES, look.mirrors).map { side, place -> Mesh in
+      let glass = Mesh(createPlane(width: look.mirrorSize.x, height: look.mirrorSize.y).rotateY(.pi - side * 0.12), mirror)
+      glass.position = place
       return glass
     }
 
+    let mounts = Mesh(buildLeverMounts(), carbon)
+    mounts.position = shift
     root.visible = false
-    root.add(Mesh(buildTrim(), trim), Mesh(buildCockpitCage(), cage), Mesh(buildLeverMounts(), carbon), display.mesh, column, handbrake, shifter)
+    root.add(Mesh(look.buildTrim(), trim), Mesh(look.buildCage(), cage), mounts, instruments.node, column, handbrake, shifter)
     root.add(mirrors)
     for hand in hands { root.add(hand.hand, hand.forearm) }
     car.chassis.add(root)
@@ -117,23 +129,23 @@ public final class Cockpit {
   public func update(_ state: VehicleState, delta: Double, handbrake pulled: Double) {
     clock += delta
     pull += (pulled - pull) * (1 - exp(-delta * 16))
-    if state.gear != gear { shift = jsSign(Double(gear - state.gear)) }
+    if state.gear != gear { gearChange = jsSign(Double(gear - state.gear)) }
     gear = state.gear
-    shift *= exp(-delta * 11)
-    display.update(state, clock)
+    gearChange *= exp(-delta * 11)
+    instruments.update(state, clock)
 
     let turn = -state.steerAngle * STEERING_RATIO
     wheel.rotation.z = turn
     handbrake.rotation.x = -0.08 - pull * 0.3
-    shifter.rotation.x = -0.05 + shift * 0.16
+    shifter.rotation.x = -0.05 + gearChange * 0.16
 
     let held = GRIP_LIMIT * tanh(turn / GRIP_LIMIT)
-    let lever = Vector3(0, HANDBRAKE_GRIP, 0).rotated(around: AROUND_X, by: handbrake.rotation.x) + HANDBRAKE
+    let lever = Vector3(0, HANDBRAKE_GRIP, 0).rotated(around: AROUND_X, by: handbrake.rotation.x) + HANDBRAKE + shift
     for hand in hands {
       let angle = held + hand.side * GRIP_ANGLE
       let onWheel = hand.side > 0 ? angle : angle + .pi
-      let radius = min(RIM_RADIUS, FLAT_REACH / max(0.01, -sin(onWheel - turn)))
-      let onRim = Vector3(cos(onWheel) * radius, sin(onWheel) * radius, 0).rotated(around: AROUND_X, by: WHEEL_TILT) + WHEEL_CENTRE
+      let radius = min(RIM_RADIUS, flatReach / max(0.01, -sin(onWheel - turn)))
+      let onRim = Vector3(cos(onWheel) * radius, sin(onWheel) * radius, 0).rotated(around: AROUND_X, by: WHEEL_TILT) + WHEEL_CENTRE + shift
       let reach = hand.side > 0 ? 0 : pull * pull * (3 - 2 * pull)
       hand.place(onRim.lerp(lever, reach), tilt: WHEEL_TILT + (handbrake.rotation.x - WHEEL_TILT) * reach, turn: angle * (1 - reach))
     }
