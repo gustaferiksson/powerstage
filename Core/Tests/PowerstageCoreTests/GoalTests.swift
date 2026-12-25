@@ -49,7 +49,7 @@ final class GoalTests: XCTestCase {
       let money = career.money
       let report = try drive(career, Deal(sponsor: "Test", goal: goal, reward: 777), share: share, damage: CarDamage(engine: damage, steering: damage, suspension: damage), restarts: restarts)
       XCTAssertEqual(report.isDealMet, isMet, "\(goal)")
-      let trophies = career.record.figures.keys.reduce(0) { sum, trophy in sum + [500, 1500, 5000].prefix(career.record.level(of: trophy)).reduce(0, +) }
+      let trophies = career.record.figures.keys.reduce(0) { sum, trophy in sum + [100, 300, 1000].prefix(career.record.level(of: trophy)).reduce(0, +) }
       XCTAssertEqual(career.money - money - report.prize - report.stageWinMoney - trophies, isMet ? 777 : 0, "\(goal)")
     }
   }
@@ -87,9 +87,9 @@ final class GoalTests: XCTestCase {
     func finish(_ day: Int, _ medal: Medal?, _ seconds: Double = 100) -> DailyReport {
       career.finishDaily(day, seconds: seconds, medal: medal, RunFigures(), course, .delta, damage: CarDamage(engine: 0.1))
     }
-    XCTAssertEqual(finish(100, nil).money, 300)
+    XCTAssertEqual(finish(100, nil).money, 150)
     let better = finish(100, .gold, 90)
-    XCTAssertEqual(better.money, 1700)
+    XCTAssertEqual(better.money, 650)
     XCTAssertEqual(better.best, 100)
     XCTAssertEqual(finish(100, .silver, 95).money, 0)
     XCTAssertEqual(career.dailyMedal(on: 100), .gold)
@@ -102,7 +102,7 @@ final class GoalTests: XCTestCase {
     XCTAssertEqual(career.dailyMedal(on: 101), nil)
     let third = finish(102, nil)
     XCTAssertEqual(third.streak, 3)
-    XCTAssertEqual(third.news, [.trophy(.streak, level: 1, money: 500)])
+    XCTAssertEqual(third.news, [.trophy(.streak, level: 1, money: 100)])
     XCTAssertEqual(finish(110, nil).streak, 1)
     XCTAssertEqual(career.record[.streak], 3)
   }

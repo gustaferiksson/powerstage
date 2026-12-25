@@ -24,7 +24,7 @@ public final class Garage {
     camera.position = Vector3(sin(angle) * distance, eyeHeight, cos(angle) * distance - 0.2)
     camera.up = Vector3(0, 1, 0)
     camera.fov = 38
-    camera.viewShift = SIMD2(camera.aspect > 1.2 ? -0.345 : 0, 0.03)
+    camera.viewShift = SIMD2(camera.aspect > 1.2 ? -0.31 : 0, 0.215)
     camera.lookAt(0, 0.68, -0.3)
     camera.update()
   }

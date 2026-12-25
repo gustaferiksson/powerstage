@@ -54,7 +54,7 @@ public struct RallyProgress: Codable, Equatable, Sendable {
 }
 
 struct CareerState: Codable, Equatable {
-  var money = 2500
+  var money = 1500
   var cars = [OwnedCar(setup: CarSetup(.golf))]
   var selected = CarId.golf
   var season = 1

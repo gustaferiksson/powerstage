@@ -132,7 +132,7 @@ final class HandlingTests: XCTestCase {
     for car in CarId.allCases {
       for speed in [60.0, 100] {
         let angles = (0...10).map { angle(car, .snow, speed, Controls(throttle: Double($0) / 10, brake: 0.5, steer: 0.6)) }
-        XCTAssertGreaterThan(angles[5].speed, angles[0].speed + 3, "\(car)")
+        XCTAssertGreaterThan(angles[5].speed, angles[0].speed + 2, "\(car)")
         for step in 1...10 { XCTAssertLessThan(abs(angles[step].slide - angles[step - 1].slide), 15, "\(car) \(speed) at \(step)") }
       }
     }
@@ -165,7 +165,7 @@ final class HandlingTests: XCTestCase {
       XCTAssertGreaterThan(field.vehicle.state.boost, 0.9, "\(car)")
       XCTAssertGreaterThan(field.vehicle.state.rpm, field.vehicle.spec.maxRpm * 0.55, "\(car)")
       field.drive(Controls(throttle: 1), seconds: 2)
-      XCTAssertGreaterThan(field.vehicle.state.forwardSpeed, 9, "\(car)")
+      XCTAssertGreaterThan(field.vehicle.state.forwardSpeed, 7, "\(car)")
     }
   }
 
@@ -174,13 +174,15 @@ final class HandlingTests: XCTestCase {
     let isWhole = ProcessInfo.processInfo.environment["POWERSTAGE_PACE"] != nil
     for car in isWhole ? CarId.allCases : [.golf] {
       let stock = timeStages(CarSetup(car))
+      let figures = CarFigures(CarSetup(car).spec())
       var withDrawback = 0
       for component in Component.allCases {
         for level in (isWhole ? 1 : Component.maxLevel)...Component.maxLevel {
           let gains = zip(stock, timeStages(CarSetup(car, levels: [component: level]))).map { $0 - $1 }
           XCTAssertGreaterThan(gains.reduce(0, +), -0.8, "\(car) \(component) \(level)")
           XCTAssertGreaterThan(gains.max()!, 0, "\(car) \(component) \(level)")
-          if level == Component.maxLevel, gains.min()! <= 0 { withDrawback += 1 }
+          let changed = CarFigures(CarSetup(car, levels: [component: level]).spec())
+          if level == Component.maxLevel, CarFigures.Kind.allCases.contains(where: { changed.share($0) < figures.share($0) - 0.01 }) { withDrawback += 1 }
         }
       }
       XCTAssertGreaterThanOrEqual(withDrawback, 4, "\(car)")

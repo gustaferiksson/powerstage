@@ -36,24 +36,24 @@ extension StageId {
   }
 }
 
-/// A good player takes 3:08 where the autopilot takes 233.75 s. Measured on full snow only.
-private let PLAYER_PACE = 0.805
+/// Seconds of a good player for every second of the autopilot. Measured on full snow, 3:08 against 233.75 s, and on tarmac from a rally won by 10 s there.
+private let PLAYER_PACE: [Surface: Double] = [.snow: 0.805, .sand: 0.805, .gravel: 0.805, .tarmac: 0.725, .hairpins: 0.75]
 private let NIGHT_PACE = 1.04
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
 private let CAR_PACE: [CarId: [Surface: Double]] = [
-  .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139, .gravel: 1.15, .hairpins: 1.077],
-  .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074, .gravel: 1.092, .hairpins: 1.047],
-  .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08, .gravel: 1.101, .hairpins: 1.052],
-  .delta: [.snow: 1.028, .sand: 1.037, .tarmac: 1.05, .gravel: 1.051, .hairpins: 1.036],
-  .impreza: [.snow: 1.024, .sand: 1.028, .tarmac: 1.039, .gravel: 1.037, .hairpins: 1.03],
+  .golf: [.snow: 1.16, .sand: 1.174, .tarmac: 1.249, .gravel: 1.26, .hairpins: 1.211],
+  .volvo: [.snow: 1.116, .sand: 1.116, .tarmac: 1.16, .gravel: 1.17, .hairpins: 1.142],
+  .escort: [.snow: 1.115, .sand: 1.119, .tarmac: 1.161, .gravel: 1.176, .hairpins: 1.142],
+  .delta: [.snow: 1.076, .sand: 1.084, .tarmac: 1.117, .gravel: 1.127, .hairpins: 1.104],
+  .impreza: [.snow: 1.064, .sand: 1.072, .tarmac: 1.1, .gravel: 1.109, .hairpins: 1.092],
   .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1, .hairpins: 1],
 ]
 
 /// How long a good drive takes in a standard car. A road without a known time needs that of the test drive.
 public func expectedSeconds(_ course: Course, _ car: CarId, drive: Double? = nil) -> Double {
   let pace = course.stage.pace
-  return (drive ?? (course.length == .full ? pace.full : pace.half)) * PLAYER_PACE * CAR_PACE[car]![pace.surface]! * (course.isNight ? NIGHT_PACE : 1)
+  return (drive ?? (course.length == .full ? pace.full : pace.half)) * PLAYER_PACE[pace.surface]! * CAR_PACE[car]![pace.surface]! * (course.isNight ? NIGHT_PACE : 1)
 }
 
 public enum Medal: String, Sendable {
@@ -82,7 +82,7 @@ func rivalSeconds(_ index: Int, season: Season, rally: Int, stage: Int, seed: In
   let luck = 1 + (random() + random() - 1) * VARIATION
   let surface = course.stage.pace.surface == .hairpins ? .tarmac : course.stage.pace.surface
   let home = rival.best == surface ? 1 - BEST_SURFACE : 1
-  return expectedSeconds(course, rivalCar(index, season)) * season.rivalPace * rival.strength * luck * home
+  return expectedSeconds(course, rivalCar(index, season)) * season.rivalPace(in: rally) * rival.strength * luck * home
 }
 
 func rivalCar(_ index: Int, _ season: Season) -> CarId { season.cars[index % season.cars.count] }

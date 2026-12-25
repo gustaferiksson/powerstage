@@ -2,6 +2,8 @@ import Foundation
 
 let WHEEL_RADIUS = 0.325
 let GRAVITY = 9.81
+let DRAG = 0.95
+let ROLLING = 160.0
 private let DROOP = 0.13
 private let TURNING_RESERVE = 0.35
 private let LEAST_TRACTION = 0.35
@@ -22,6 +24,7 @@ private let HANDBRAKE_RELEASE = 8.0
 private let AIR_DAMPING = 2.5
 private let BOOST_FALL = 2.5
 private let LAUNCH_REVS = 0.6
+private let LAUNCH = (seconds: 2.0, drive: 0.5, grip: 0.4)
 private let STANDING_HOLD = 8.0
 private let SHIFT_KICK_FADE = 5.0
 
@@ -62,6 +65,8 @@ public struct VehicleState {
   public var steerAngle = 0.0, forwardSpeed = 0.0, lateralSpeed = 0.0
   public var gear = 1
   public var rpm: Double, shiftTimer = 0.0, throttle = 0.0, boost = 0.0
+  /// The extra bite of a good start, from 1 down to 0.
+  public var launch = 0.0
   public var offset = 0.0, impact = 0.0, shiftKick = 0.0, handbrake = 0.0, brakeSlide = 0.0
   public var isAirborne = false
   public let restCompression: Double
@@ -117,7 +122,7 @@ public final class Vehicle {
     (state.yawRate, state.pitchRate, state.rollRate) = (0, 0, 0)
     (state.steerAngle, state.forwardSpeed, state.lateralSpeed) = (0, 0, 0)
     (state.gear, state.impact, state.handbrake, state.brakeSlide) = (1, 0, 0, 0)
-    (state.boost, state.shiftKick) = (0, 0)
+    (state.boost, state.shiftKick, state.launch) = (0, 0, 0)
   }
 
   private func integrate(_ controls: Controls, _ row: RoadRow) {
@@ -154,7 +159,8 @@ public final class Vehicle {
     let boostStep = STEP / max(spec.lag, 0.01)
     state.boost += max(-BOOST_FALL * STEP, min(boostStep, controls.throttle * min(1, revs * 1.8) - state.boost))
     let output = spec.curve.at(revs) * (1 - spec.turboShare * (1 - state.boost))
-    let available = min(spec.peakDrive, spec.power / max(abs(forward), 5)) * output
+    state.launch = max(0, state.launch - STEP / LAUNCH.seconds)
+    let available = min(spec.peakDrive, spec.power / max(abs(forward), 5)) * output * (1 + LAUNCH.drive * state.launch)
     let isShifting = state.shiftTimer > 0
     if !isShifting { state.shiftKick *= 1 - SHIFT_KICK_FADE * STEP }
     let kicked = state.shiftKick * controls.throttle
@@ -226,7 +232,7 @@ public final class Vehicle {
       contacts += 1
 
       let away = abs(state.offset)
-      let hold = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? surface.loose : surface.road * (1 - row.ice)) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit)
+      let hold = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? surface.loose : surface.road * (1 - row.ice)) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit) * (1 + LAUNCH.grip * state.launch)
       let grip = hold * load * (isReversing ? 1 : 1 + bite * controls.brake)
       let slip = atan2(sliding, abs(rolling) + 0.9)
       let cornering = -grip * Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip))
@@ -255,7 +261,7 @@ public final class Vehicle {
     let (frontLeft, frontRight, rearLeft, rearRight) = (state.wheels[0].ground, state.wheels[1].ground, state.wheels[2].ground, state.wheels[3].ground)
     let slopeForward = (frontLeft + frontRight - rearLeft - rearRight) / 2 / spec.wheelbase
     let slopeLeft = (frontLeft + rearLeft - frontRight - rearRight) / 2 / (spec.halfTrack * 2)
-    totalForward -= spec.mass * GRAVITY * slopeForward * traction + 0.95 * forward * abs(forward) + 160 * max(-1, min(1, forward))
+    totalForward -= spec.mass * GRAVITY * slopeForward * traction + DRAG * forward * abs(forward) + ROLLING * max(-1, min(1, forward))
     totalLeft -= spec.mass * GRAVITY * slopeLeft * traction * 0.8
     pitchTorque -= totalForward * spec.centreOfMass * spec.pitching
     rollTorque += totalLeft * spec.centreOfMass * 0.75

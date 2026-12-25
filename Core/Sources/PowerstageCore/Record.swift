@@ -25,8 +25,8 @@ public enum Trophy: String, CaseIterable, Codable, CodingKeyRepresentable, Senda
     case .rallyWins: [1, 5, 15]
     case .titles: [1, 2, 4]
     case .clean: [3, 25, 80]
-    case .jump: [20, 35, 50]
-    case .speed: [140, 165, 185]
+    case .jump: [25, 45, 65]
+    case .speed: [140, 175, 210]
     case .nights: [2, 12, 40]
     case .deals: [1, 8, 25]
     case .daily: [1, 10, 50]
@@ -126,7 +126,7 @@ public enum News: Hashable, Sendable {
   case livery(CarId, Int)
 }
 
-private let TROPHY_MONEY = [500, 1500, 5000]
+private let TROPHY_MONEY = [100, 300, 1000]
 
 /// What is new in the record, and the money for it.
 func news(from before: DriverRecord, to after: DriverRecord) -> [News] {
@@ -160,5 +160,5 @@ public struct DailyReport: Sendable {
 }
 
 /// For finishing, and with a bronze, silver and gold medal.
-let DAILY_MONEY = [300.0, 700, 1200, 2000]
+let DAILY_MONEY = [150.0, 300, 500, 800]
 let STREAK_BONUS = (share: 0.1, days: 7)
