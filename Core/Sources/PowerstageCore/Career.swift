@@ -101,13 +101,14 @@ struct CareerState: Codable, Equatable {
   /// By the name of the rally.
   var results: [String: RallyResult]?
   var shelved: [Int: SeasonProgress]?
+  var resets: Int?
 
   var isSound: Bool {
     guard (1...Season.all.count).contains(unlockedSeason), (1...unlockedSeason).contains(season),
       (0...1_000_000_000).contains(money), (0...1_000_000_000).contains(finished ?? 0),
       points.count == RIVALS.count + 1, points.allSatisfy({ (0...1000).contains($0) }),
       Set(cars.map(\.setup.car)).count == cars.count, cars.contains(where: { $0.setup.car == selected }) else { return false }
-    guard record?.isSound ?? true, daily?.isSound ?? true else { return false }
+    guard record?.isSound ?? true, daily?.isSound ?? true, (0...1_000_000).contains(resets ?? 0) else { return false }
     guard (results ?? [:]).values.allSatisfy({ (1...RIVALS.count + 1).contains($0.position) && $0.times.allSatisfy { $0 > 0 && $0 < 1e9 } }),
       (shelved ?? [:]).allSatisfy({ (1...unlockedSeason).contains($0.key) && $0.value.isSound(in: Season.all[$0.key - 1]) }) else { return false }
     for car in cars {
@@ -167,14 +168,15 @@ private struct Save: Codable {
     return save
   }
 
-  var rank: (Int, Int, Int, String) {
+  /// A reset beats everything that was driven before it on another device.
+  var rank: (Int, Int, Int, Int, String) {
     var value = state.money
     for car in state.cars {
       for (part, levels) in car.bought {
         for level in 0..<levels { value += part.price(after: level, for: car.setup.car) ?? 0 }
       }
     }
-    return (state.finished ?? state.rally, value, revision?.counter ?? 0, revision?.device ?? String(state.seed))
+    return (state.resets ?? 0, state.finished ?? state.rally, value, revision?.counter ?? 0, revision?.device ?? String(state.seed))
   }
 }
 
@@ -345,7 +347,19 @@ public final class Career {
     return true
   }
 
-  public func reset() { state = CareerState() }
+  /// Also for the player's other devices.
+  public func reset() {
+    let other = store?.data(forKey: KEY)
+    let remote = other.flatMap(Save.read)
+    let seen = (revision?.seen ?? [:]).merging(remote?.revision?.seen ?? [:], uniquingKeysWith: max)
+    revision = Revision(device: device, counter: seen.values.max() ?? 0, seen: seen)
+    var next = CareerState()
+    next.resets = max(state.resets ?? 0, remote?.state.resets ?? 0) + 1
+    adopting = true
+    defer { adopting = false }
+    state = next
+    save(replacing: remote == nil ? nil : other)
+  }
 
   // MARK: Garage
 

@@ -54,6 +54,14 @@ public final class Results {
     }
   }
 
+  public func reset() {
+    known = [:]
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("powerstage.v5.best.") { defaults.removeObject(forKey: key) }
+    for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where file.hasPrefix("powerstage-v5-ghost-") {
+      try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
+    }
+  }
+
   private func trailFile(_ name: String) -> URL { folder.appendingPathComponent("powerstage-v5-ghost-\(name).txt") }
 
   private func read(_ name: String) -> RaceResult? {

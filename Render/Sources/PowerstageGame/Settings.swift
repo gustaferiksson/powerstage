@@ -19,4 +19,6 @@ public final class Settings {
     hasGhost = defaults.string(forKey: "powerstage.ghost") != "off"
     hasSound = defaults.string(forKey: "powerstage.sound") != "off"
   }
+
+  func reset() { (length, isNight, car, hasGhost, hasSound) = (.full, false, .yaris, true, true) }
 }

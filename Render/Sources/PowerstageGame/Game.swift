@@ -368,6 +368,18 @@ public final class Game {
     hud.open(.driver)
   }
 
+  public func openReset() { hud.open(.reset) }
+
+  private func resetAll() {
+    career.reset()
+    results.reset()
+    settings.reset()
+    audio?.setMuted(false)
+    view = .chase
+    openTitle()
+    enter(.snow, then: report)
+  }
+
   private func openTitle() {
     leaveGarage()
     showStages()
@@ -410,7 +422,7 @@ public final class Game {
     case (.replay, _): endReplay()
     case (.title, .garage): if hud.closePart() { show(career.selected.setup.car) } else { openCareer() }
     case (.title, .report), (.title, .deals), (.title, .seasons): openCareer()
-    case (.title, .career), (.title, .daily), (.title, .driver): openTitle()
+    case (.title, .career), (.title, .daily), (.title, .driver), (.title, .reset): openTitle()
     default: return
     }
   }
@@ -514,6 +526,8 @@ public final class Game {
     case .career, .carryOn: leaveReport()
     case .garage: openGarage()
     case .title: openTitle()
+    case .reset: openReset()
+    case .resetAll: resetAll()
     case .daily: openDaily()
     case .driveDaily: startDaily()
     case .driver: openDriver()

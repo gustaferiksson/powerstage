@@ -76,6 +76,7 @@ public struct HudView: View {
           case .deals: DealsScreen(hud: hud)
           case .daily: DailyScreen(hud: hud)
           case .driver: DriverScreen(hud: hud)
+          case .reset: ResetScreen(hud: hud)
           case .seasons: SeasonsScreen(hud: hud)
           }
         }
@@ -550,17 +551,44 @@ private struct TitleScreen: View {
         SettingButton(hud: hud, item: .ghost, name: "Ghost", value: hud.hasGhost ? "On" : "Off")
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
-      if hud.hasPad {
-        Legend(rows: [
-          [("LS", "Steer"), ("RT", "Throttle"), ("LT", "Brake"), ("A", "Handbrake")],
-          [("Y", "Camera"), ("X", "Back to road"), ("View", "Restart"), ("Menu", "Pause")],
-        ])
-      } else {
-        Text("Connect a game controller to drive.").type(26, .demiBold).foregroundStyle(muted)
+      HStack {
+        if hud.hasPad {
+          Legend(rows: [
+            [("LS", "Steer"), ("RT", "Throttle"), ("LT", "Brake"), ("A", "Handbrake")],
+            [("Y", "Camera"), ("X", "Back to road"), ("View", "Restart"), ("Menu", "Pause")],
+          ])
+        } else {
+          Text("Connect a game controller to drive.").type(26, .demiBold).foregroundStyle(muted)
+        }
+        Spacer()
+        MenuButton(hud: hud, item: .reset, color: .white.opacity(0.1)) {
+          Text("Reset everything").type(24, .demiBold).foregroundStyle(muted).padding(.vertical, 12 * u).padding(.horizontal, 16 * u)
+        }
       }
       Text("Yaris from a model by vecarz (sketchfab.com/heynic), CC BY 4.0. Map data © OpenStreetMap contributors, ODbL. Turini heights IGN").type(17).opacity(0.75)
     }
     .frame(width: 1040 * u)
+    .padding(.vertical, 26 * u)
+    .padding(.horizontal, 32 * u)
+    .panelled()
+  }
+}
+
+private struct ResetScreen: View {
+  let hud: Hud
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16 * u) {
+      Text("RESET EVERYTHING?").type(64, .heavyItalic)
+      Text("Deletes your career, cars, money, trophies, best times and ghosts.").type(26, .demiBold)
+      Text("Settings go back to standard. The career also resets on your other devices.").type(26, .demiBold)
+      Text("This cannot be undone.").type(26, .demiBold)
+      HStack(spacing: 16 * u) {
+        BigButton(hud: hud, item: .title, title: "Keep everything")
+        BigButton(hud: hud, item: .resetAll, title: "Reset everything", isMain: true)
+      }
+      Legend(rows: [[("A", "Select"), ("B", "Back")]])
+    }
     .padding(.vertical, 26 * u)
     .padding(.horizontal, 32 * u)
     .panelled()
