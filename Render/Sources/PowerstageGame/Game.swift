@@ -264,8 +264,9 @@ public final class Game {
   /// The next stage of the rally, or the same one again after a restart.
   private func startCareerStage() {
     guard hud.hasPad || isTest, let course = career.nextCourse else { return }
-    prepare(course, career.selected.setup.car) { [self] _ in
-      measure(course) { [self] _, _ in
+    hud.setMode(.loading)
+    measure(course) { [self] _, _ in
+      prepare(course, career.selected.setup.car) { [self] _ in
         guard let start = career.beginStage() else { return }
         run(start.course, car: start.car, spec: start.spec, .career, penalty: start.penalty)
       }
