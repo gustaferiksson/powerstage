@@ -92,10 +92,15 @@ public final class Game {
   /// Loads in the background. The old stage goes first, because two do not fit well in the memory of an Apple TV.
   public func enter(_ id: StageId, then done: @escaping (Error?) -> Void = { _ in }) { load(Course(stage: id, length: settings.length, isNight: settings.isNight), then: done) }
 
-  private func load(_ course: Course, then done: @escaping (Error?) -> Void) {
-    let selected = hud.selection
+  private func load(_ course: Course, then done: @escaping (Error?) -> Void) { load(course, selected: hud.selection, then: done) }
+
+  private func load(_ course: Course, selected: MenuItem?, then done: @escaping (Error?) -> Void) {
     leaveGarage()
     hud.setMode(.loading)
+    if isSwapping {
+      afterSwap.append { [self] in load(course, selected: selected, then: done) }
+      return
+    }
     hud.progress = 0.2
     (stage, race) = (nil, nil)
     renderer.forgetStage()
@@ -228,6 +233,7 @@ public final class Game {
   }
 
   private func prepare(_ course: Course, _ car: CarId, then begin: @escaping (Course) -> Void) {
+    hud.setMode(.loading)
     show(car) { [self] in
       if stage != nil && self.course == course { return begin(course) }
       load(course) { [self] error in
@@ -249,6 +255,7 @@ public final class Game {
     hud.beginRun()
     audio?.change(to: car, exhaustLevel: career.cars.first { $0.setup.car == car }?.setup[.exhaust] ?? 0)
     audio?.start()
+    if !hud.hasPad && !isTest { return pause() }
     guard let race, race.isWaiting else { return }
     hud.showCount(Int(race.countdown.rounded(.up)))
     audio?.beep(.count)
@@ -275,6 +282,7 @@ public final class Game {
   }
 
   private func restart() {
+    guard hud.hasPad || isTest else { return }
     if !isCareerStage { return start() }
     abandon()
     startCareerStage()
@@ -345,7 +353,9 @@ public final class Game {
   public func pause() {
     if hud.mode == .replay { return endReplay() }
     silence()
-    if hud.mode == .driving { hud.setMode(.paused) }
+    if hud.mode != .driving { return }
+    if isCareerStage, let race, !race.isFinished { career.keepDamage(race.damage) }
+    hud.setMode(.paused)
   }
 
   private func silence() {

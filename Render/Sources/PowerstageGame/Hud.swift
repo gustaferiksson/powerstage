@@ -148,7 +148,8 @@ public final class Hud {
 
   private var careerMenu: [[MenuItem]] {
     guard let career else { return [] }
-    if career.isSeasonOver { return [career.unlockedSeasons.reversed().map { .season($0.number) }, [.garage]] }
+    let seasons = career.startableSeasons
+    if !seasons.isEmpty { return [seasons.reversed().map { .season($0.number) }, [.garage]] }
     return [[.rally], career.progress == nil ? [.garage] : [.garage, .retire]]
   }
 

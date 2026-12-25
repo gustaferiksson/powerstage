@@ -166,6 +166,10 @@ public final class Renderer {
 
   /// Frees what belongs to the last stage and is not freed with its scene.
   public func forgetStage() {
+    meshes.removeAll()
+    points.removeAll()
+    opaque.removeAll()
+    transparent.removeAll()
     skies.removeAll()
     pointBuffers.removeAll()
   }

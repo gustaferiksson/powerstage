@@ -71,10 +71,11 @@ struct CareerScreen: View {
   }
 
   @ViewBuilder private func buttons(_ career: Career) -> some View {
-    if career.isSeasonOver {
+    let seasons = career.startableSeasons
+    if !seasons.isEmpty {
       HStack(spacing: 14 * u) {
-        ForEach(career.unlockedSeasons.reversed(), id: \.number) { season in
-          BigButton(hud: hud, item: .season(season.number), title: "Start season \(season.number)", isMain: season.number == career.unlockedSeasons.count)
+        ForEach(seasons.reversed(), id: \.number) { season in
+          BigButton(hud: hud, item: .season(season.number), title: "Start season \(season.number)", isMain: season.number == seasons.count)
         }
       }
     } else {
