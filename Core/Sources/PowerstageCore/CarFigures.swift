@@ -30,13 +30,13 @@ public struct CarFigures: Equatable, Sendable {
   public func share(_ kind: Kind) -> Double {
     let (worst, best) = switch kind {
     case .acceleration: (10.0, 2.0)
-    case .exit: (6.0, 48.0)
+    case .exit: (6.0, 51.0)
     case .topSpeed: (130.0, 255.0)
-    case .braking: (44.0, 25.0)
-    case .tarmacGrip: (1.0, 1.62)
-    case .snowGrip: (0.67, 0.97)
-    case .turning: (0.55, 0.95)
-    case .calm: (54.0, 8.0)
+    case .braking: (43.0, 20.0)
+    case .tarmacGrip: (1.1, 1.95)
+    case .snowGrip: (0.7, 1.03)
+    case .turning: (0.5, 1.02)
+    case .calm: (45.0, 2.0)
     }
     return max(0.03, min(1, (self[kind] - worst) / (best - worst)))
   }

@@ -231,9 +231,15 @@ extension CarId {
     var spec = CarSpec()
     spec.isRealistic = true
     spec.pitching = 0.95
-    (spec.assists.handbrakeKick, spec.assists.driftPull, spec.assists.driftSteer, spec.assists.driftScrub) = (0.8, 0, 0.8, 0)
+    (spec.assists.handbrakeKick, spec.assists.driftPull, spec.assists.driftSteer, spec.assists.driftScrub) = (1.5, 0, 0.8, 0)
     (spec.assists.counter, spec.assists.spinGuard, spec.assists.catching) = (0.5, 0.6, 1.5)
     spec.restLoad = spec.mass * GRAVITY / 4
+    spec.downforce = switch self {
+    case .golf, .volvo, .escort: 0.2
+    case .delta: 0.5
+    case .impreza: 0.7
+    case .yaris: 2.6
+    }
     if self == .yaris {
       (spec.traction, spec.holding, spec.holdsWithThrottle) = (Traction(spending: 0.5, most: 1, lock: 0.8), 8, true)
       return spec
@@ -253,7 +259,7 @@ extension CarId {
       (spec.brakeForce, spec.brakingBite) = (10500, 0.24)
       (spec.driveSplit, spec.brakeSplit) = ((0.5, 0), (0.31, 0.19))
       (spec.spring, spec.damper) = (36000, 3500)
-      (spec.grip, spec.rearGrip) = (0.82, 0.94)
+      (spec.grip, spec.rearGrip) = (0.82, 1)
       spec.traction.spending = 0.8
     case .volvo:
       spec.drivetrain = .rear

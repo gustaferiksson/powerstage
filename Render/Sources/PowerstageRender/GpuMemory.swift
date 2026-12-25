@@ -8,11 +8,12 @@ struct VertexLayout: OptionSet, Hashable {
   static let color = VertexLayout(rawValue: 2)
   static let road = VertexLayout(rawValue: 4)
   static let garment = VertexLayout(rawValue: 8)
+  static let track = VertexLayout(rawValue: 16)
 
   /// Offsets in bytes: position (float3) at 0 and normal (short4) at 12 are always there.
   func offset(of part: VertexLayout) -> Int {
     var offset = 20
-    for (candidate, size) in [(VertexLayout.uv, 8), (.color, 8), (.road, 16), (.garment, 16)] {
+    for (candidate, size) in [(VertexLayout.uv, 8), (.color, 8), (.road, 16), (.garment, 16), (.track, 4)] {
       if candidate == part { return offset }
       if contains(candidate) { offset += size }
     }
@@ -30,6 +31,7 @@ struct VertexLayout: OptionSet, Hashable {
       (3, .half4, offset(of: .color), contains(.color)),
       (4, .float4, offset(of: .road), contains(.road)),
       (5, .float4, offset(of: .garment), contains(.garment)),
+      (6, .float, offset(of: .track), contains(.track)),
     ]
     for part in parts where part.isPresent {
       descriptor.attributes[part.index].format = part.format
@@ -184,7 +186,7 @@ final class GpuMemory {
 
   private func interleave(_ source: Geometry) -> GpuGeometry {
     let attributes = source.attributes
-    let parts: [(name: String, part: VertexLayout)] = [("uv", .uv), ("color", .color), ("roadOffset", .road), ("garment", .garment)]
+    let parts: [(name: String, part: VertexLayout)] = [("uv", .uv), ("color", .color), ("roadOffset", .road), ("garment", .garment), ("trackOffset", .track)]
     let layout = VertexLayout(parts.filter { attributes[$0.name] != nil }.map(\.part))
     let count = source.position.count
     let stride = layout.stride
@@ -204,6 +206,7 @@ final class GpuMemory {
     }
     if let uvs = attributes["uv"]?.array { copyFloats(uvs, width: 2, to: base + layout.offset(of: .uv), stride: stride) }
     if let garments = attributes["garment"]?.array { copyFloats(garments, width: 4, to: base + layout.offset(of: .garment), stride: stride) }
+    if let tracks = attributes["trackOffset"]?.array { copyFloats(tracks, width: 1, to: base + layout.offset(of: .track), stride: stride) }
     if let offsets = attributes["roadOffset"]?.array, let alongs = attributes["roadAlong"]?.array, let grounds = attributes["ground"]?.array {
       let start = base + layout.offset(of: .road)
       copyFloats(offsets, width: 1, to: start, stride: stride)

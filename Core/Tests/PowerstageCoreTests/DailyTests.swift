@@ -64,7 +64,7 @@ final class DailyTests: XCTestCase {
     let courses = [Course(stage: .sand, length: .half), Course(stage: .ouninpohja, length: .half, isNight: true), Course(stage: .turini, length: .half)]
     let roads = courses.map { Road($0.road) }
     let drives = concurrentMap(courses.count) { testDrive(courses[$0], roads[$0]) }
-    for (index, seconds) in [134.62, 120.6, 206.43].enumerated() {
+    for (index, seconds) in [131.67, 119.9, 204.65].enumerated() {
       let drive = drives[index]
       XCTAssertEqual(drive.seconds, seconds, accuracy: 0.01)
       XCTAssertEqual(Double(drive.trail.count), seconds * 12, accuracy: 2)
