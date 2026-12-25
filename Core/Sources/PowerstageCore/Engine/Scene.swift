@@ -116,9 +116,20 @@ public struct ShadowSettings {
   public var far: Float
   public var bias: Float
   public var normalBias: Float
+  public var spread: Float
 
-  public init(size: Int, radius: Float, far: Float, bias: Float, normalBias: Float) {
-    (self.size, self.radius, self.far, self.bias, self.normalBias) = (size, radius, far, bias, normalBias)
+  public init(size: Int, radius: Float, far: Float, bias: Float, normalBias: Float, spread: Float = 1) {
+    (self.size, self.radius, self.far, self.bias, self.normalBias, self.spread) = (size, radius, far, bias, normalBias, spread)
+  }
+}
+
+public struct PointLight {
+  public var position: SIMD3<Float>
+  public var color: Color
+  public var radius: Float
+
+  public init(position: SIMD3<Float>, color: Color, radius: Float) {
+    (self.position, self.color, self.radius) = (position, color, radius)
   }
 }
 
@@ -157,4 +168,5 @@ public final class Sky {
 
 public final class Scene: Node {
   public var sky: Sky?
+  public var lights: [PointLight] = []
 }

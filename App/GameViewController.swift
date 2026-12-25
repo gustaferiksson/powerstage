@@ -203,7 +203,7 @@ final class GameViewController: GCEventViewController {
     if needsSync, game.syncCareer() { needsSync = false }
     let controls = readInput(game, now: now)
     // The last frame stays up while paused.
-    guard hud.mode != .paused, let stage = game.stage, let commands = renderer.queue.makeCommandBuffer() else { return }
+    guard hud.mode != .paused, let stage = game.stage, let scene = game.shownScene, let camera = game.shownCamera, let commands = renderer.queue.makeCommandBuffer() else { return }
     inFlight.wait()
     #if !os(tvOS)
     let size = metalView.bounds.size
@@ -229,7 +229,7 @@ final class GameViewController: GCEventViewController {
 
     var drawable: CAMetalDrawable?
     do {
-      try renderer.render(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) {
+      try renderer.render(scene: scene, camera: camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) {
         let asked = CACurrentMediaTime()
         drawable = metalView.metalLayer.nextDrawable()
         waited += CACurrentMediaTime() - asked

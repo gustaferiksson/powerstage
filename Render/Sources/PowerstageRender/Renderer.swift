@@ -228,7 +228,7 @@ public final class Renderer {
     beginFrame(scene)
     let (clip, lookup) = sunMatrices(sky.sun)
     try encodeShadows(into: commands, target: prepared.shadow, clip: clip)
-    try encodeScene(into: commands, sky: sky, prepared: prepared, camera: camera, lookup: lookup)
+    try encodeScene(into: commands, scene: scene, sky: sky, prepared: prepared, camera: camera, lookup: lookup)
     post.encodeBloom(into: commands)
     guard let target = output() else { return }
     post.encodeFilm(into: commands, output: target, options: film)
@@ -243,7 +243,7 @@ public final class Renderer {
     let (clip, lookup) = sunMatrices(sky.sun)
     let passes: [(String, (MTLCommandBuffer) throws -> Void)] = [
       ("shadows", { try self.encodeShadows(into: $0, target: prepared.shadow, clip: clip) }),
-      ("scene", { try self.encodeScene(into: $0, sky: sky, prepared: prepared, camera: camera, lookup: lookup) }),
+      ("scene", { try self.encodeScene(into: $0, scene: scene, sky: sky, prepared: prepared, camera: camera, lookup: lookup) }),
       ("bloom", { self.post.encodeBloom(into: $0) }),
       ("film", { self.post.encodeFilm(into: $0, output: output, options: film) }),
     ]
@@ -260,13 +260,14 @@ public final class Renderer {
     frameIndex = (frameIndex + 1) % framesInFlight
     visible.beginFrame(frameIndex)
     counts = SceneCounts()
+    isNight = scene.sky?.lights != nil
     scene.updateWorld()
     collect(scene)
   }
 
-  private func encodeScene(into commands: MTLCommandBuffer, sky: Sky, prepared: PreparedSky, camera: PerspectiveCamera, lookup: simd_float4x4) throws {
+  private func encodeScene(into commands: MTLCommandBuffer, scene: Scene, sky: Sky, prepared: PreparedSky, camera: PerspectiveCamera, lookup: simd_float4x4) throws {
     guard let pass = post.scenePass else { return }
-    var frame = frameUniforms(sky: sky, camera: camera, lookup: lookup, shadowSize: prepared.shadow.width)
+    var frame = frameUniforms(scene: scene, sky: sky, camera: camera, lookup: lookup, shadowSize: prepared.shadow.width)
     let planes = frustumPlanes(camera.projection * camera.view)
     sortVisible(planes: planes, view: camera.view)
     guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
@@ -324,7 +325,7 @@ public final class Renderer {
     transparent.sort { a, b in a.mesh.renderOrder == b.mesh.renderOrder ? a.depth > b.depth : a.mesh.renderOrder < b.mesh.renderOrder }
   }
 
-  private func frameUniforms(sky: Sky, camera: PerspectiveCamera, lookup: simd_float4x4, shadowSize: Int) -> FrameUniforms {
+  private func frameUniforms(scene: Scene, sky: Sky, camera: PerspectiveCamera, lookup: simd_float4x4, shadowSize: Int) -> FrameUniforms {
     let (sun, view) = (sky.sun, camera.view)
     let projection = toMetalDepth * camera.projection
     var turnOnly = view
@@ -333,12 +334,26 @@ public final class Renderer {
     let pixelToView = SIMD4<Float>(
       2 / Float(post.size.width) / across, -2 / Float(post.size.height) / down,
       (projection.columns.2.x - 1) / across, (projection.columns.2.y + 1) / down)
-    return FrameUniforms(
+    var frame = FrameUniforms(
       viewMatrix: view, projectionMatrix: projection, shadowMatrix: lookup * view.inverse, unproject: (projection * turnOnly).inverse, pixelToView: pixelToView,
       sunDirection: view * SIMD4(sun.direction, 0), sunWorldDirection: SIMD4(sun.direction, 0), sunColor: SIMD4(sun.color, 0),
       ambientColor: SIMD4(sky.ambient, 0), fogColor: SIMD4(sky.fog.color, 0), fogSunTint: SIMD4(sky.fog.sunTint, 0), fogDensity: sky.fog.density,
-      environmentIntensity: sky.intensity, shadowNormalBias: sun.shadow.normalBias, shadowBias: sun.shadow.bias, shadowTexel: 1 / Float(shadowSize),
-      panoramaRotation: sky.rotation, time: time)
+      environmentIntensity: sky.intensity, shadowNormalBias: sun.shadow.normalBias, shadowBias: sun.shadow.bias, shadowTexel: sun.shadow.spread / Float(shadowSize),
+      panoramaRotation: sky.rotation, time: time, lightCount: Int32(min(6, scene.lights.count)))
+    if !scene.lights.isEmpty {
+      withUnsafeMutablePointer(to: &frame.lightPosition) { positions in
+        withUnsafeMutablePointer(to: &frame.lightColor) { colors in
+          let posBuf = UnsafeMutableRawPointer(positions).assumingMemoryBound(to: SIMD4<Float>.self)
+          let colBuf = UnsafeMutableRawPointer(colors).assumingMemoryBound(to: SIMD4<Float>.self)
+          for (index, light) in scene.lights.prefix(6).enumerated() {
+            let viewPos = view * SIMD4(light.position, 1)
+            posBuf[index] = SIMD4(viewPos.x, viewPos.y, viewPos.z, 1 / max(light.radius * light.radius, 0.01))
+            colBuf[index] = SIMD4(light.color, 0)
+          }
+        }
+      }
+    }
+    return frame
   }
 
   private func encodeShadows(into commands: MTLCommandBuffer, target: MTLTexture, clip: simd_float4x4) throws {

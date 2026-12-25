@@ -66,4 +66,24 @@ public final class CarRig {
     shadow.rotation.z = atan((left - right) / 1.6)
     shadow.material.opacity = Float(max(0, 0.8 - max(0, state.y - (front + rear) / 2) * 1.2))
   }
+
+  public func park(at position: Vector3, yaw: Double, steer: Double = 0) {
+    root.position = position
+    root.rotation = Euler(x: 0, y: yaw, z: 0, order: .yxz)
+    car.body.rotation = Euler()
+    car.brakeLight.emissiveIntensity = 0.9
+    for (index, parts) in car.wheels.enumerated() {
+      parts.steer.position.y = car.wheelRadius
+      parts.steer.rotation.y = index < 2 ? steer : 0
+      parts.spin.rotation.x = 0
+    }
+    shadow.position.y = 0.004 - position.y
+    shadow.rotation = Euler()
+    shadow.material.color = Color(0.08, 0.07, 0.06)
+    shadow.material.opacity = 0.92
+  }
+
+  public func unpark() {
+    shadow.material.color = Color(1, 1, 1)
+  }
 }

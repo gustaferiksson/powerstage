@@ -14,6 +14,8 @@ struct FrameUniforms {
   var ambientColor = SIMD4<Float>()
   var fogColor = SIMD4<Float>()
   var fogSunTint = SIMD4<Float>()
+  var lightPosition: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero)
+  var lightColor: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero)
   var fogDensity: Float = 0
   var environmentIntensity: Float = 1
   var shadowNormalBias: Float = 0
@@ -22,6 +24,7 @@ struct FrameUniforms {
   var panoramaRotation: Float = 0
   var pixelScale: Float = 900
   var time: Float = 0
+  var lightCount: Int32 = 0
 }
 
 /// The lights of the car in view space, bound only for the shaders of the night.

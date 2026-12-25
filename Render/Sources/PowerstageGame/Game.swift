@@ -32,8 +32,11 @@ private struct CarModel {
 public final class Game {
   public let hud: Hud
   public private(set) var stage: Stage?
+  public private(set) var garage: Garage?
   public private(set) var race: Race?
   public var view = CameraView.chase
+  public var shownScene: Scene? { hud.screen == .garage ? garage?.scene : stage?.scene }
+  public var shownCamera: PerspectiveCamera? { hud.screen == .garage ? garage?.camera : stage?.chase.camera }
   private let renderer: Renderer
   private let aspect: Double
   private let isTest: Bool
@@ -91,6 +94,7 @@ public final class Game {
 
   private func load(_ course: Course, then done: @escaping (Error?) -> Void) {
     let selected = hud.selection
+    leaveGarage()
     hud.setMode(.loading)
     hud.progress = 0.2
     (stage, race) = (nil, nil)
@@ -166,8 +170,16 @@ public final class Game {
       DispatchQueue.main.async { [self] in
         if case .failure(let error) = prepared { report(error) }
         stage?.scene.remove(model.rig.root, model.ghost.root)
+        garage?.scene.remove(model.rig.root)
         model = next
-        stage?.scene.add(next.rig.root, next.ghost.root)
+        stage?.scene.add(next.ghost.root)
+        if hud.screen == .garage, let garage {
+          garage.scene.add(next.rig.root)
+          garage.place(next.rig)
+          next.cockpit.setVisible(false)
+        } else {
+          stage?.scene.add(next.rig.root)
+        }
         if let chase = stage?.chase { (chase.eye, chase.bonnet) = (next.rig.car.eye, next.rig.car.layout.bonnetCamera) }
         stage?.vehicle.change(to: spec(of: car))
         car == wantedCar ? finishSwap() : swapCar()
@@ -226,6 +238,7 @@ public final class Game {
   }
 
   private func run(_ course: Course, car: CarId, spec: CarSpec, isCareer: Bool) {
+    leaveGarage()
     guard let stage else { return }
     stage.vehicle.change(to: spec)
     (isCareerStage, hud.isCareerStage, hud.rpmLimit) = (isCareer, isCareer, spec.maxRpm)
@@ -268,19 +281,38 @@ public final class Game {
   }
 
   private func openTitle() {
+    leaveGarage()
     showStages()
     hud.open(.title)
     show(settings.car)
   }
 
   private func openCareer() {
+    leaveGarage()
     hud.open(.career)
     show(career.selected.setup.car)
   }
 
-  private func openGarage() {
-    place(at: START_Z)
+  public func openGarage() {
+    let room = garage ?? {
+      let built = createGarage()
+      built.camera.aspect = aspect
+      try? renderer.prepareStage(built.scene)
+      garage = built
+      return built
+    }()
+    stage?.scene.remove(model.rig.root)
+    if !room.scene.children.contains(where: { $0 === model.rig.root }) { room.scene.add(model.rig.root) }
+    room.place(model.rig)
+    model.cockpit.setVisible(false)
     hud.open(.garage)
+  }
+
+  private func leaveGarage() {
+    guard let garage else { return }
+    garage.scene.remove(model.rig.root)
+    model.rig.unpark()
+    if let stage, !stage.scene.children.contains(where: { $0 === model.rig.root }) { stage.scene.add(model.rig.root) }
   }
 
   private func goBack() {
@@ -439,11 +471,14 @@ public final class Game {
 
   /// Nil controls let the autopilot drive.
   public func step(_ elapsed: Double, controls wanted: Controls?, lines: Int) {
+    if hud.screen == .garage, let garage {
+      garage.update(delta: elapsed)
+      return
+    }
     guard let stage else { return }
     let delta = hud.mode == .replay ? elapsed * replay.pace(at: replayTime) : elapsed
     let vehicle = stage.vehicle
     controls = hud.mode == .finished ? rollToStop(stage.road, vehicle.state) : (hud.mode == .driving ? wanted : nil) ?? driveAlongRoad(stage.road, vehicle.state)
-    if race == nil && hud.screen == .garage { controls = Controls(handbrake: 1) }
     if hud.mode == .replay {
       replayTime += delta
       guard let moment = replay.moment(at: replayTime) else { return }
@@ -468,7 +503,7 @@ public final class Game {
     if shownView == .driver { model.cockpit.update(state, delta: delta, handbrake: controls.handbrake) }
     stage.chase.update(state: state, delta: delta, origin: origin, view: shownView)
     if race == nil && hud.screen != .title {
-      stage.chase.camera.viewShift.x = hud.screen == .garage ? -0.31 : -0.27
+      stage.chase.camera.viewShift.x = -0.27
       stage.chase.camera.update()
     }
     placeGhost()

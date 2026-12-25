@@ -164,7 +164,7 @@ struct GarageScreen: View {
         Text(advice(career)).type(24, .demiBold).foregroundStyle(muted)
         Legend(rows: [[("A", hud.openPart == nil ? "Select" : "Buy or fit"), ("B", "Back")]])
       }
-      .frame(width: 960 * u)
+      .frame(width: 900 * u)
       .padding(.vertical, 24 * u)
       .padding(.horizontal, 30 * u)
       .panelled()

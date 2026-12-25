@@ -717,6 +717,29 @@ fragment half4 standardFragment(
   half3 directDiffuse = sun * half(saturate(dot(normal, sunDirection)) / PI) * surface.diffuse * (1.0h - fresnel(surface.dielectric, vh));
   half3 compensation = 1.0h + surface.specular * (1.0h / (fab.x + fab.y) - 1.0h);
   half3 directSpecular = sun * fresnel(surface.specular, vh) * compensation * half(min(specularLobe(sunDirection, normal, view, surface.roughness), 1000.0));
+#ifdef USE_CLEARCOAT
+  float coatRoughness = min(max(material.clearcoatRoughness, 0.045) + curvature, 1.0);
+  half coatView = half(saturate(dot(smoothNormal, view)));
+  half2 coatFab = splitSum(half(coatRoughness), coatView);
+  half3 coat = sun * fresnel(0.04h, vh) * half(min(specularLobe(sunDirection, smoothNormal, view, coatRoughness), 1000.0));
+#endif
+  for (int index = 0; index < frame.lightCount; index++) {
+    float3 toLight = frame.lightPosition[index].xyz + toEye;
+    float dist2 = dot(toLight, toLight);
+    float falloff = saturate(1.0 - dist2 * frame.lightPosition[index].w);
+    falloff *= falloff;
+    float atten = falloff / (dist2 + 0.35);
+    if (atten <= 0.0001) continue;
+    float3 lightDir = toLight * rsqrt(max(dist2, 1e-6));
+    float3 lightHalf = normalize(lightDir + view);
+    half lvh = half(saturate(dot(view, lightHalf)));
+    half3 radiance = half3(frame.lightColor[index].rgb) * half(atten) * mix(0.28h, 1.0h, lit);
+    directDiffuse += radiance * half(saturate(dot(normal, lightDir)) / PI) * surface.diffuse * (1.0h - fresnel(surface.dielectric, lvh));
+    directSpecular += radiance * fresnel(surface.specular, lvh) * compensation * half(min(specularLobe(lightDir, normal, view, surface.roughness), 1000.0));
+#ifdef USE_CLEARCOAT
+    coat += radiance * fresnel(0.04h, lvh) * half(min(specularLobe(lightDir, smoothNormal, view, coatRoughness), 1000.0));
+#endif
+  }
 
   half3 dielectricScatter = scatter(fab, surface.dielectric);
   half3 skylight = environment.sample(environmentSampler, toWorld(frame, normal), level(6.0)).rgb * half(frame.environmentIntensity);
@@ -749,10 +772,6 @@ fragment half4 standardFragment(
 #endif
 
 #ifdef USE_CLEARCOAT
-  float coatRoughness = min(max(material.clearcoatRoughness, 0.045) + curvature, 1.0);
-  half coatView = half(saturate(dot(smoothNormal, view)));
-  half2 coatFab = splitSum(half(coatRoughness), coatView);
-  half3 coat = sun * fresnel(0.04h, vh) * half(min(specularLobe(sunDirection, smoothNormal, view, coatRoughness), 1000.0));
   coat += reflectedSky(frame, environment, smoothNormal, view, coatRoughness) * (0.04h * coatFab.x + coatFab.y);
   outgoingLight = outgoingLight * (1.0h - half(material.clearcoat) * fresnel(0.04h, coatView)) + coat * half(material.clearcoat);
 #endif

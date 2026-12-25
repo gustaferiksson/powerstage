@@ -1,8 +1,10 @@
 # Powerstage
 
-A rally game for Apple TV in Swift and Metal, played with a game controller: a snowy forest, a sandy desert and a tarmac mountain pass in a Toyota GR Yaris Rally1. Open `PowerstageTV.xcodeproj` in Xcode, set your own team and run it on the Apple TV.
+A rally game for Apple TV in Swift and Metal, played with a game controller. The career starts in a Golf GTI and goes through four seasons to a Toyota GR Yaris Rally1, with a Volvo 240 Turbo, Ford Escort, Lancia Delta and Subaru Impreza to buy on the way and engine, gearbox, dampers and more to upgrade. The stages are a snowy forest, a sandy desert, a tarmac mountain pass, and two built from map data: Colin's Crest in Sweden and Ouninpohja in Finland. All of them can be driven by day or by night.
 
-`Core` holds the driving, roads and scenery, `Render` the Metal renderer and game flow, `Audio` the sound and `App` the tvOS app.
+Open `PowerstageTV.xcodeproj` in Xcode, set your own team and run it on the Apple TV. The schemes `PowerstagePad` and `PowerstageMac` build the same game for iPad and Mac, also played with a controller.
+
+`Core` holds the driving, roads and scenery, `Render` the Metal renderer and game flow, `Audio` the sound and `App` the app for all three.
 
 ```sh
 swift test --package-path Core
@@ -25,4 +27,10 @@ W A S D or arrows drive, Space is the handbrake, C changes camera, R puts the ca
 
 ## Credits
 
-Skies, snow, sand, bark and foliage textures and the boulders are CC0 from [Poly Haven](https://polyhaven.com), asphalt and grass textures CC0 from [ambientCG](https://ambientcg.com). The car is built and painted in code (`src/car`), with its body measured from [Toyota GR Yaris Rally WRC](https://sketchfab.com/3d-models/toyota-gr-yaris-rally-wrc-wwwvecarzcom-1c2ce5ff548f4ab49d72183d1e0f2afe) by [vecarz](https://sketchfab.com/heynic), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trees, desert plants and sounds are generated in code. A private fan project, not affiliated with Toyota or the sponsors on the livery.
+Skies, snow, sand, bark and foliage textures and the boulders are CC0 from [Poly Haven](https://polyhaven.com), asphalt and grass textures CC0 from [ambientCG](https://ambientcg.com). The car is built and painted in code (`src/car`), with its body measured from [Toyota GR Yaris Rally WRC](https://sketchfab.com/3d-models/toyota-gr-yaris-rally-wrc-wwwvecarzcom-1c2ce5ff548f4ab49d72183d1e0f2afe) by [vecarz](https://sketchfab.com/heynic), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trees, desert plants, the other cars and sounds are generated in code. A private fan project, not affiliated with the car makers or the sponsors on the liveries.
+
+Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The road tables in `Core/Sources/PowerstageCore/Routes` are available under the same license.
+
+Ouninpohja heights: contains data from the National Land Survey of Finland, elevation model 2 m, 2018, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Vargåsen heights: Copernicus DEM GLO-90, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Served by [Open-Meteo](https://open-meteo.com).

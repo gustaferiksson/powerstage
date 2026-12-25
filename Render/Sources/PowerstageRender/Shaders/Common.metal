@@ -17,6 +17,8 @@ struct Frame {
   float4 ambientColor;
   float4 fogColor;
   float4 fogSunTint;
+  float4 lightPosition[6];
+  float4 lightColor[6];
   float fogDensity;
   float environmentIntensity;
   float shadowNormalBias;
@@ -25,6 +27,7 @@ struct Frame {
   float panoramaRotation;
   float pixelScale;
   float time;
+  int lightCount;
 };
 
 struct FullscreenOut {
