@@ -50,18 +50,29 @@ private let CAR_PACE: [CarId: [Surface: Double]] = [
   .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1, .hairpins: 1],
 ]
 
-/// How long a good drive takes in a standard car.
-public func expectedSeconds(_ course: Course, _ car: CarId) -> Double {
+/// How long a good drive takes in a standard car. A road without a known time needs that of the test drive.
+public func expectedSeconds(_ course: Course, _ car: CarId, drive: Double? = nil) -> Double {
   let pace = course.stage.pace
-  return (course.length == .full ? pace.full : pace.half) * PLAYER_PACE * CAR_PACE[car]![pace.surface]! * (course.isNight ? NIGHT_PACE : 1)
+  return (drive ?? (course.length == .full ? pace.full : pace.half)) * PLAYER_PACE * CAR_PACE[car]![pace.surface]! * (course.isNight ? NIGHT_PACE : 1)
 }
 
-public enum Medal: String, Sendable { case gold, silver, bronze }
+public enum Medal: String, Sendable {
+  case gold, silver, bronze
 
-/// For a time in free play, against a good drive in the same car as standard.
-public func medal(_ seconds: Double, _ course: Course, _ car: CarId) -> Medal? {
-  let share = seconds / expectedSeconds(course, car)
-  return share <= 0.98 ? .gold : share <= 1.04 ? .silver : share <= 1.12 ? .bronze : nil
+  init?(level: Int) {
+    guard (1...3).contains(level) else { return nil }
+    self = [.bronze, .silver, .gold][level - 1]
+  }
+
+  public var level: Int { self == .gold ? 3 : self == .silver ? 2 : 1 }
+  /// The slowest time that earns it, in shares of a good drive.
+  public var share: Double { self == .gold ? 0.98 : self == .silver ? 1.04 : 1.12 }
+}
+
+/// For a time outside the career, against a good drive in the same car as standard.
+public func medal(_ seconds: Double, _ course: Course, _ car: CarId, drive: Double? = nil) -> Medal? {
+  let share = seconds / expectedSeconds(course, car, drive: drive)
+  return [.gold, .silver, .bronze].first { share <= $0.share }
 }
 
 /// The same seed, rally and stage always give the same time, so a restart cannot make a rival slower.

@@ -1,9 +1,9 @@
 import PowerstageCore
 import SwiftUI
 
-private let green = Color(red: 0.37, green: 0.88, blue: 0.56)
+let green = Color(red: 0.37, green: 0.88, blue: 0.56)
 
-private func formatMoney(_ amount: Int) -> String { "€ " + amount.formatted(.number.grouping(.automatic).locale(Locale(identifier: "sv_SE"))) }
+func formatMoney(_ amount: Int) -> String { "€ " + amount.formatted(.number.grouping(.automatic).locale(Locale(identifier: "sv_SE"))) }
 
 extension CarId {
   var shortName: String {
@@ -48,7 +48,16 @@ struct CareerScreen: View {
             ForEach(career.season.rallies.indices, id: \.self) { index in RallyRow(career: career, index: index) }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
-          standings(career).frame(width: 350 * u)
+          VStack(alignment: .leading, spacing: 16 * u) {
+            standings(career)
+            if let deal = career.progress?.deal {
+              VStack(alignment: .leading, spacing: 8 * u) {
+                Label(text: "\(deal.sponsor), \(formatMoney(deal.reward))")
+                Text(deal.goal.text + (deal.goal == .lightDamage ? ", now \(Int(career.worn * 100)) %" : "")).type(24)
+              }
+            }
+          }
+          .frame(width: 370 * u)
         }
         buttons(career)
         Legend(rows: [[("A", "Select"), ("B", "Back")]])
@@ -108,10 +117,10 @@ private struct RallyRow: View {
       HStack {
         Text(rally.name).type(28)
         Spacer(minLength: 0)
-        if index < career.rallyIndex { Label(text: "Done", color: green) }
+        Label(text: index < career.rallyIndex ? "Done" : "\(rally.courses.count) stages", color: index < career.rallyIndex ? green : muted)
       }
-      ForEach(rally.courses.indices, id: \.self) { stage in
-        let times = isNext ? career.progress?.times ?? [] : []
+      ForEach(isNext ? rally.courses.indices : 0..<0, id: \.self) { stage in
+        let times = career.progress?.times ?? []
         HStack {
           Text(rally.courses[stage].title).type(21, .demiBold).foregroundStyle(muted)
           Spacer(minLength: 0)
@@ -159,11 +168,13 @@ struct GarageScreen: View {
         }
         if let part = hud.openPart {
           HStack(spacing: 10 * u) { ForEach(0...Component.maxLevel, id: \.self) { levelCard(part, $0, career) } }
+        } else if hud.isPainting {
+          HStack(spacing: 10 * u) { ForEach(car.liveries, id: \.number) { liveryCard($0, career) } }
         } else {
           HStack(spacing: 10 * u) { ForEach(DamagePart.allCases, id: \.self) { repairCard($0, career) } }
         }
         Text(advice(career)).type(24, .demiBold).foregroundStyle(muted)
-        Legend(rows: [[("A", hud.openPart == nil ? "Select" : "Buy or fit"), ("B", "Back")]])
+        Legend(rows: [[("A", hud.isPainting ? "Use" : hud.openPart == nil ? "Select" : "Buy or fit"), ("B", "Back")]])
       }
       .frame(width: 900 * u)
       .padding(.vertical, 24 * u)
@@ -236,6 +247,21 @@ struct GarageScreen: View {
     }
   }
 
+  private func liveryCard(_ livery: Livery, _ career: Career) -> some View {
+    let isUsed = career.selected.livery == livery.number
+    let isEarned = career.record(of: career.selected.setup.car).hasEarned(livery.number)
+    return MenuButton(hud: hud, item: .livery(livery.number), color: isUsed ? .white : .white.opacity(0.1)) {
+      HStack {
+        Text(livery.name).type(22)
+        Spacer(minLength: 0)
+        if !isEarned { Image(systemName: "lock.fill").font(.system(size: 18 * u)) }
+      }
+      .foregroundStyle(isUsed ? ink : isEarned ? .white : muted)
+      .padding(12 * u)
+      .frame(maxWidth: .infinity)
+    }
+  }
+
   private func repairCard(_ part: DamagePart, _ career: Career) -> some View {
     let cost = career.repairCost(part)
     return MenuButton(hud: hud, item: .repair(part), color: cost > 0 ? red.opacity(0.55) : .white.opacity(0.1)) {
@@ -253,9 +279,10 @@ struct GarageScreen: View {
     switch hud.selection {
     case .component(let part): return part.effect(for: career.selected.setup.car, level: career.selected.setup[part])
     case .level(let part, let level): return part.effect(for: career.selected.setup.car, level: level)
+    case .livery(let livery): return career.record(of: career.selected.setup.car).hasEarned(livery) ? "Press A to use this livery." : CarRecord.task(for: livery)
     case .repair: return "Damage makes the car slower until it is repaired."
     case .car(let car):
-      if career.selected.setup.car == car { return "The car you drive." }
+      if career.selected.setup.car == car { return "The car you drive. Press A to change its livery." }
       if career.owns(car) { return career.progress == nil ? "Press A to use this car." : "You cannot change car during a rally." }
       if career.money < car.price { return "You need \(formatMoney(car.price - career.money)) more." }
       return hud.armed == .car(car) ? "Press A again to buy it." : "Press A to buy."
@@ -269,6 +296,24 @@ struct ReportScreen: View {
 
   var body: some View {
     let rally = hud.report?.rally ?? hud.retired
+    let news = hud.report?.news ?? []
+    HStack(alignment: .top, spacing: 32 * u) {
+      standings(rally).frame(width: 640 * u)
+      if rally != nil || !news.isEmpty {
+        VStack(alignment: .leading, spacing: 22 * u) {
+          if let rally { RallySummary(rally: rally) }
+          NewsList(news: news)
+          NextTrophy(hud: hud)
+        }
+        .frame(width: 520 * u, alignment: .leading)
+      }
+    }
+    .padding(.vertical, 26 * u)
+    .padding(.horizontal, 32 * u)
+    .panelled()
+  }
+
+  private func standings(_ rally: RallyReport?) -> some View {
     VStack(alignment: .leading, spacing: 14 * u) {
       if let report = hud.report {
         Label(text: "Stage finished\(report.penalty > 0 ? ", with \(Int(report.penalty)) s penalty" : "")")
@@ -277,7 +322,6 @@ struct ReportScreen: View {
           Text("Place \(report.position) on the stage").type(28)
         }
       }
-      if let rally { RallySummary(rally: rally) }
       VStack(spacing: 5 * u) {
         ForEach(rally?.standings ?? hud.report?.standings ?? []) { row in
           if !(row.isPlayer && rally?.hasRetired == true) {
@@ -290,10 +334,6 @@ struct ReportScreen: View {
         if hud.mode == .finished { BigButton(hud: hud, item: .replay, title: "Replay") }
       }
     }
-    .frame(width: 640 * u)
-    .padding(.vertical, 26 * u)
-    .padding(.horizontal, 32 * u)
-    .panelled()
   }
 }
 
@@ -306,6 +346,10 @@ private struct RallySummary: View {
       if !rally.hasRetired {
         Text("\(rally.points) \(rally.points == 1 ? "point" : "points") and \(formatMoney(rally.prize)) in prize money").type(24, .demiBold)
         if rally.stageWins > 0 { Text("\(rally.stageWins) stage \(rally.stageWins == 1 ? "win" : "wins"), \(formatMoney(rally.stageWinMoney))").type(24, .demiBold) }
+      }
+      if let deal = rally.deal {
+        Text(rally.isDealMet ? "\(deal.sponsor) pays \(formatMoney(deal.reward))" : "\(deal.sponsor) pays nothing").type(24, .demiBold).foregroundStyle(rally.isDealMet ? green : muted)
+        Text(deal.goal.text).type(21, .demiBold).foregroundStyle(muted)
       }
       if let season = rally.season {
         Text(season.isChampion ? "You are the champion" : "Place \(season.position) in the championship").type(34).foregroundStyle(season.isChampion ? green : .white)

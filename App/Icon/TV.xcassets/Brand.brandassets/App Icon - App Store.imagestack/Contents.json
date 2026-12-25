@@ -1,0 +1,20 @@
+{
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "layers": [
+    {
+      "filename": "Snow.imagestacklayer"
+    },
+    {
+      "filename": "Car.imagestacklayer"
+    },
+    {
+      "filename": "Forest.imagestacklayer"
+    },
+    {
+      "filename": "Sky.imagestacklayer"
+    }
+  ]
+}

@@ -24,8 +24,8 @@ let ESCORT_GLASSHOUSE = Hull(
   tail: [[0.93, -1.62], [1.0, -1.49], [1.31, -1.06]],
   bow: (0.06, 0.05), corner: (0.05, 0.055), edge: 0.026)
 
-func buildEscort() -> CarBody {
-  let paint = createPaint(paintEscortLivery())
+func buildEscort(_ livery: Int) -> CarBody {
+  let paint = createPaint(paintEscortLivery(livery))
   let arches = [ESCORT_AXLES.front, ESCORT_AXLES.rear].map(createEscortArch)
   let shell = Mesh(mergeGeometries([ESCORT_BODY.build(ESCORT_SHEET), ESCORT_GLASSHOUSE.build(ESCORT_SHEET), createEscortPaintedParts()] + arches), paint)
   shell.castShadow = true
@@ -46,6 +46,6 @@ func buildEscort() -> CarBody {
       barrel: [[0.222, 0.128], [0.228, 0.118], [0.215, 0.111], [0.206, 0.085], [0.203, 0.082], [0.189, 0.081], [0.185, 0.072], [0.186, 0.05], [0.198, 0.03], [0.196, -0.11], [0.222, -0.128]],
       hub: [[0, 0.076], [0.018, 0.074], [0.022, 0.06], [0.066, 0.058], [0.072, 0.048], [0.072, -0.05]],
       lip: (0xd9dde1, 4), bolts: [(4, 0.044, 0.062, 0.0095)], brake: (-0.008, 0.045),
-      color: 0x9fa4aa, roughness: 0.36, metalness: 0.5, caliper: 0x24262a, lettering: ["", ""]),
+      color: ESCORT_LOOKS[livery].rim, roughness: 0.36, metalness: 0.5, caliper: 0x24262a, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * ESCORT_MIRROR.x, ESCORT_MIRROR.y, ESCORT_MIRROR.z - 0.001) }, mirrorSize: [0.13, 0.076], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

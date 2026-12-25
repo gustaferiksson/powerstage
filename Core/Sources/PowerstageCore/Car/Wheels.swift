@@ -36,7 +36,7 @@ struct WheelLook {
   var metalness: Float = 0.5
   var caliper = 0x6a0c10
   /// Sidewall text at the top and the bottom.
-  var lettering = ["P ZERO", "PIRELLI"]
+  var lettering: [String]
   var letteringColor = "#e0b400"
 }
 

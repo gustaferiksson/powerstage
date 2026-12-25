@@ -33,19 +33,20 @@ public struct Car {
   }
 }
 
-private func buildBody(_ id: CarId) -> CarBody {
+private func buildBody(_ id: CarId, livery: Int) -> CarBody {
   switch id {
-  case .golf: buildGolf()
-  case .volvo: buildVolvo()
-  case .escort: buildEscort()
-  case .delta: buildDelta()
-  case .impreza: buildImpreza()
-  case .yaris: buildYaris()
+  case .golf: buildGolf(livery)
+  case .volvo: buildVolvo(livery)
+  case .escort: buildEscort(livery)
+  case .delta: buildDelta(livery)
+  case .impreza: buildImpreza(livery)
+  case .yaris: buildYaris(livery)
   }
 }
 
-public func createCar(_ id: CarId) -> Car {
-  let parts = buildBody(id)
+/// A livery the car does not have, from an old or newer save, gives number 0.
+public func createCar(_ id: CarId, livery: Int = 0) -> Car {
+  let parts = buildBody(id, livery: id.liveries.indices.contains(livery) ? livery : 0)
   let layout = parts.layout
   let spec = CarSetup(id).spec()
   // The Yaris was drawn before its physics, and the golden tests lock both.

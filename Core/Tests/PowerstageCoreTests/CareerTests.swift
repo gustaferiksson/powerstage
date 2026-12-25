@@ -136,18 +136,20 @@ final class CareerTests: XCTestCase {
     XCTAssertTrue(career.enterRally())
     XCTAssertFalse(career.enterRally())
     XCTAssertFalse(career.select(.golf))
+    var trophies = 0
     for (index, course) in rally.courses.enumerated() {
       let start = try XCTUnwrap(career.beginStage())
       XCTAssertEqual(start.course, course)
       XCTAssertEqual(start.penalty, 0)
       let report = try XCTUnwrap(career.finishStage(seconds: 60, damage: CarDamage()))
+      for case .trophy(_, _, let money) in report.news { trophies += money }
       XCTAssertEqual(report.standings.map(\.position), Array(1...8))
       XCTAssertEqual(report.standings.map(\.total), report.standings.map(\.total).sorted())
       XCTAssertEqual(report.position, 1)
       XCTAssertEqual(report.rally != nil, index == rally.courses.count - 1)
       guard let end = report.rally else { continue }
       XCTAssertEqual([end.position, end.points, end.stageWins, end.prize], [1, 10, rally.courses.count, career.season.prize(position: 1)])
-      XCTAssertEqual(career.money, money + end.prize + end.stageWinMoney)
+      XCTAssertEqual(career.money, money + end.prize + end.stageWinMoney + trophies)
     }
     XCTAssertNil(career.progress)
     XCTAssertEqual(career.rallyIndex, 1)

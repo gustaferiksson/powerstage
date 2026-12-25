@@ -12,6 +12,7 @@ public final class Race {
   public enum Event {
     case count(Int)
     case split(kilometre: Int, seconds: Double, best: Double?)
+    case landed(metres: Double)
     case stranded
     case shortcut
     case finished(seconds: Double, best: Double?)
@@ -28,6 +29,9 @@ public final class Race {
   private let stage: Stage
   private let results: Results?
   private let ghost: Ghost?
+  public private(set) var chase: Chase?
+  public private(set) var figures = RunFigures()
+  private var takeoff: (x: Double, z: Double)?
   private var recorder: Recorder
   private var splits: [Double] = []
   private var strandedFor = 0.0
@@ -35,20 +39,27 @@ public final class Race {
   private var furthest = START_Z
 
   /// Without results there is no ghost and no best time is saved, as in a career.
-  public init(_ course: Course, _ stage: Stage, _ results: Results?, car: CarId = .yaris, hasCountdown: Bool = true) {
+  public init(_ course: Course, _ stage: Stage, _ results: Results?, car: CarId = .yaris, chase: Chase? = nil, hasCountdown: Bool = true) {
     (self.course, self.stage, self.results, self.car) = (course, stage, results, car)
     countdown = hasCountdown ? COUNTDOWN : 0
     stage.vehicle.placeOnRoad(START_Z)
     stage.world.fill(START_Z)
     stage.chase.update(state: stage.vehicle.state, delta: CAMERA_SETTLE, origin: stage.origin, view: .chase)
     let trail = results?.best(course, car)?.trail ?? []
-    ghost = trail.isEmpty ? nil : Ghost(trail, stage.road)
+    self.chase = trail.isEmpty || chase?.rivals.isEmpty == false ? chase : nil
+    ghost = self.chase?.ghost ?? (trail.isEmpty ? nil : Ghost(trail, stage.road))
     recorder = Recorder(stage.vehicle.state)
   }
 
   public var isWaiting: Bool { countdown > 0 }
-  public var ghostPose: GhostPose? { ghost?.poseAt(time) }
-  public var gap: Double? { ghost.map { time - $0.timeAtArc(row.arc) } }
+  public var ghostPose: GhostPose? { ghost?.poseAt(time + (chase?.penalty ?? 0)) }
+  public var gap: Double? { ghost.map { time + (chase?.penalty ?? 0) - $0.timeAtArc(row.arc) } }
+
+  /// Back on the road at the same place.
+  public func recover() {
+    stage.vehicle.placeOnRoad(row.station)
+    takeoff = nil
+  }
 
   /// For a car that is put down elsewhere without driving there.
   public func skip(to station: Double) { furthest = max(furthest, station) }
@@ -61,8 +72,24 @@ public final class Race {
     if isWaiting { return waitForGo(delta, controls) }
     let wasAirborne = vehicle.state.isAirborne
     vehicle.update(delta, controls, stage.world.treesNear(stage.road.stationNear(vehicle.state.x, vehicle.state.z)))
+    let metres = isFinished ? nil : watchJump()
     if !isFinished { takeDamage(delta, isLanding: wasAirborne && !vehicle.state.isAirborne) }
-    return isFinished ? nil : trackProgress(delta)
+    return isFinished ? nil : trackProgress(delta) ?? metres.map(Event.landed)
+  }
+
+  /// The length of a jump that has just ended.
+  private func watchJump() -> Double? {
+    let state = stage.vehicle.state
+    figures.topSpeed = max(figures.topSpeed, state.forwardSpeed * 3.6)
+    if state.isAirborne {
+      takeoff = takeoff ?? (state.x, state.z)
+      return nil
+    }
+    guard let from = takeoff else { return nil }
+    takeoff = nil
+    let metres = hypot(state.x - from.x, state.z - from.z)
+    figures.longestJump = max(figures.longestJump, metres)
+    return metres
   }
 
   private func waitForGo(_ delta: Double, _ controls: Controls) -> Event? {
@@ -90,10 +117,13 @@ public final class Race {
     recorder.record(time, state)
     if stage.road.ground != nil, row.arc > furthest + LONGEST_CUT {
       stage.vehicle.placeOnRoad(furthest)
+      takeoff = nil
       return .shortcut
     }
     furthest = max(furthest, row.arc)
     distance = max(0, row.arc - START_Z)
+    figures.metres = distance
+    chase?.update(row.arc, time, isFinished: row.arc >= stage.road.finishArc)
 
     if row.arc >= stage.road.finishArc {
       isFinished = true
@@ -102,7 +132,7 @@ public final class Race {
     }
     if row.arc >= Double(splits.count + 1) * 1000 {
       splits.append(time)
-      let bestSplit = best.flatMap { $0.splits.count >= splits.count ? $0.splits[splits.count - 1] : nil }
+      let bestSplit = chase.map { $0.ghost.timeAtArc(row.arc) - $0.penalty } ?? best.flatMap { $0.splits.count >= splits.count ? $0.splits[splits.count - 1] : nil }
       return .split(kilometre: splits.count, seconds: time, best: bestSplit)
     }
 

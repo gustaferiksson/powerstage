@@ -1,6 +1,6 @@
 # Powerstage
 
-A rally game for Apple TV in Swift and Metal, played with a game controller. The career starts in a Golf GTI and goes through four seasons to a Toyota GR Yaris Rally1, with a Volvo 240 Turbo, Ford Escort, Lancia Delta and Subaru Impreza to buy on the way and engine, gearbox, dampers and more to upgrade. The stages are a snowy forest, a sandy desert, a tarmac mountain pass, and three built from map data: Colin's Crest in Sweden, Ouninpohja in Finland and Col de Turini in France. All of them can be driven by day or by night.
+A rally game for Apple TV in Swift and Metal, played with a game controller. The career starts in a Golf GTI and goes through four seasons to a Toyota GR Yaris Rally1, with a Volvo 240 Turbo, Ford Escort, Lancia Delta and Subaru Impreza to buy on the way and engine, gearbox, dampers and more to upgrade. The stages are a snowy forest, a sandy desert, a tarmac mountain pass, and three built from map data: Colin's Crest in Sweden, Ouninpohja in Finland and Col de Turini in France. All of them can be driven by day or by night. Every day also has a new stage of its own, and there are sponsor goals, trophies and liveries to earn.
 
 Open `PowerstageTV.xcodeproj` in Xcode, set your own team and run it on the Apple TV. The schemes `PowerstagePad` and `PowerstageMac` build the same game for iPad and Mac, also played with a controller.
 

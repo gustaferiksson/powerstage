@@ -1,0 +1,128 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "display-p3:1.000,0.520,0.050,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "display-p3:0.420,0.160,0.010,1.00000",
+          "display-p3:0.170,0.060,0.010,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "snow.svg",
+          "name": "snow",
+          "fill": "none"
+        }
+      ],
+      "name": "Snow",
+      "opacity": 1,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "lamps.svg",
+          "name": "lamps",
+          "fill": "none"
+        },
+        {
+          "image-name": "stripe.svg",
+          "name": "stripe",
+          "fill": "none"
+        },
+        {
+          "image-name": "paint.svg",
+          "name": "paint",
+          "fill": "none"
+        }
+      ],
+      "name": "Body",
+      "opacity": 1,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "glass.svg",
+          "name": "glass",
+          "fill": "none"
+        },
+        {
+          "image-name": "car.svg",
+          "name": "car",
+          "fill": "none"
+        }
+      ],
+      "name": "Car",
+      "opacity": 1,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "forest.svg",
+          "name": "forest",
+          "fill-specializations": [
+            {
+              "value": "none"
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.300,0.110,0.010,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "name": "Forest",
+      "opacity": 1,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

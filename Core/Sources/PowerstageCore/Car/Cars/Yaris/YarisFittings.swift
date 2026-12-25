@@ -1,13 +1,13 @@
 import CoreGraphics
 import Foundation
 
-private func paintSignature() -> Texture {
+private func paintSignature(_ look: LiveryLook) -> Texture {
   let canvas = Canvas(width: 1024, height: 96)
-  canvas.fillStyle = "#0c0d10"
+  canvas.fillStyle = Canvas.Style(stringLiteral: look.banner.ground)
   canvas.fillRect(0, 0, 1024, 96)
   canvas.setFont(.helveticaBold, 74)
-  canvas.fillStyle = "#eceef0"
-  canvas.fillText("Panasonic", 512, 50)
+  canvas.fillStyle = Canvas.Style(stringLiteral: look.banner.ink)
+  canvas.fillText(look.title, 512, 50)
   return Texture(canvas.image, TextureOptions(isSrgb: true, anisotropy: 8))
 }
 
@@ -88,7 +88,7 @@ private func buildEmblemRing(_ radiusX: Double, _ radiusY: Double, lift: Double)
   }, 0.006)
 }
 
-func createYarisFittings() -> [Mesh] {
+func createYarisFittings(_ look: LiveryLook) -> [Mesh] {
   let carbon = StandardMaterial {
     $0.color = Color(hex: 0x0e0f12)
     $0.roughness = 0.6
@@ -104,7 +104,7 @@ func createYarisFittings() -> [Mesh] {
     $0.roughness = 0.5
   }
   let sign = StandardMaterial {
-    $0.map = paintSignature()
+    $0.map = paintSignature(look)
     $0.roughness = 0.4
   }
   let mesh = StandardMaterial {

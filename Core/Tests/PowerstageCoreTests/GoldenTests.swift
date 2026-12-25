@@ -345,7 +345,7 @@ final class SceneGoldenTests: XCTestCase {
         XCTAssertNil(best)
         total = seconds
       case .stranded, .shortcut: XCTFail("stranded")
-      case nil: break
+      case .landed, nil: break
       }
       stage.rebase()
       stage.world.update(stage.vehicle.state.z, delta: 1.0 / 60)

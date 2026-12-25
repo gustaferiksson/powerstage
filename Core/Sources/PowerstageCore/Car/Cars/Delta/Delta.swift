@@ -23,8 +23,9 @@ let DELTA_GLASSHOUSE = Hull(
   tail: [[0.945, -1.815], [1.33, -1.13]],
   bow: (0.1, 0.03), corner: (0.05, 0.05), edge: 0.025)
 
-func buildDelta() -> CarBody {
-  let paint = createPaint(paintDeltaLivery())
+func buildDelta(_ livery: Int) -> CarBody {
+  let look = DELTA_LOOKS[livery]
+  let paint = createPaint(paintDeltaLivery(livery), metalness: look.metalness)
   let shell = Mesh(mergeGeometries([DELTA_BODY.build(DELTA_SHEET), DELTA_GLASSHOUSE.build(DELTA_SHEET)] + createDeltaPanels() + createDeltaBadges()), paint)
   shell.castShadow = true
   let windows = Mesh(DELTA_GLASSHOUSE.buildGlass(), createGlassMaterial())
@@ -35,7 +36,7 @@ func buildDelta() -> CarBody {
 
   return CarBody(
     layout: CarLayout(size: (1.7, 3.9), bonnetCamera: [1.14, 0.75], headlamp: Vector3(0.6, 0.671, 1.86)),
-    paint: paint, meshes: [shell, windows] + lamps.meshes + createDeltaFittings() + inside, hiddenInside: [windows] + inside,
+    paint: paint, meshes: [shell, windows] + lamps.meshes + createDeltaFittings(trim: look.trim) + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
       rimRadius: 0.2, width: 0.225, spokes: 18,
@@ -44,6 +45,6 @@ func buildDelta() -> CarBody {
       barrel: [[0.222, 0.128], [0.228, 0.118], [0.216, 0.112], [0.206, 0.088], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]],
       hub: [[0, 0.084], [0.022, 0.083], [0.027, 0.077], [0.05, 0.075], [0.056, 0.066], [0.056, -0.05]],
       lip: (0xd4d8dc, 4), brake: (-0.006, 0.045),
-      color: 0xe3e4e5, roughness: 0.42, metalness: 0.1, caliper: 0x2a2c30, lettering: ["", ""]),
+      color: look.rim, roughness: 0.42, metalness: 0.1, caliper: 0x2a2c30, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * DELTA_MIRROR.x, DELTA_MIRROR.y, DELTA_MIRROR.z - 0.002) }, mirrorSize: [0.144, 0.092], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

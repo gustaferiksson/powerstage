@@ -23,8 +23,9 @@ let GOLF_GLASSHOUSE = Hull(
   tail: [[0.92, -1.835], [1.14, -1.68], [1.37, -1.47]],
   bow: (0.1, 0.05), corner: (0.06, 0.09), edge: 0.03)
 
-func buildGolf() -> CarBody {
-  let paint = createPaint(paintGolfLivery())
+func buildGolf(_ livery: Int) -> CarBody {
+  let look = GOLF_LOOKS[livery]
+  let paint = createPaint(paintGolfLivery(livery))
   let arches = GOLF_ARCHES.map { GOLF_BODY.arch(z: $0.z, y: $0.y, radius: $0.radius, out: 0.018, spread: 0.055, sheet: GOLF_SHEET) }
   let shell = Mesh(mergeGeometries([GOLF_BODY.build(GOLF_SHEET), GOLF_GLASSHOUSE.build(GOLF_SHEET)] + arches), paint)
   shell.castShadow = true
@@ -36,7 +37,7 @@ func buildGolf() -> CarBody {
 
   return CarBody(
     layout: CarLayout(size: (1.68, 3.98), bonnetCamera: [1.14, 0.75], headlamp: Vector3(0.55, 0.667, 1.95)),
-    paint: paint, meshes: [shell, windows] + lamps.meshes + createGolfFittings() + inside, hiddenInside: [windows] + inside,
+    paint: paint, meshes: [shell, windows] + lamps.meshes + createGolfFittings(trim: look.trim) + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
       rimRadius: 0.194, width: 0.205, spokes: 14,
@@ -45,6 +46,6 @@ func buildGolf() -> CarBody {
       barrel: [[0.222, 0.128], [0.228, 0.118], [0.216, 0.112], [0.206, 0.09], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]],
       hub: [[0, 0.09], [0.024, 0.089], [0.029, 0.083], [0.05, 0.081], [0.056, 0.072], [0.056, -0.05]],
       lip: (0xd4d8dc, 4), brake: (-0.006, 0.045),
-      color: 0xd4d6d8, roughness: 0.38, metalness: 0.25, caliper: 0x2a2c30, lettering: ["", ""]),
+      color: look.rim, roughness: 0.38, metalness: 0.25, caliper: 0x2a2c30, lettering: ["", ""]),
     cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * GOLF_MIRROR.x, GOLF_MIRROR.y, GOLF_MIRROR.z - 0.002) }, mirrorSize: [0.135, 0.083], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

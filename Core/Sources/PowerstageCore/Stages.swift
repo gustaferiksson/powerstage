@@ -285,15 +285,20 @@ public struct Course: Hashable, Sendable {
   public let stage: StageId
   public let length: StageLength
   public let isNight: Bool
+  /// Of a stage of the day, in days since 1970-01-01.
+  public let day: Int?
 
-  public init(stage: StageId, length: StageLength, isNight: Bool = false) { (self.stage, self.length, self.isNight) = (stage, length, isNight) }
+  public init(stage: StageId, length: StageLength, isNight: Bool = false, day: Int? = nil) {
+    (self.stage, self.length, self.isNight, self.day) = (stage, length, isNight, day)
+  }
 
-  public var name: String { "\(stage.rawValue)-\(length.rawValue)\(isNight ? "-night" : "")" }
+  public var name: String { "\(stage.rawValue)-\(length.rawValue)\(isNight ? "-night" : "")\(day.map { "-day\($0)" } ?? "")" }
 
   /// The same road in daylight.
-  public var byDay: Course { Course(stage: stage, length: length) }
+  public var byDay: Course { Course(stage: stage, length: length, day: day) }
 
   public var road: RoadPlan {
+    if let day { return dailyRoad(day, stage) }
     let plan = stage.definition.road
     if length == .full { return plan }
     if let mapped = plan.mapped {
