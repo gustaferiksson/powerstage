@@ -10,15 +10,15 @@ private func paintHeadlamp() -> (map: Texture, glow: Texture) {
   lens.fillStyle = .linear(gradient([(0, "#2c3238"), (0.16, "#b4bcc3"), (0.4, "#59626a"), (0.6, "#8d969e"), (0.86, "#c3cad0"), (1, "#30363c")]), from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: tall))
   lens.fillRect(0, 0, wide, tall)
   let bulb = CGPoint(x: 330, y: 128)
-  lens.fillStyle = .radial(gradient([(0, "#ffffff"), (0.1, "#efe9d6"), (0.17, "#30363c"), (0.32, "#aeb7be"), (0.5, "#4d565e"), (0.72, "rgba(170,180,188,0.6)"), (1, "rgba(150,160,170,0)")]), from: bulb, startRadius: 0, to: bulb, endRadius: 210)
+  lens.fillStyle = .radial(gradient([(0, "#ffffff"), (0.09, "#f4f0e4"), (0.24, "#b9c1c7"), (0.55, "rgba(142,151,159,0.7)"), (1, "rgba(130,140,148,0)")]), from: bulb, startRadius: 0, to: bulb, endRadius: 210)
   lens.fillRect(0, 0, 590, tall)
   for x in stride(from: 24.0, to: 590, by: 22) { lens.stroke([[x, 0], [x, tall]], color: "rgba(40,48,56,0.3)", width: 2.5) }
   lens.fill([[590, 0], [612, 0], [612, tall], [590, tall]], "#1a1d21")
   let side = CGPoint(x: 780, y: 128)
-  lens.fillStyle = .radial(gradient([(0, "#ffffff"), (0.14, "#a5adb4"), (0.28, "#4b545b"), (0.55, "#aab3ba"), (1, "rgba(150,160,170,0)")]), from: side, startRadius: 0, to: side, endRadius: 190)
+  lens.fillStyle = .radial(gradient([(0, "#d9dee2"), (0.3, "#a9b2b9"), (1, "rgba(130,140,148,0)")]), from: side, startRadius: 0, to: side, endRadius: 190)
   lens.fillRect(612, 0, wide - 612, tall)
   for x in stride(from: 624.0, to: wide, by: 15) { lens.stroke([[x, 0], [x, tall]], color: "rgba(40,48,56,0.24)", width: 2) }
-  glow.fillStyle = .radial(gradient([(0, "#a8acaf"), (0.12, "#45484a"), (0.3, "#0c0d0d"), (1, "#000")]), from: bulb, startRadius: 0, to: bulb, endRadius: 220)
+  glow.fillStyle = .radial(gradient([(0, "#c0c4c8"), (0.12, "#6a6d70"), (0.35, "#26282a"), (1, "#0a0b0b")]), from: bulb, startRadius: 0, to: bulb, endRadius: 220)
   glow.fillRect(0, 0, 590, tall)
   return (Texture(lens.image, TextureOptions(isSrgb: true, anisotropy: 8)), Texture(glow.image))
 }

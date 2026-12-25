@@ -46,7 +46,7 @@ public final class CarRig {
     car.body.rotation = Euler(x: state.pitch, y: 0, z: state.roll)
     car.brakeLight.emissiveIntensity = isBraking ? 4 : 1.2
     let pose = Euler(x: state.pitch, y: state.yaw, z: state.roll, order: .yxz)
-    lights = CarLights(Matrix4(position: root.position, rotation: pose.quaternion, scale: .one), size: car.layout.size, isBraking: isBraking)
+    lights = CarLights(Matrix4(position: root.position, rotation: pose.quaternion, scale: .one), size: car.layout.size, headlamp: car.layout.headlamp, isBraking: isBraking)
 
     for (wheel, parts) in zip(state.wheels, car.wheels) {
       let mount = wheel.left * state.roll - wheel.forward * state.pitch

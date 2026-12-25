@@ -37,20 +37,21 @@ func createBlade(front: Double, rear: Double, y: Double, rise: Double, span: Dou
   })
 }
 
-func createArchLiner(z: Double, y: Double, radius: Double, side: Double, reach: ClosedRange<Double>) -> Geometry {
+func createArchLiner(z: Double, y: Double, radius: Double, side: Double, reach: ClosedRange<Double>, start: Double = -0.35) -> Geometry {
   createGrid((0..<25).map { step in
-    let angle = -0.35 + Double(step) / 24 * (.pi + 0.7)
+    let angle = start + Double(step) / 24 * (.pi - start * 2)
     return [reach.lowerBound, reach.upperBound].map { Vector3(side * $0, y + sin(angle) * radius * 1.01, z + cos(angle) * radius * 1.01) }
   })
 }
 
-/// Housing of a door mirror with an arm that ends at `root`, which must lie on the door. Use the middle of the housing's rear for Cabin.mirrors.
-func createMirror(at middle: Vector3, root: Vector3, size: (width: Double, height: Double, depth: Double)) -> Geometry {
-  let (half, tall) = (size.width / 2, size.height / 2)
-  let face: Outline = [[-half, -tall], [half, -tall], [half, tall * 0.6], [half * 0.7, tall], [-half, tall]]
-  let housing = createPlate(face.map { SIMD2(middle.x < 0 ? -$0.x : $0.x, $0.y) }, depth: size.depth, bevel: 0.01).translate(middle.x, middle.y, middle.z)
-  let arm = middle + Vector3(0, -tall * 0.5, size.depth * 0.5)
-  return mergeGeometries([housing, createTube([root, root.lerp(arm, 0.5), arm], 0.013)])
+/// Two rounded door mirrors with a recess for the glass. `middle` is the middle of the left rear edge, `foot` the outline of the arm from the door.
+func createRoundedMirrors(at middle: Vector3, size: SIMD2<Double>, corner: Double, foot: Outline) -> [Geometry] {
+  // Rings from the glass to the front: [ahead of the edge, size].
+  let rings: Outline = [[0.012, 0.86], [0, 0.92], [0, 1], [0.03, 1], [0.055, 0.93], [0.075, 0.8], [0.083, 0.62], [0.085, 0]]
+  let shape = roundedBox(size.x, size.y, corner)
+  let rows = rings.map { ring in (shape + [shape[0]]).map { Vector3(middle.x + $0.x * ring.y, middle.y + $0.y * ring.y, middle.z + ring.x) } }
+  return [rows, mirrorRows(rows)].map { creaseNormals(createGrid($0), 0.6) }
+    + [foot, mirror(foot).reversed()].map { createPlate($0, depth: 0.045, bevel: 0.006).translate(0, 0, middle.z + 0.03) }
 }
 
 /// Four flaps behind the wheels, down to `clearance` above the road.
@@ -65,10 +66,12 @@ func createMudFlaps(axles: (front: Double, rear: Double), halfTrack: Double, whe
 func createLinings(_ body: Hull, arches: [(z: Double, y: Double, radius: Double)], floor: Double, firewall: Double, bulkhead: Double, seatEye: Vector3) -> [Geometry] {
   let liners = arches.flatMap { arch in
     let reach = 0.5...(body.flank(arch.y + arch.radius, arch.z).x - 0.015)
+    let sill = [-1.0, 1].map { follow(body.bottom, arch.z + $0 * arch.radius) }.max()! + 0.01
+    let top = arch.y + 0.42
     return SIDES.flatMap { side in
       [
-        createArchLiner(z: arch.z, y: arch.y, radius: arch.radius, side: side, reach: reach),
-        createBox(0.02, 0.62, arch.radius * 2 + 0.02).translate(side * 0.5, arch.y + 0.11, arch.z),
+        createArchLiner(z: arch.z, y: arch.y, radius: arch.radius, side: side, reach: reach, start: asin((sill - arch.y) / arch.radius)),
+        createBox(0.02, top - sill, arch.radius * 2 + 0.02).translate(side * 0.5, (top + sill) / 2, arch.z),
       ]
     }
   }

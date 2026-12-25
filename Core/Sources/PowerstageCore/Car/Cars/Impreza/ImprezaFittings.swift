@@ -84,7 +84,7 @@ func createImprezaInside(eye: Vector3) -> [Mesh] {
     $0.isDoubleSided = true
   }
   let cage = StandardMaterial {
-    $0.color = Color(hex: 0xb9bdc2)
+    $0.color = Color(hex: 0x6a6f76)
     $0.roughness = 0.5
   }
   let linings = createLinings(IMPREZA_BODY, arches: IMPREZA_ARCHES, floor: 0.27, firewall: 0.75, bulkhead: -1.15, seatEye: eye)

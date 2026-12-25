@@ -11,7 +11,7 @@ let IMPREZA_BODY = Hull(
   section: [[0, 0.05], [0.08, 0.025], [0.25, 0.008], [0.457, 0.001], [0.49, 0], [0.55, 0], [0.6, 0.007], [0.72, 0.011], [0.76, 0.013], [0.9, 0.022], [1, 0.035]],
   nose: [[0.22, 2.07], [0.3, 2.11], [0.42, 2.125], [0.52, 2.12], [0.55, 2.1], [0.565, 2.05], [0.7, 1.99]],
   tail: [[0.28, -2.14], [0.36, -2.19], [0.48, -2.215], [0.585, -2.205], [0.605, -2.15], [0.8, -2.13], [0.93, -2.1]],
-  bow: (0.13, 0.07), corner: (0.22, 0.16), edge: 0.03, opening: (-1.5...0.72, 0.84))
+  bow: (0.13, 0.07), corner: (0.22, 0.16), edge: 0.03, opening: (-1.5...0.72, 0.9))
 
 let IMPREZA_GLASSHOUSE = Hull(
   bottom: [[-1.75, 0.93], [-0.9, 0.92], [0.3, 0.87], [1, 0.855]],
@@ -125,6 +125,9 @@ private func createScoop(on hull: Hull, back: Double, front: Double, half: Doubl
   let mouth = [0.012, height].map { drop in across.map { lip($0, front - 0.03, drop) } }
   return (creaseNormals(createGrid(top + under), 0.6), createGrid(mouth))
 }
+
+/// Half a spoke from the middle outwards. Five of them make a pentagon around the hub.
+let IMPREZA_SPOKE: Outline = [[0.0125, 0.012], [0.062, 0.08], [0.045, 0.094], [0.035, 0.112], [0.03, 0.135], [0.031, 0.158], [0.038, 0.178], [0.052, 0.193], [0.026, 0.2]]
 
 func createImprezaScoops() -> (skin: Geometry, mouths: Geometry) {
   let bonnet = createScoop(on: IMPREZA_BODY, back: 0.95, front: 1.25, half: 0.3, height: 0.058)

@@ -44,7 +44,7 @@ func createGolfLamps() -> (meshes: [Mesh], brakeLight: StandardMaterial) {
   let lamps = [(0.592, 0.088), (0.4, 0.066)].flatMap { x, radius in
     SIDES.map { side in
       let middle = GOLF_BODY.front(side * x, 0.667)
-      return createRoundLens(radius: radius, bulge: 0.014).translate(middle.x, middle.y, middle.z + 0.012)
+      return createRoundLens(radius: radius, bulge: 0.014).translate(middle.x, middle.y, middle.z + 0.021)
     }
   }
   return ([Mesh(mergeGeometries(lamps), front), Mesh(buildTailLamps(), brakeLight)], brakeLight)

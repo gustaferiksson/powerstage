@@ -2,19 +2,6 @@ import Foundation
 
 let DELTA_MIRROR = Vector3(0.885, 0.99, 0.5)
 
-func buildDeltaMirrors() -> [Geometry] {
-  SIDES.map { side in
-    let rings = [(0.0, 0.078, 0.052), (0.05, 0.076, 0.05), (0.105, 0.058, 0.034), (0.12, 0.04, 0.02)].map { ahead, wide, tall -> [Vector3] in
-      let outline = roundedBox(wide * 2, tall * 2, 0.012)
-      return (outline + [outline[0]]).map { Vector3(side * (DELTA_MIRROR.x + $0.x - (0.078 - wide) * 0.6), DELTA_MIRROR.y + $0.y, DELTA_MIRROR.z + ahead) }
-    }
-    let nose = rings[3].map { _ in Vector3(side * (DELTA_MIRROR.x - 0.02), DELTA_MIRROR.y, DELTA_MIRROR.z + 0.122) }
-    let housing = creaseNormals(createGrid(side > 0 ? rings + [nose] : (rings + [nose]).reversed()), 0.6)
-    let plain = Vector3(-side * 0.9, 0, -2.25)
-    return DELTA_SHEET.project(housing.translate(plain.x, plain.y, plain.z)) { _ in .top }.translate(-plain.x, -plain.y, -plain.z)
-  }
-}
-
 func createDeltaBadges() -> [Geometry] {
   let hatch = DELTA_BODY.rear(0, 0.69).z - 0.006
   let grille = DELTA_BODY.front(0, 0.67).z
@@ -61,17 +48,15 @@ private func buildBlack() -> [Geometry] {
       skirt.map { Vector3(side * (0.8 + (abs(z) > 0.925 ? -0.05 : $0.x)), $0.y, z) }
     }), 0.4)
   }
-  let sails = SIDES.map { side -> Geometry in
-    let root = DELTA_GLASSHOUSE.flank(0.94, 0.58).x - 0.012
-    let base: Outline = [[root, 0.915], [root, 1.005], [0.82, 1.02], [0.82, 0.955]]
-    return createPlate(side > 0 ? base : mirror(base).reversed(), depth: 0.055, bevel: 0.008).translate(0, 0, 0.535)
-  }
+  let door = DELTA_BODY.flank(0.88, 0.58).x
+  let foot: Outline = [[door - 0.05, 0.875], [door + 0.006, 0.875], [0.835, 0.955], [0.835, 1.0], [0.78, 0.985], [door - 0.05, 0.93]]
+  let mirrors = createRoundedMirrors(at: DELTA_MIRROR, size: [0.16, 0.106], corner: 0.018, foot: foot)
   let wipers = [0.5, -0.08].map { x -> Geometry in
     let (foot, tip) = (DELTA_GLASSHOUSE.front(x, 0.905), DELTA_GLASSHOUSE.front(x - 0.46, 0.965))
     return createTube([foot, foot.lerp(tip, 0.5) + Vector3(0, 0, 0.02), tip].map { $0 + Vector3(0, 0.008, 0.012) }, 0.006)
   }
   let hatchWiper = [DELTA_GLASSHOUSE.rear(-0.05, 0.99), DELTA_GLASSHOUSE.rear(0.2, 1.045), DELTA_GLASSHOUSE.rear(0.46, 1.05)].map { $0 + Vector3(0, 0.012, -0.012) }
-  return buildNosePanel() + bezels + skirts + sails + wipers + [
+  return buildNosePanel() + bezels + skirts + mirrors + wipers + [
     createTube(hatchWiper, 0.006),
     createTube([Vector3(-0.2, 1.36, -0.75), Vector3(-0.2, 1.48, -0.8), Vector3(-0.2, 1.62, -0.87)], 0.004),
     createGrid([(0.306, 0.002), (0.307, 0.035), (0.38, 0.035), (0.44, 0.035), (0.53, 0.035), (0.531, 0.002)].map { y, back in range(-0.66, 0.66, 16).map { deltaBumperFront($0, y) - Vector3(0, 0, back) } }),
@@ -118,7 +103,7 @@ func createDeltaFittings() -> [Mesh] {
   }
   let flaps = createMudFlaps(axles: (1.24, -1.24), halfTrack: 0.725, wheelRadius: 0.31, width: 0.21, top: 0.3)
   let mirrors = SIDES.map { side in
-    createPlane(width: 0.142, height: 0.09).rotateY(.pi).translate(side * DELTA_MIRROR.x, DELTA_MIRROR.y, DELTA_MIRROR.z + 0.004)
+    createPlane(width: 0.14, height: 0.088).rotateY(.pi).translate(side * DELTA_MIRROR.x, DELTA_MIRROR.y, DELTA_MIRROR.z + 0.021)
   }
   return [
     Mesh(mergeGeometries(buildBlack()), plastic),

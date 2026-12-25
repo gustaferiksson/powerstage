@@ -35,7 +35,7 @@ func buildGolf() -> CarBody {
   let cabin = ClassicCabin(body: GOLF_BODY, glasshouse: GOLF_GLASSHOUSE, eye: eye, floor: 0.27, dash: (0.93, 0.38))
 
   return CarBody(
-    layout: CarLayout(size: (1.68, 3.98), bonnetCamera: [1.14, 0.75]),
+    layout: CarLayout(size: (1.68, 3.98), bonnetCamera: [1.14, 0.75], headlamp: Vector3(0.55, 0.667, 1.95)),
     paint: paint, meshes: [shell, windows] + lamps.meshes + createGolfFittings() + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
@@ -46,5 +46,5 @@ func buildGolf() -> CarBody {
       hub: [[0, 0.09], [0.024, 0.089], [0.029, 0.083], [0.05, 0.081], [0.056, 0.072], [0.056, -0.05]],
       lip: (0xd4d8dc, 4), brake: (-0.006, 0.045),
       color: 0xd4d6d8, roughness: 0.38, metalness: 0.25, caliper: 0x2a2c30, lettering: ["", ""]),
-    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * 0.905, 0.985, 0.536) }, mirrorSize: [0.112, 0.064], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
+    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * GOLF_MIRROR.x, GOLF_MIRROR.y, GOLF_MIRROR.z - 0.002) }, mirrorSize: [0.135, 0.083], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

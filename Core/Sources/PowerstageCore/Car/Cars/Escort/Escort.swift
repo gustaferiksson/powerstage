@@ -36,7 +36,7 @@ func buildEscort() -> CarBody {
   let cabin = ClassicCabin(body: ESCORT_BODY, glasshouse: ESCORT_GLASSHOUSE, eye: eye, floor: 0.27, dash: (0.91, 0.36))
 
   return CarBody(
-    layout: CarLayout(size: (1.72, 3.96), bonnetCamera: [1.12, 0.5]),
+    layout: CarLayout(size: (1.72, 3.96), bonnetCamera: [1.12, 0.5], headlamp: Vector3(0.553, 0.668, 1.77)),
     paint: paint, meshes: [shell, windows] + lamps.meshes + createEscortFittings() + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(

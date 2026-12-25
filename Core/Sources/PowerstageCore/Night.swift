@@ -19,11 +19,12 @@ public struct CarLights {
 
   init() {}
 
-  init(_ pose: Matrix4, size: (width: Double, length: Double), isBraking: Bool) {
+  init(_ pose: Matrix4, size: (width: Double, length: Double), headlamp: Vector3? = nil, isBraking: Bool) {
     let aim = pose * Matrix4(position: .zero, rotation: Quaternion(axis: Vector3(1, 0, 0), angle: AIM), scale: .one)
     let turn = aim.float
     func place(_ point: Vector3) -> SIMD3<Float> { SIMD3<Float>(point.applying(pose)) }
-    lamps = [1.0, -1].map { place(Vector3($0 * size.width * 0.36, 0.68, size.length * 0.48)) }
+    let lamp = headlamp ?? Vector3(size.width * 0.36, 0.68, size.length * 0.48)
+    lamps = [1.0, -1].map { place(Vector3($0 * lamp.x, lamp.y, lamp.z)) }
     tail = place(Vector3(0, 0.75, -size.length / 2 - 0.25))
     (side, up, forward) = (turn.columns.0.xyz, turn.columns.1.xyz, turn.columns.2.xyz)
     braking = isBraking ? 1 : 0

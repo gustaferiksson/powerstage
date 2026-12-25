@@ -1,12 +1,14 @@
 import Foundation
 
+let GOLF_MIRROR = Vector3(0.905, 0.988, 0.535)
+
 private func buildBlack() -> [Geometry] {
   let bumper: Outline = [[-0.01, 0.55], [0.055, 0.545], [0.072, 0.53], [0.074, 0.44], [0.055, 0.405], [-0.01, 0.4]]
   let lip: Outline = [[0, 0.25], [0.035, 0.24], [0.05, 0.165], [0.035, 0.16], [-0.01, 0.22]]
   let bezels = [(0.592, 0.088), (0.4, 0.066)].flatMap { x, radius in
     SIDES.map { side in
       let middle = GOLF_BODY.front(side * x, 0.667)
-      return createRoundBezel(radius: radius, width: 0.01, depth: 0.03).translate(middle.x, middle.y, middle.z + 0.012)
+      return createRoundBezel(radius: radius, width: 0.01, depth: 0.04).translate(middle.x, middle.y, middle.z + 0.021)
     }
   }
   let slats = stride(from: 0.592, to: 0.75, by: 0.0245).map { y in
@@ -14,10 +16,9 @@ private func buildBlack() -> [Geometry] {
       range(-0.725, 0.725, 14).map { GOLF_BODY.front($0, y + rise) + Vector3(0, 0, out) }
     }), 0.5)
   }
-  let mirrors = SIDES.map { side -> Geometry in
-    let root = GOLF_BODY.flank(0.9, 0.57)
-    return createMirror(at: Vector3(side * 0.905, 0.988, 0.56), root: Vector3(side * (root.x - 0.01), 0.915, 0.6), size: (0.13, 0.085, 0.055))
-  }
+  let door = GOLF_BODY.flank(0.9, 0.57).x
+  let foot: Outline = [[door - 0.05, 0.89], [door + 0.006, 0.89], [0.855, 0.955], [0.855, 0.998], [0.8, 0.985], [door - 0.05, 0.94]]
+  let mirrors = createRoundedMirrors(at: GOLF_MIRROR, size: [0.15, 0.096], corner: 0.022, foot: foot)
   let wipers = [0.42, -0.12].map { x -> Geometry in
     let (foot, tip) = (GOLF_GLASSHOUSE.front(x, 0.945), GOLF_GLASSHOUSE.front(x - 0.44, 1.0))
     return createTube([foot, foot.lerp(tip, 0.5) + Vector3(0, 0, 0.02), tip].map { $0 + Vector3(0, 0.008, 0.012) }, 0.006)
@@ -72,9 +73,10 @@ func createGolfFittings() -> [Mesh] {
   let exhaust = createCylinder(top: 0.032, bottom: 0.032, height: 0.16, sides: 20, isOpen: true).rotateX(.pi / 2).translate(0.42, 0.275, -1.86)
   let stripes = [true, false].map { GOLF_BODY.wrap(stripe, isFront: $0, to: $0 ? 1.65 : -1.65) }
   let flaps = createMudFlaps(axles: (1.2375, -1.2375), halfTrack: 0.705, wheelRadius: 0.305, width: 0.19, top: 0.27)
+  let glasses = SIDES.map { createBox(0.13, 0.078, 0.002).translate($0 * GOLF_MIRROR.x, GOLF_MIRROR.y, GOLF_MIRROR.z + 0.022) }
   return [
     Mesh(mergeGeometries(buildBlack()), plastic),
-    Mesh(mergeGeometries([buildBadge(GOLF_BODY.front(0, 0.667), facing: 1), buildBadge(GOLF_BODY.rear(0, 0.835), facing: -1), exhaust]), chrome),
+    Mesh(mergeGeometries([buildBadge(GOLF_BODY.front(0, 0.667), facing: 1), buildBadge(GOLF_BODY.rear(0, 0.835), facing: -1), exhaust] + glasses), chrome),
     Mesh(mergeGeometries(stripes + [flaps]), red),
     Mesh(mergeGeometries(indicators), amber),
   ]

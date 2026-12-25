@@ -35,7 +35,7 @@ func buildVolvo() -> CarBody {
   let cabin = ClassicCabin(body: VOLVO_BODY, glasshouse: VOLVO_GLASSHOUSE, eye: eye, floor: 0.28, dash: (0.955, 0.33))
 
   return CarBody(
-    layout: CarLayout(size: (1.71, 4.79), bonnetCamera: [1.16, 0.8]),
+    layout: CarLayout(size: (1.71, 4.79), bonnetCamera: [1.16, 0.8], headlamp: Vector3(0.46, 0.663, 2.08)),
     paint: paint, meshes: [shell, windows] + lamps.meshes + createVolvoFittings() + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
@@ -46,5 +46,5 @@ func buildVolvo() -> CarBody {
       hub: [[0, 0.079], [0.021, 0.078], [0.025, 0.072], [0.043, 0.07], [0.048, 0.06], [0.048, -0.05]],
       lip: (0xe4e7ea, 4), bolts: [(20, 0.1895, 0.083, 0.0032)], brake: (-0.004, 0.05),
       color: 0xc9a046, roughness: 0.34, metalness: 0.55, caliper: 0x17181a, lettering: ["", ""]),
-    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * VOLVO_MIRROR.x, VOLVO_MIRROR.y, VOLVO_MIRROR.z - 0.002) }, mirrorSize: [0.158, 0.094], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
+    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * VOLVO_MIRROR.x, VOLVO_MIRROR.y, VOLVO_MIRROR.z - 0.002) }, mirrorSize: [0.158, 0.094], isClassic: true, cageColor: 0x153f76, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

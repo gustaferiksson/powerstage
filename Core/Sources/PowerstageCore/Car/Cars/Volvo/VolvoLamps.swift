@@ -46,7 +46,7 @@ private func paintFront(_ width: Double) -> (map: Texture, glow: Texture) {
   for x in stride(from: 0.02, to: 0.298, by: 0.0118) { lens.stroke([[x, 0.01], [x, height - 0.01]], color: "rgba(28,36,44,0.3)", width: 0.0016) }
   for y in [0.05, 0.128] { lens.stroke([[0.008, y], [0.3, y]], color: "rgba(28,36,44,0.3)", width: 0.0016) }
   lens.stroke(lamp + [lamp[0]], color: "#d9dde1", width: 0.004)
-  glow.fill(lamp, .radial(gradient([(0, "#c4c8cc"), (0.12, "#4a4d50"), (0.3, "#0c0d0e"), (1, "#030303")]), from: middle, startRadius: 0, to: middle, endRadius: 0.15))
+  glow.fill(lamp, .radial(gradient([(0, "#c8ccd0"), (0.12, "#606366"), (0.35, "#222426"), (1, "#0a0b0b")]), from: middle, startRadius: 0, to: middle, endRadius: 0.15))
 
   let split = height * 0.52
   lens.fill(box(0.31, split, width - 0.006, height - 0.01), blend(0, split, 0, height, ["#7d868e", "#b9c1c8", "#6a737b"]))

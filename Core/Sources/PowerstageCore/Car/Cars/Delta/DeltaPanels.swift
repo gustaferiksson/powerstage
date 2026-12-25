@@ -116,5 +116,5 @@ func createDeltaPanels() -> [Geometry] {
   let blisters = buildBlister(FRONT_FOLD, flange: 0.05) + buildBlister(REAR_FOLD, flange: 0.032)
   let edges = DELTA_ARCHES.flatMap { buildArchEdge(z: $0.z, y: $0.y, radius: $0.radius) }
   let bumpers = [buildBumper(FRONT_BUMPER, FRONT_LEVELS), buildBumper(REAR_BUMPER, REAR_LEVELS)]
-  return blisters + edges + [buildBonnetBulge()] + bumpers.map(projectDelta) + buildSpoiler() + buildDeltaMirrors()
+  return blisters + edges + [buildBonnetBulge()] + bumpers.map(projectDelta) + buildSpoiler()
 }

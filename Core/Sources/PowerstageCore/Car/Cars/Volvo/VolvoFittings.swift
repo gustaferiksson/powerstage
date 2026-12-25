@@ -2,30 +2,10 @@ import Foundation
 
 let VOLVO_MIRROR = Vector3(0.905, 1.0, 0.56)
 
-private func buildMirror(_ side: Double) -> [Geometry] {
-  // Rings from the glass to the front: [ahead of the glass, size].
-  let rings: Outline = [[0.012, 0.86], [0, 0.92], [0, 1], [0.03, 1], [0.055, 0.93], [0.075, 0.8], [0.083, 0.62], [0.085, 0]]
-  let shape = roundedBox(0.175, 0.108, 0.022)
-  let housing = createGrid(rings.map { ring in
-    (shape + [shape[0]]).map { Vector3(VOLVO_MIRROR.x + $0.x * ring.y, VOLVO_MIRROR.y + $0.y * ring.y, VOLVO_MIRROR.z + ring.x) }
-  })
+private func buildMirrors() -> [Geometry] {
   let door = VOLVO_BODY.flank(0.92, 0.6).x
   let foot: Outline = [[door - 0.05, 0.905], [door + 0.008, 0.905], [0.85, 0.965], [0.85, 1.01], [0.79, 1.0], [door - 0.05, 0.955]]
-  let arm = createPlate(foot, depth: 0.045, bevel: 0.006).translate(0, 0, VOLVO_MIRROR.z + 0.03)
-  let parts = [creaseNormals(housing, 0.6), arm]
-  return side > 0 ? parts : parts.map(mirrorVolvo)
-}
-
-private func mirrorVolvo(_ geometry: Geometry) -> Geometry {
-  let flat = geometry.toNonIndexed()
-  let corners = (0..<flat.position.count).map { flat.position.vector($0) }
-  let turned = stride(from: 0, to: corners.count, by: 3).flatMap { [corners[$0], corners[$0 + 2], corners[$0 + 1]] }
-  for (index, corner) in turned.enumerated() {
-    flat.position.array[index * 3] = Float(-corner.x)
-    flat.position.array[index * 3 + 1] = Float(corner.y)
-    flat.position.array[index * 3 + 2] = Float(corner.z)
-  }
-  return creaseNormals(flat, 0.6)
+  return createRoundedMirrors(at: VOLVO_MIRROR, size: [0.175, 0.108], corner: 0.022, foot: foot)
 }
 
 /// The rubber strip along the shoulder, on both sides.
@@ -45,7 +25,7 @@ private func buildBlack() -> [Geometry] {
     let (foot, tip) = (VOLVO_GLASSHOUSE.front(x, 0.945), VOLVO_GLASSHOUSE.front(x - 0.46, 0.985))
     return createTube([foot, foot.lerp(tip, 0.5) + Vector3(0, 0, 0.012), tip].map { $0 + Vector3(0, 0.008, 0.012) }, 0.006)
   }
-  return SIDES.flatMap(buildMirror) + buildStrip() + buildGrille() + wipers + [
+  return buildMirrors() + buildStrip() + buildGrille() + wipers + [
     VOLVO_BODY.wrap(bumper, isFront: true, to: 1.72).translate(0, 0, 0.05),
     VOLVO_BODY.wrap(bumper, isFront: false, to: -1.76).translate(0, 0, -0.03),
     VOLVO_BODY.wrap(spoiler, isFront: true, to: 1.74),
