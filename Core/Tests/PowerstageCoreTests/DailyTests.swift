@@ -54,7 +54,7 @@ final class DailyTests: XCTestCase {
       timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace(CarSetup(runs[index].car).spec(), on: runs[index].course.stage.definition))
     }
     for (run, result) in zip(runs, results) {
-      XCTAssertLessThan(result.framesOff, 90, "\(run.course.name) \(run.car)")
+      XCTAssertEqual(result.framesOff, 0, "\(run.course.name) \(run.car)")
       XCTAssertLessThan(result.seconds, 240, "\(run.course.name) \(run.car)")
     }
     print("autopilot \(results.count) drives, \(results.map(\.seconds).min()!) to \(results.map(\.seconds).max()!) s")

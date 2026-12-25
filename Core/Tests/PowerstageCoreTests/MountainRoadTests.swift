@@ -9,7 +9,7 @@ final class MountainRoadTests: XCTestCase {
     }
     for (run, result) in zip(runs, results) {
       print("autopilot \(run.course.name) \(run.car) \(result.seconds) s, \(result.framesOff) frames off the road")
-      XCTAssertLessThan(result.framesOff, 60, "\(run)")
+      XCTAssertEqual(result.framesOff, 0, "\(run)")
       XCTAssertLessThan(result.seconds, 500, "\(run)")
     }
   }

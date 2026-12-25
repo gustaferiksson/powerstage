@@ -84,7 +84,6 @@ public struct StageDefinition {
   public let steering: Steering
   public let handbrake: HandbrakeFeel
   public let sides: Sides
-  /// In place of the banks that the browser version has.
   var verge: Sides?
   public let sky: SkyLook
   public let spray: SprayLook
@@ -382,7 +381,6 @@ public struct Course: Hashable, Sendable {
     return plan
   }
 
-  /// As the golden tests have it.
   var browserRoad: RoadPlan {
     if let day { return dailyRoad(day, stage) }
     let plan = stage.definition.road

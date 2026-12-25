@@ -16,7 +16,7 @@ import UniformTypeIdentifiers
 // spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
-  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja|turini> <steps> [name=value ...]")
+  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja|turini|frost|pasture> <steps> [name=value ...]")
 }
 let options = Dictionary(uniqueKeysWithValues: arguments.dropFirst(4).map { argument in
   let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
