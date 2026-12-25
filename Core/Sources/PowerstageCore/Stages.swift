@@ -297,7 +297,14 @@ public struct Course: Hashable, Sendable {
   /// The same road in daylight.
   public var byDay: Course { Course(stage: stage, length: length, day: day) }
 
+  /// Every course lets a car cut the corners as on snow. The stages keep the shape that the browser version has.
   public var road: RoadPlan {
+    var plan = uncutRoad
+    plan.relief.cornerCut = StageDefinition.snow.road.relief.cornerCut
+    return plan
+  }
+
+  private var uncutRoad: RoadPlan {
     if let day { return dailyRoad(day, stage) }
     let plan = stage.definition.road
     if length == .full { return plan }

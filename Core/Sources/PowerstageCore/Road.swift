@@ -48,7 +48,7 @@ public func smoothstep(_ from: Double, _ to: Double, _ value: Double) -> Double 
 public struct Relief {
   let climb: Double
   let bank: Double
-  let cornerCut: Double
+  var cornerCut: Double
   let rolling: Double
   let hills: Double
   let dunes: Double
@@ -115,7 +115,7 @@ public struct RoadPlan {
   let chicanes: [(afterBend: Int, run: Double, firstTurn: Double)]
   let widths: [(fromBend: Int, toBend: Int, halfWidth: Double)]
   let rails: (valley: Double, hillside: Double)
-  let relief: Relief
+  var relief: Relief
   var woodland = 0.0
   var mapped: MappedRoad?
   /// Another place in the noise, for other hills along the road, and how much of the short ones there is.
