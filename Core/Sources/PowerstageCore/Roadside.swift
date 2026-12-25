@@ -132,7 +132,7 @@ func createRoadsideChunk(_ road: Road, _ index: Int, _ stage: StageId) -> Node {
     return Vector3(place.x - originX, road.heightAt(place.x, place.z) + lift, place.z - originZ)
   }
 
-  let polePositions = stride(from: ceil(firstArc / POLE_SPACING) * POLE_SPACING, to: endArc, by: POLE_SPACING).flatMap { arc in
+  let polePositions = !road.hasPoles ? [] : stride(from: ceil(firstArc / POLE_SPACING) * POLE_SPACING, to: endArc, by: POLE_SPACING).flatMap { arc in
     let offset = road.at(road.zAtArc(arc)).halfWidth + 1.05
     return [-1.0, 1].filter { !road.isRailed(arc, $0) }.map { placeAt(arc, $0 * offset, 0) }
   }

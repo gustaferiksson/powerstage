@@ -157,7 +157,7 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career, .daily, .driver], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
+      case .title: [[.career, .daily, .driver]] + stageRows + [[.start], [.freeCar, .length, .night, .ghost, .sound]]
       case .career: careerMenu
       case .deals: career?.offers.indices.map { [.deal($0)] } ?? []
       case .daily: [[.driveDaily]]
@@ -172,6 +172,13 @@ public final class Hud {
     case .finished: screen == .report ? [[.carryOn, .replay]] : [[.restart, .replay, .leave]]
     case .loading, .driving, .replay: []
     }
+  }
+
+  static let stagesInRow = 4
+
+  private var stageRows: [[MenuItem]] {
+    let stages = StageId.allCases.map(MenuItem.stage)
+    return stride(from: 0, to: stages.count, by: Hud.stagesInRow).map { Array(stages[$0..<min($0 + Hud.stagesInRow, stages.count)]) }
   }
 
   private var careerMenu: [[MenuItem]] {

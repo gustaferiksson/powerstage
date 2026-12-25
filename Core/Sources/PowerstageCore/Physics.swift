@@ -108,6 +108,7 @@ public final class Vehicle {
   private let steering: Steering
   private let handbrake: HandbrakeFeel
   private let sides: Sides
+  private let verge: Sides?
   private var leftover = 0.0
 
   public init(road: Road, stage: StageDefinition, spec: CarSpec = CarSpec()) {
@@ -118,7 +119,7 @@ public final class Vehicle {
     realHold = stage.hold
     steering = stage.steering
     handbrake = stage.handbrake
-    sides = stage.sides
+    (sides, verge) = (stage.sides, stage.verge)
     placeOnRoad(20)
   }
 
@@ -287,6 +288,7 @@ public final class Vehicle {
 
     let traction = contacts / 4
     let (frontLeft, frontRight, rearLeft, rearRight) = (state.wheels[0].ground, state.wheels[1].ground, state.wheels[2].ground, state.wheels[3].ground)
+    let sides = (spec.isRealistic ? verge : nil) ?? sides
     let slopeForward = (frontLeft + frontRight - rearLeft - rearRight) / 2 / spec.wheelbase
     let slopeLeft = (frontLeft + rearLeft - frontRight - rearRight) / 2 / (spec.halfTrack * 2)
     totalForward -= spec.mass * GRAVITY * slopeForward * traction + DRAG * forward * abs(forward) + ROLLING * max(-1, min(1, forward))

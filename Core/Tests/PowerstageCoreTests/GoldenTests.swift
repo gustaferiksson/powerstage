@@ -113,7 +113,7 @@ final class GoldenTests: XCTestCase {
     for id in goldenStages {
       let course = Course(stage: id, length: .half)
       let wanted = (golden["halves"] as! Json)[id.rawValue] as! Json
-      let road = Road(course.road)
+      let road = Road(course.browserRoad)
       check("half finishArc", [road.finishArc], [wanted["finishArc"] as! Double], within: 2e-6)
       for row in table(wanted["rows"]) {
         let found = road.at(row[0])

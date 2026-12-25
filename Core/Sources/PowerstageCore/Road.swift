@@ -47,7 +47,7 @@ public func smoothstep(_ from: Double, _ to: Double, _ value: Double) -> Double 
 
 public struct Relief {
   let climb: Double
-  let bank: Double
+  var bank: Double
   var cornerCut: Double
   let rolling: Double
   let hills: Double
@@ -113,7 +113,10 @@ public struct RoadPlan {
   let bends: [[Double]]
   let jumps: [(afterBend: Int, run: Double, height: Double)]
   let chicanes: [(afterBend: Int, run: Double, firstTurn: Double)]
-  let widths: [(fromBend: Int, toBend: Int, halfWidth: Double)]
+  var widths: [(fromBend: Int, toBend: Int, halfWidth: Double)]
+  /// How much of the extra width in corners there is.
+  var cornerWidening = 1.0
+  var hasPoles = true
   let rails: (valley: Double, hillside: Double)
   var relief: Relief
   var woodland = 0.0
@@ -166,7 +169,7 @@ private func liftAt(_ arc: Double, _ jumps: [Jump]) -> Double {
   return lift / Double(LIP_ROUNDING.count)
 }
 
-private func widthAt(_ arc: Double, turns: [Bend], widths: [(from: Double, to: Double, halfWidth: Double)]) -> Double {
+private func widthAt(_ arc: Double, turns: [Bend], widths: [(from: Double, to: Double, halfWidth: Double)], cornerWidening: Double) -> Double {
   func within(_ start: Double, _ end: Double) -> Double {
     smoothstep(start - WIDTH_FADE, start, arc) * smoothstep(end + WIDTH_FADE, end, arc)
   }
@@ -175,7 +178,7 @@ private func widthAt(_ arc: Double, turns: [Bend], widths: [(from: Double, to: D
   var tightness = 0.0
   for turn in turns {
     let presence = within(turn.start, turn.end)
-    corner = max(corner, (0.5 + 0.6 * smoothstep(50, 20, turn.radius)) * presence)
+    corner = max(corner, (0.5 + 0.6 * smoothstep(50, 20, turn.radius)) * presence * cornerWidening)
     tightness = max(tightness, smoothstep(50, 25, turn.radius) * presence)
   }
   let narrowing = min(0, section) * (1 - tightness)
@@ -433,6 +436,7 @@ public final class Road {
   public let rails: [Rail]
   public let finishArc: Double
   let crowds: [Double]
+  let hasPoles: Bool
   let yellowHouse: (arc: Double, offset: Double)?
   private let fields: [(from: Double, to: Double)]
   private let woodland: Double
@@ -458,11 +462,11 @@ public final class Road {
       + (mapped?.widths ?? []).map { (surveyStart + $0.from, surveyStart + $0.to, $0.halfWidth) }
     let turns = bends + chicanes.flatMap { [$0.entry, $0.exit] }
     (self.table, self.bends, self.chicanes, self.finishArc) = (table, bends, chicanes, finishArc)
-    (self.relief, self.jumps, woodland) = (relief, jumps, plan.woodland)
+    (self.relief, self.jumps, woodland, hasPoles) = (relief, jumps, plan.woodland, plan.hasPoles)
     fields = (mapped?.fields ?? []).map { (surveyStart + $0.from, surveyStart + $0.to) }
     crowds = (mapped?.crowds ?? []).map { surveyStart + $0 }
     yellowHouse = mapped?.yellowHouse.map { (surveyStart + $0.at, $0.offset) }
-    let halfWidths = table.arc.map { widthAt($0, turns: turns, widths: widths) }
+    let halfWidths = table.arc.map { widthAt($0, turns: turns, widths: widths, cornerWidening: plan.cornerWidening) }
     leftBanks = table.arc.map { bankAt($0, turns: turns, side: 1, cornerCut: relief.cornerCut) }
     rightBanks = table.arc.map { bankAt($0, turns: turns, side: -1, cornerCut: relief.cornerCut) }
     last = table.x.count - 2
@@ -564,7 +568,8 @@ public final class Road {
     let drifts = 0.22 * noise(x / 5, z / 5) * smoothstep(5, 9, spread)
     let rolling = relief.rolling * (9 * noise(x / 120, z / 120) + 2.6 * noise(x / 37, z / 37)) * smoothstep(5, 48, spread)
     let hills = relief.hills * max(0, noise(x / 430, z / 430) + 0.15) * smoothstep(60, 330, distance)
-    let ditch = relief.ditch * smoothstep(4.6, 5.8, spread) * smoothstep(8.6, 6.8, spread)
+    let verge = 5.4 + 1.6 * (1 - cornerBank)
+    let ditch = relief.ditch * smoothstep(verge, verge + 1.1, spread) * smoothstep(verge + 3.6, verge + 1.9, spread)
     let hillside = relief.hillside * -VALLEY_SIDE * jsSign(offset) * smoothstep(4, 130, distance)
     if relief.dunes == 0 { return surface + bank * bankScale + drifts + rolling + hills + hillside - ditch }
 

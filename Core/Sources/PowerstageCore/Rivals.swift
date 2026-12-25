@@ -27,11 +27,13 @@ extension StageId {
   fileprivate var pace: (surface: Surface, full: Double, half: Double) {
     switch self {
     case .snow: (.snow, full: 241.5, half: 125.42)
-    case .sand: (.sand, full: 241.8, half: 135.62)
+    case .sand: (.sand, full: 240.68, half: 134.62)
     case .tarmac: (.tarmac, full: 189.02, half: 95.45)
     case .vargasen: (.snow, full: 192.1, half: 108.38)
     case .ouninpohja: (.gravel, full: 241.9, half: 120.6)
     case .turini: (.hairpins, full: 372.83, half: 206.43)
+    case .frost: (.snow, full: 185.53, half: 88.85)
+    case .pasture: (.gravel, full: 170.83, half: 85.18)
     }
   }
 }

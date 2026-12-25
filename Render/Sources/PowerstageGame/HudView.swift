@@ -205,6 +205,7 @@ private struct NoteCard: View {
   let isNext: Bool
 
   private var colors: (panel: Color, ink: Color) {
+    if note.kind == .finish { return (.white, ink) }
     if note.kind == .hairpinLeft || note.kind == .hairpinRight { return (Color(red: 0.83, green: 0.06, blue: 0.12), .white) }
     return switch note.severity {
     case 1, 2: (Color(red: 0.83, green: 0.06, blue: 0.12), .white)
@@ -223,6 +224,7 @@ private struct NoteCard: View {
     case .jump: "JUMP"
     case .chicaneLeft, .chicaneRight: "CHICANE"
     case .hairpinLeft, .hairpinRight: "HAIRPIN"
+    case .finish: "FINISH"
     }
   }
 
@@ -303,6 +305,13 @@ private struct NoteIcon: View {
         $0.addLine(to: CGPoint(x: 74, y: 58))
       }
       return (turn, polygon([(74, 90), (56, 58), (92, 58)]), hundred)
+    case .finish:
+      let pole = Path {
+        $0.move(to: CGPoint(x: 16, y: 96))
+        $0.addLine(to: CGPoint(x: 16, y: 6))
+      }
+      let squares = (0..<12).filter { ($0 / 4 + $0 % 4).isMultiple(of: 2) }.map { CGRect(x: 22 + $0 % 4 * 18, y: 8 + $0 / 4 * 18, width: 18, height: 18) }
+      return (pole, Path { $0.addRects(squares) }, hundred)
     case .left, .right:
       return bend
     }
@@ -514,14 +523,13 @@ private struct TitleScreen: View {
         BigButton(hud: hud, item: .driver, title: "Trophies")
       }
       Text("Or drive one stage for a best time.").type(26, .demiBold)
-      HStack(spacing: 10 * u) {
+      LazyVGrid(columns: Array(repeating: GridItem(spacing: 10 * u), count: Hud.stagesInRow), spacing: 10 * u) {
         ForEach(hud.cards, id: \.id) { card in
           let isPicked = card.id == hud.stage
           MenuButton(hud: hud, item: .stage(card.id), color: isPicked ? .white : .white.opacity(0.1)) {
             VStack(alignment: .leading, spacing: 8 * u) {
               Text(card.name).type(26)
-              Text(card.place).type(20, .demiBold)
-              Text(String(format: "%.1f km", card.kilometres)).type(22)
+              Text(String(format: "\(card.place), %.1f km", card.kilometres)).type(20, .demiBold)
               HStack(spacing: 8 * u) {
                 Text(card.best.map { "Best \(formatTime($0))" } ?? "No time yet").type(22)
                 if let medal = card.medal { MedalIcon(medal: medal, size: 20) }
@@ -539,9 +547,7 @@ private struct TitleScreen: View {
         SettingButton(hud: hud, item: .freeCar, name: "Car", value: hud.freeCar.shortName)
         SettingButton(hud: hud, item: .length, name: "Length", value: hud.length == .full ? "Full" : "Half")
         SettingButton(hud: hud, item: .night, name: "Time", value: hud.isNight ? "Night" : "Day")
-      }
-      HStack(spacing: 14 * u) {
-        SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off")
+        SettingButton(hud: hud, item: .ghost, name: "Ghost", value: hud.hasGhost ? "On" : "Off")
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
       if hud.hasPad {

@@ -470,6 +470,14 @@ fragment half4 standardFragment(
   half slush = saturate(frozen * (0.55h + 0.75h * (middling * 0.6h + broad * 0.4h)) + half(smoothstep(1.4, 3.2, away)) * min(frozen, 0.6h) - 0.42h * half(smoothstep(0.55, 0.25, abs(away - 1.0))));
   roadway = mix(roadway, half3(0.62, 0.67, 0.73) * mix(1.0h, fine.g, 0.3h), slush * 0.85h);
 #endif
+#ifdef FROST
+  float wheels = smoothstep(0.62, 0.22, abs(away - 0.9));
+  float cover = 0.36 + (float(broad) - 1.0) * 1.1 + (float(middling) - 1.0) * 0.7 + smoothstep(1.8, 3.5, away) * 0.55 - wheels * 0.6;
+  half packed = half(smoothstep(0.25, 0.8, cover));
+  roadway = mix(roadway * mix(1.0h, 0.62h, half(wheels)), half3(0.68, 0.73, 0.8) * mix(1.0h, fine.g, 0.22h), packed * 0.9h);
+  verge = half3(0.83, 0.865, 0.915) * mix(1.0h, middling * 0.5h + broad * 0.5h, 0.16h) * mix(1.0h, fine.g, 0.06h);
+  trodden = half(1.0 - smoothstep(3.25, 3.85, away + ragged * 0.8));
+#endif
   diffuseColor.rgb = mix(verge, roadway, trodden);
 #elif defined(FOLIAGE)
   half4 leaf = map.sample(leafSampler, mapUv);
@@ -660,6 +668,9 @@ fragment half4 standardFragment(
   roughnessFactor = mix(0.95, 0.86, float(trodden));
 #elif defined(TARMAC_GROUND)
   roughnessFactor = mix(0.95, 0.84, float(trodden));
+#ifdef FROST
+  roughnessFactor = mix(roughnessFactor, 0.42, float(trodden * (1.0h - packed)));
+#endif
 #ifdef PASS
   roughnessFactor = mix(roughnessFactor, 0.4, float(trodden * slush));
 #endif
@@ -698,6 +709,10 @@ fragment half4 standardFragment(
   float2 grit = (float2(groundNormal.sample(groundSampler, ground / 1.4).xy) - 0.5) * 1.1;
   float2 turf = (float2(grassNormal.sample(groundSampler, ground / 1.6).xy) - 0.5) * 1.2
     + (float2(grassNormal.sample(smoothSampler, ground / 11.0).xy) - 0.5) * 0.9;
+#ifdef FROST
+  turf *= 0.3;
+  grit *= 0.7;
+#endif
   float2 bump = mix(turf, grit, float(trodden));
   normal = normalize(normal + (frame.viewMatrix * float4(bump.x, 0.0, bump.y, 0.0)).xyz * 0.6);
 #elif defined(FROSTED_ROCK)

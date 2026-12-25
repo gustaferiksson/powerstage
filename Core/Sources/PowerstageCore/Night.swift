@@ -46,7 +46,7 @@ struct NightLook {
 extension StageId {
   var nightSky: SkyLook {
     switch self {
-    case .snow:
+    case .snow, .frost:
       moonlit(
         NightLook(zenith: Color(0.02, 0.036, 0.1), horizon: Color(0.075, 0.125, 0.23), ridge: (Color(0.028, 0.045, 0.085), 0.06, 7), clouds: 0, aurora: 1),
         elevation: 19, moon: Color(0.62, 0.86, 1.4), ambient: Color(0.045, 0.075, 0.15))
