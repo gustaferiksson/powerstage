@@ -14,9 +14,9 @@ final class Boulders {
     geometry.translate(-(low.x + high.x) / 2, -low.y, -(low.z + high.z) / 2)
     geometry.scale(1 / (high.z - low.z))
     material.variant = switch stage {
-    case .snow, .vargasen: .frostedRock(snowLine: Float(SNOW_LINE))
+    case .snow, .vargasen, .frost: .frostedRock(snowLine: Float(SNOW_LINE))
     case .sand: .desertRock
-    case .tarmac, .ouninpohja, .turini: .mountainRock
+    case .tarmac, .ouninpohja, .turini, .pasture: .mountainRock
     }
   }
 

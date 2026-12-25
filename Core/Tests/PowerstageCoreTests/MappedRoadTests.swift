@@ -3,7 +3,7 @@ import XCTest
 
 final class MappedRoadTests: XCTestCase {
   func testAutopilotFinishesTheMappedRoads() {
-    let runs = [StageId.vargasen, .ouninpohja].flatMap { stage in
+    let runs = [StageId.vargasen, .ouninpohja, .frost, .pasture].flatMap { stage in
       StageLength.allCases.flatMap { length in [CarId.golf, .yaris].map { (course: Course(stage: stage, length: length), car: $0) } }
     }
     let results = concurrentMap(runs.count) { index in
@@ -13,6 +13,15 @@ final class MappedRoadTests: XCTestCase {
       print("autopilot \(run.course.name) \(run.car) \(result.seconds) s, \(result.framesOff) frames off the road")
       XCTAssertEqual(result.framesOff, 0, "\(run)")
       XCTAssertLessThan(result.seconds, 500, "\(run)")
+    }
+  }
+
+  func testTheLastPaceNoteIsTheFinish() {
+    for stage in StageId.allCases {
+      let road = Road(Course(stage: stage, length: .half).road)
+      let notes = PaceNotes(road)
+      XCTAssertEqual(notes.upcoming(road.finishArc - 200).last?.kind, .finish, "\(stage)")
+      XCTAssertTrue(notes.upcoming(road.finishArc).isEmpty, "\(stage)")
     }
   }
 

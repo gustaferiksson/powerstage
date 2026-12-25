@@ -136,7 +136,8 @@ extension StageId {
     case .snow, .vargasen: "Snow"
     case .sand: "Sand"
     case .tarmac, .turini: "Tarmac"
-    case .ouninpohja: "Gravel"
+    case .ouninpohja, .pasture: "Gravel"
+    case .frost: "Snowy tarmac"
     }
   }
 }

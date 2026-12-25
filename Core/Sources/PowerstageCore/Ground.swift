@@ -9,11 +9,15 @@ func createGroundMaterial(_ stage: StageId, anisotropy: Int) throws -> StandardM
     color: try load("asphalt-color"), normal: try load("asphalt-normal"),
     grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
   )
+  case .frost: .frostGround(
+    color: try load("asphalt-color"), normal: try load("asphalt-normal"),
+    grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
+  )
   case .turini: .passGround(
     color: try load("asphalt-color"), normal: try load("asphalt-normal"),
     grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
   )
-  case .ouninpohja: .gravelGround(
+  case .ouninpohja, .pasture: .gravelGround(
     color: try load("asphalt-color"), normal: try load("asphalt-normal"),
     grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
   )

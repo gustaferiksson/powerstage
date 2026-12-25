@@ -80,13 +80,9 @@ struct CareerScreen: View {
   }
 
   @ViewBuilder private func buttons(_ career: Career) -> some View {
-    let seasons = career.startableSeasons
-    if !seasons.isEmpty {
-      HStack(spacing: 14 * u) {
-        ForEach(seasons.reversed(), id: \.number) { season in
-          BigButton(hud: hud, item: .season(season.number), title: "\(career.driven(in: season.number).map { $0 < season.rallies.count } == true ? "Go on with" : "Start") season \(season.number)", isMain: season.number == seasons.count)
-        }
-      }
+    if let season = career.startableSeasons.last {
+      let isUnderWay = career.driven(in: season.number).map { $0 < season.rallies.count } == true
+      BigButton(hud: hud, item: .season(season.number), title: "\(isUnderWay ? "Go on with" : "Start") season \(season.number)", isMain: true)
     } else {
       BigButton(hud: hud, item: .rally, title: rallyTitle(career), isMain: true)
     }

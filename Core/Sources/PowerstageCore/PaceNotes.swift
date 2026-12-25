@@ -1,7 +1,7 @@
 import Foundation
 
 public struct PaceNote {
-  public enum Kind { case left, right, crest, jump, chicaneLeft, chicaneRight, hairpinLeft, hairpinRight }
+  public enum Kind { case left, right, crest, jump, chicaneLeft, chicaneRight, hairpinLeft, hairpinRight, finish }
 
   public let id: Int
   public let start: Double
@@ -33,6 +33,7 @@ private func findCrests(_ road: Road) -> [Double] {
 
 public struct PaceNotes {
   public let notes: [PaceNote]
+  private let finish: PaceNote
 
   public init(_ road: Road) {
     let corners = road.bends.filter { $0.radius < FLAT_OUT_RADIUS }.map { bend in
@@ -56,7 +57,10 @@ public struct PaceNotes {
     notes = (corners + crests + jumps + chicanes).sorted { $0.start < $1.start }.enumerated().map { index, note in
       PaceNote(id: index + 1, start: note.start, end: note.end, kind: note.kind, severity: note.severity, isLong: note.isLong)
     }
+    finish = PaceNote(id: notes.count + 1, start: road.finishArc, end: road.finishArc, kind: .finish, severity: 0, isLong: false)
   }
 
-  public func upcoming(_ arc: Double) -> [PaceNote] { notes.filter { $0.end > arc && $0.start < arc + LOOKAHEAD } }
+  public func upcoming(_ arc: Double) -> [PaceNote] {
+    (notes.filter { $0.start < finish.start } + [finish]).filter { $0.end > arc && $0.start < arc + LOOKAHEAD }
+  }
 }

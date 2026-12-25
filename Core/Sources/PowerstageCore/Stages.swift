@@ -84,6 +84,7 @@ public struct StageDefinition {
   public let steering: Steering
   public let handbrake: HandbrakeFeel
   public let sides: Sides
+  var verge: Sides?
   public let sky: SkyLook
   public let spray: SprayLook
   public let tracks: TrackLook
@@ -143,6 +144,7 @@ public struct StageDefinition {
     steering: Steering(speed: 11, rate: 7, recovery: 1, lock: 1.3),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
     sides: Sides(hold: 2000, stopping: 900, friction: 0.15, plough: 550, drag: 110, thud: 0.3),
+    verge: tarmac.sides,
     sky: SkyLook(
       image: "sand-sky.jpg", sunElevation: 46.5, sunAzimuthInPanorama: 0.6785, intensity: 5.5,
       ambient: Color(0.09, 0.08, 0.085), sun: Color(6.6, 5.9, 4.7),
@@ -218,7 +220,7 @@ public struct StageDefinition {
     road: RoadPlan(
       bends: [], jumps: [], chicanes: [], widths: [],
       rails: (valley: 0, hillside: 0),
-      relief: Relief(climb: 0, bank: 0.2, cornerCut: 0.6, rolling: 0.7, hills: 25, dunes: 0, hillside: 0, ditch: 0.45),
+      relief: Relief(climb: 0, bank: 0, cornerCut: 0.6, rolling: 0.7, hills: 25, dunes: 0, hillside: 0, ditch: 0.45),
       mapped: MappedRoad(
         survey: .ouninpohja,
         jumps: [(767, 1.25), (2010, 1.05), (5965, 1.15)],
@@ -233,7 +235,7 @@ public struct StageDefinition {
     hold: Hold(road: 1, loose: 0.62, peak: (0.2, 0.18), sliding: 0.94, spinning: 0.3),
     steering: Steering(speed: 8.5, rate: 7, recovery: 1, lock: 1.15),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
-    sides: Sides(hold: 2200, stopping: 1000, friction: 0.17, plough: 600, drag: 115, thud: 0.3),
+    sides: tarmac.sides,
     sky: SkyLook(
       image: "green-sky.jpg", sunElevation: 36.2, sunAzimuthInPanorama: 0.6274, intensity: 3.3,
       ambient: tarmac.sky.ambient, sun: tarmac.sky.sun, fog: tarmac.sky.fog, hasLowHills: true
@@ -254,7 +256,7 @@ public struct StageDefinition {
       mapped: MappedRoad(
         survey: .turini,
         jumps: [],
-        widths: [(0, 7670, 3.35)],
+        widths: [(0, 7670, 3.4)],
         fields: [],
         crowds: [6705, 6745, 6787, 6828],
         half: (3640, 7390),
@@ -280,12 +282,62 @@ public struct StageDefinition {
     tracks: tarmac.tracks,
     isPaved: true
   )
+
+  static let frost = StageDefinition(
+    name: "Ploughed Road",
+    place: "Lapland",
+    road: RoadPlan(
+      bends: [
+        [20, 89, 50], [-45, 111, 50], [45, 84, 20], [-40, 96, 55], [70, 37, 40], [-80, 31, 20], [70, 37, 25], [-75, 44, 50],
+        [45, 307, 65], [-30, 317, 60], [45, 262, 80], [-45, 250, 85], [65, 19, 30], [-75, 32, 30], [75, 39, 40], [-95, 22, 45],
+        [90, 107, 45], [-70, 98, 30], [60, 98, 50], [-75, 105, 40], [80, 36, 20], [-80, 44, 25], [80, 20, 30], [-80, 32, 35],
+        [90, 109, 55], [-90, 97, 30], [80, 114, 45], [-65, 115, 20],
+      ],
+      jumps: [], chicanes: [], widths: [],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 0.85, bank: 0.55, cornerCut: 0.9, rolling: 0.8, hills: 45, dunes: 0, hillside: 0)
+    ),
+    grip: snow.grip,
+    hold: Hold(road: 1, loose: 0.55, peak: (0.175, 0.16), sliding: 0.9, spinning: 0.3),
+    steering: snow.steering,
+    handbrake: snow.handbrake,
+    sides: snow.sides,
+    sky: snow.sky,
+    spray: SprayLook(shade: snow.spray.shade, sunlit: snow.spray.sunlit, floating: 0.6, rolling: 0.25, bank: 1, clouds: 0.5, fromSlip: 0.2),
+    tracks: TrackLook(color: snow.tracks.color, opacity: 0.12, fromSlip: 0.3),
+    isPaved: false
+  )
+
+  static let pasture = StageDefinition(
+    name: "Shepherd's Road",
+    place: "The Alps",
+    road: RoadPlan(
+      bends: [
+        [-35, 114, 20], [70, 71, 50], [-75, 62, 60], [70, 115, 25], [-40, 241, 55], [25, 299, 145], [-30, 234, 60], [45, 37, 40],
+        [-65, 40, 35], [70, 22, 25], [-85, 22, 45], [45, 303, 75], [25, 295, 70], [-40, 308, 60], [40, 311, 75], [-40, 85, 50],
+        [65, 104, 45], [-75, 92, 25], [75, 111, 55], [-40, 309, 55], [-15, 301, 145], [30, 258, 55], [-60, 35, 30], [90, 40, 20],
+        [-100, 25, 20], [100, 42, 25],
+      ],
+      jumps: [(5, 34, 1), (20, 33, 1.1)], chicanes: [], widths: [],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 0.85, bank: 0, cornerCut: 0.9, rolling: 0.7, hills: 35, dunes: 0, hillside: 12, ditch: 0.4)
+    ),
+    grip: ouninpohja.grip,
+    hold: ouninpohja.hold,
+    steering: ouninpohja.steering,
+    handbrake: ouninpohja.handbrake,
+    sides: ouninpohja.sides,
+    sky: tarmac.sky,
+    spray: ouninpohja.spray,
+    tracks: ouninpohja.tracks,
+    isPaved: false
+  )
 }
 
 public enum StageId: String, CaseIterable, Sendable {
-  case snow, sand, tarmac, vargasen, ouninpohja, turini
+  case snow, sand, tarmac, vargasen, ouninpohja, turini, frost, pasture
 
-  var hasSnow: Bool { self == .snow || self == .vargasen }
+  var hasSnow: Bool { self == .snow || self == .vargasen || self == .frost }
 
   public var definition: StageDefinition {
     switch self {
@@ -295,6 +347,8 @@ public enum StageId: String, CaseIterable, Sendable {
     case .vargasen: .vargasen
     case .ouninpohja: .ouninpohja
     case .turini: .turini
+    case .frost: .frost
+    case .pasture: .pasture
     }
   }
 }
@@ -317,14 +371,17 @@ public struct Course: Hashable, Sendable {
   /// The same road in daylight.
   public var byDay: Course { Course(stage: stage, length: length, day: day) }
 
-  /// Every course lets a car cut the corners as on snow. The stages keep the shape that the browser version has.
+  /// Every course lets a car cut the corners as on snow, only snow has banks and tarmac keeps the width of a real road.
   public var road: RoadPlan {
-    var plan = uncutRoad
+    var plan = browserRoad
     plan.relief.cornerCut = StageDefinition.snow.road.relief.cornerCut
+    if stage == .sand { plan.relief.bank = 0.08 }
+    plan.hasPoles = stage.hasSnow || stage.definition.isPaved
+    if stage.definition.isPaved || stage == .frost { (plan.widths, plan.cornerWidening) = ([], 0.25) }
     return plan
   }
 
-  private var uncutRoad: RoadPlan {
+  var browserRoad: RoadPlan {
     if let day { return dailyRoad(day, stage) }
     let plan = stage.definition.road
     if length == .full { return plan }

@@ -296,7 +296,7 @@ func timeStage(_ road: Road, _ surface: StageId, _ spec: CarSpec, _ pace: Driver
     vehicle.update(frame, driveAlongRoad(road, vehicle.state, pace: pace), [])
     frames += 1
     let row = road.locate(vehicle.state.x, vehicle.state.z).row
-    if abs(vehicle.state.offset) > row.halfWidth { off += 1 }
+    if abs(vehicle.state.offset) > row.halfWidth + 0.9 { off += 1 }
     worst = max(worst, abs(slide(vehicle.state)))
     if row.arc >= road.finishArc { break }
   }

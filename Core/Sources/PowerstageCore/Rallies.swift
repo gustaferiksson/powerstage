@@ -21,33 +21,33 @@ public struct Season: Sendable {
     Season(
       number: 1, name: "Club Series", cars: [.golf],
       rallies: [
-        Rally(name: "Frostwood Rally", courses: [half(.snow), half(.vargasen), night(half(.snow))]),
+        Rally(name: "Frostwood Rally", courses: [half(.snow), half(.frost), night(half(.snow))]),
         Rally(name: "Copper Dunes Rally", courses: [half(.sand), night(half(.sand)), full(.sand)]),
-        Rally(name: "High Pass Rally", courses: [half(.tarmac), night(half(.tarmac)), full(.tarmac)]),
+        Rally(name: "High Pass Rally", courses: [half(.tarmac), half(.pasture), full(.tarmac)]),
       ],
       wealth: 1, rivalPace: 1.02),
     Season(
       number: 2, name: "National Series", cars: [.volvo, .escort],
       rallies: [
         Rally(name: "Silver Birch Rally", courses: [half(.ouninpohja), night(half(.ouninpohja)), full(.ouninpohja)]),
-        Rally(name: "Serpentine Rally", courses: [half(.tarmac), half(.turini), full(.tarmac)]),
+        Rally(name: "Serpentine Rally", courses: [half(.tarmac), full(.pasture), half(.turini)]),
         Rally(name: "Red Mesa Rally", courses: [half(.sand), full(.sand), night(half(.sand)), night(full(.sand))]),
       ],
       wealth: 2.4, rivalPace: 1.01),
     Season(
       number: 3, name: "Continental Series", cars: [.delta, .impreza],
       rallies: [
-        Rally(name: "Northern Lights Rally", courses: [full(.vargasen), half(.snow), night(half(.vargasen)), full(.snow)]),
-        Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.turini), night(half(.tarmac))]),
+        Rally(name: "Northern Lights Rally", courses: [full(.vargasen), full(.frost), night(half(.vargasen)), full(.snow)]),
+        Rally(name: "Eagle Pass Rally", courses: [full(.pasture), half(.turini), night(half(.tarmac))]),
         Rally(name: "Thousand Dunes Rally", courses: [full(.sand), night(half(.sand)), half(.sand), night(full(.sand))]),
       ],
       wealth: 4.8, rivalPace: 1.005),
     Season(
       number: 4, name: "World Series", cars: [.yaris],
       rallies: [
-        Rally(name: "Winter Crown Rally", courses: [full(.snow), full(.vargasen), night(full(.vargasen))]),
+        Rally(name: "Winter Crown Rally", courses: [full(.snow), night(full(.frost)), full(.vargasen)]),
         Rally(name: "Golden Sands Rally", courses: [half(.sand), night(full(.sand)), night(half(.sand)), full(.sand)]),
-        Rally(name: "Three Summits Rally", courses: [full(.tarmac), half(.turini), night(full(.tarmac)), full(.turini)]),
+        Rally(name: "Three Summits Rally", courses: [full(.tarmac), night(full(.pasture)), half(.tarmac), full(.turini)]),
         Rally(name: "Powerstage Finale", courses: [full(.ouninpohja), half(.ouninpohja), night(half(.ouninpohja)), night(full(.ouninpohja))]),
       ],
       wealth: 8, rivalPace: 0.995),
