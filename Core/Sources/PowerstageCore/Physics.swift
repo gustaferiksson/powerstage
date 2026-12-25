@@ -24,6 +24,8 @@ private let HANDBRAKE_RELEASE = 8.0
 private let AIR_DAMPING = 2.5
 private let BOOST_FALL = 2.5
 private let LAUNCH_REVS = 0.6
+/// The share of the grip that is left on the inside of a sharp corner, as on snow.
+private let CUT_GRIP = 0.6 / 0.97
 private let LAUNCH = (seconds: 2.0, drive: 0.5, grip: 0.4)
 private let STANDING_HOLD = 8.0
 private let SHIFT_KICK_FADE = 5.0
@@ -232,7 +234,9 @@ public final class Vehicle {
       contacts += 1
 
       let away = abs(state.offset)
-      let hold = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? surface.loose : surface.road * (1 - row.ice)) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit) * (1 + LAUNCH.grip * state.launch)
+      let shoulder = state.offset > 0 ? row.leftBank : row.rightBank
+      let loose = surface.loose + max(0, surface.road * CUT_GRIP - surface.loose) * (1 - shoulder)
+      let hold = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? loose : surface.road * (1 - row.ice)) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit) * (1 + LAUNCH.grip * state.launch)
       let grip = hold * load * (isReversing ? 1 : 1 + bite * controls.brake)
       let slip = atan2(sliding, abs(rolling) + 0.9)
       let cornering = -grip * Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip))

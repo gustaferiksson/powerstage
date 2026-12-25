@@ -159,7 +159,7 @@ public final class Hud {
       switch screen {
       case .title: [[.career, .daily, .driver], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
       case .career: careerMenu
-      case .deals: [(career?.offers.indices).map { $0.map(MenuItem.deal) } ?? []]
+      case .deals: career?.offers.indices.map { [.deal($0)] } ?? []
       case .daily: [[.driveDaily]]
       case .driver: [[.title]]
       case .garage where isPainting: [(0..<LIVERIES).map(MenuItem.livery)]
