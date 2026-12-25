@@ -6,14 +6,24 @@ public struct RaceResult {
   public let trail: [CarPose]
 }
 
+private let DAYS_KEPT = 7
+
 // tvOS allows an app 500 kB of defaults, less than six trails can take, so the trails live in a folder.
 public final class Results {
   private let defaults: UserDefaults
   private let folder: URL
   private var known: [String: RaceResult?] = [:]
 
-  public init(defaults: UserDefaults = .standard, folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]) {
+  public init(defaults: UserDefaults = .standard, folder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0], today: Int = dayNumber()) {
     (self.defaults, self.folder) = (defaults, folder)
+    let isOld = { (name: String) -> Bool in
+      guard let mark = name.range(of: "-day"), let day = Int(name[mark.upperBound...].prefix { $0.isNumber }) else { return false }
+      return day < today - DAYS_KEPT
+    }
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("powerstage.v4.best.") && isOld(key) { defaults.removeObject(forKey: key) }
+    for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where file.hasPrefix("powerstage-v4-ghost-") && isOld(file) {
+      try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
+    }
     for stage in StageId.allCases {
       for length in StageLength.allCases {
         let course = Course(stage: stage, length: length)

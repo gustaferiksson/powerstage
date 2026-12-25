@@ -11,6 +11,13 @@ private let REAR_WINDOW: Outline = [[-0.608, 0.938], [-0.588, 1.288], [-0.88, 1.
 private let WINDSCREEN: Outline = [[-0.622, 0.94], [0.622, 0.94], [0.502, 1.3], [-0.502, 1.3]]
 private let BACK_WINDOW: Outline = [[-0.58, 0.965], [0.58, 0.965], [0.468, 1.277], [-0.468, 1.277]]
 
+let ESCORT_LOOKS = [
+  LiveryLook(rim: 0x9fa4aa, body: WHITE, line: BLUE, ink: BLACK, banner: (BLUE, "#fff")),
+  LiveryLook(rim: 0xd9c9a0, body: "#43200f", line: "#43200f", ink: "#43200f", banner: ("#43200f", "#f6e3b6")),
+  LiveryLook(rim: 0xe2e3e0, body: "#0c3d2a", line: "#f5c518", ink: "#f5c518", banner: ("#f5c518", "#0c3d2a")),
+  LiveryLook(rim: 0xc09238, body: "#b3101a", line: "#eeeae0", ink: "#eeeae0", banner: ("#eeeae0", "#b3101a")),
+]
+
 private extension LiveryBrush {
   func paintFlank() {
     fill(WHITE, box(-2.2, 0.2, 1.8, 1.42))
@@ -27,7 +34,9 @@ private extension LiveryBrush {
     write("BRANTVIK", at: [-1.0, 0.842], size: 0.085, color: BLUE)
     write("RS 1800", at: [-1.84, 0.805], size: 0.06, color: BLACK)
     write("VOLTIX", at: [0.42, 0.655], size: 0.06, color: "#fff")
+  }
 
+  func paintFlankDetails() {
     let panes = [VENT_WINDOW, DOOR_WINDOW, REAR_WINDOW]
     fill(BLACK, escortRounded([[0.43, 0.922], [0.14, 1.262], [0.075, 1.297], [-0.54, 1.306], [-0.562, 0.922]], 0.02))
     fill(BLACK, escortRounded([[-0.592, 0.922], [-0.572, 1.304], [-0.88, 1.292], [-0.98, 1.264], [-1.43, 0.96], [-1.41, 0.922]], 0.02))
@@ -50,14 +59,7 @@ private extension LiveryBrush {
     for side in SIDES {
       fill(BLUE, box(side * 0.3, -2.2, side * 0.47, 1.8))
       fill(RED, box(side * 0.225, -2.2, side * 0.285, 1.8))
-      fill(BLACK, box(side * 0.57, -1.5, side * 0.672, 0.5))
-      line(SEAM, [[side * 0.675, 1.76], [side * 0.655, 0.66]], width: 0.006)
-      line(SEAM, [[side * 0.62, -1.6], [side * 0.65, -2.08]], width: 0.006)
-      fill("#25272b", circle([side * 0.55, 1.62], 0.017))
-      fill("#a9adb2", circle([side * 0.55, 1.62], 0.009))
     }
-    line(SEAM, [[-0.655, 0.66], [0.655, 0.66]], width: 0.006)
-    fill(BLACK, box(-0.4, 0.585, 0.4, 0.635))
     // Stretched along the bonnet, which is always seen at a slant.
     let place = sheet.pixel(.top, Vector3(0, 0, 1.24))
     canvas.save()
@@ -68,6 +70,18 @@ private extension LiveryBrush {
     canvas.restore()
     fill("#f4f4f2", box(-0.2, -0.62, 0.2, -0.2))
     write("8", at: [0, -0.41], size: 0.36, color: BLACK, font: .helveticaBold)
+  }
+
+  func paintTopDetails() {
+    for side in SIDES {
+      fill(BLACK, box(side * 0.57, -1.5, side * 0.672, 0.5))
+      line(SEAM, [[side * 0.675, 1.76], [side * 0.655, 0.66]], width: 0.006)
+      line(SEAM, [[side * 0.62, -1.6], [side * 0.65, -2.08]], width: 0.006)
+      fill("#25272b", circle([side * 0.55, 1.62], 0.017))
+      fill("#a9adb2", circle([side * 0.55, 1.62], 0.009))
+    }
+    line(SEAM, [[-0.655, 0.66], [0.655, 0.66]], width: 0.006)
+    fill(BLACK, box(-0.4, 0.585, 0.4, 0.635))
   }
 
   func paintPlate(_ color: String) {
@@ -84,11 +98,14 @@ private extension LiveryBrush {
       fill(BLUE, box(side * 0.698, 0.575, side * 0.9, 0.74))
       fill(RED, box(side * 0.698, 0.49, side * 0.9, 0.56))
     }
+    write("FJELL OIL", at: [0, 0.33], size: 0.07, color: BLUE)
+    for side in SIDES { write("VOLTIX", at: [side * 0.54, 0.345], size: 0.05, color: RED) }
+  }
+
+  func paintFrontDetails(_ look: LiveryLook) {
     fill(BLACK, escortRounded(box(-0.672, 0.562, 0.672, 0.784), 0.03))
     cut(escortRounded(box(-0.666, 0.568, 0.666, 0.768), 0.026))
     fill("#050506", escortRounded(box(-0.36, 0.385, 0.36, 0.445), 0.012))
-    write("FJELL OIL", at: [0, 0.33], size: 0.07, color: BLUE)
-    for side in SIDES { write("VOLTIX", at: [side * 0.54, 0.345], size: 0.05, color: RED) }
 
     let badge = ESCORT_ART.badge
     fill("#dfe3e8", box(badge.x - 0.08, badge.y - 0.04, badge.x + 0.08, badge.y + 0.04))
@@ -98,30 +115,43 @@ private extension LiveryBrush {
 
     fill(BLACK, escortRounded(grow(WINDSCREEN, 0.02), 0.03))
     cut(escortRounded(WINDSCREEN, 0.035))
-    fill(BLUE, [[-0.522, 1.243], [0.522, 1.243], [0.5, 1.302], [-0.5, 1.302]])
-    write("POWERSTAGE", at: [0, 1.271], size: 0.052, color: "#fff", font: .helveticaBold)
+    fill(look.banner.ground, [[-0.522, 1.243], [0.522, 1.243], [0.5, 1.302], [-0.5, 1.302]])
+    write("POWERSTAGE", at: [0, 1.271], size: 0.052, color: look.banner.ink, font: .helveticaBold)
   }
 
   func paintRear() {
     fill(WHITE, box(-0.9, 0.2, 0.9, 1.42))
+  }
+
+  func paintRearDetails(_ look: LiveryLook) {
     fill(BLACK, box(-0.77, 0.557, 0.77, 0.695))
     line(SEAM, [[-0.66, 0.9], [-0.655, 0.715], [0.655, 0.715], [0.66, 0.9]], width: 0.006)
     paintPlate("#e8b90c")
-    write("ESCORT", at: [0.5, 0.775], size: 0.05, color: BLACK, font: .helveticaBold)
-    write("RS 1800", at: [-0.5, 0.775], size: 0.05, color: BLUE)
+    write("ESCORT", at: [0.5, 0.775], size: 0.05, color: look.ink, font: .helveticaBold)
+    write("RS 1800", at: [-0.5, 0.775], size: 0.05, color: look.line)
     fill("#2a2c30", circle([0, 0.775], 0.013))
     fill(BLACK, escortRounded(grow(BACK_WINDOW, 0.018), 0.03))
     cut(escortRounded(BACK_WINDOW, 0.03))
   }
 }
 
-func paintEscortLivery() -> Texture {
-  ESCORT_SHEET.paint { brush in
+func paintEscortLivery(_ livery: Int) -> Texture {
+  let look = ESCORT_LOOKS[livery]
+  return ESCORT_SHEET.paint { brush in
+    brush.paintEscortDesign(livery)
     switch brush.view {
-    case .left, .right: brush.paintFlank()
-    case .front: brush.paintFront()
-    case .rear: brush.paintRear()
-    case .top: brush.paintTop()
+    case .left, .right:
+      if livery == 0 { brush.paintFlank() }
+      brush.paintFlankDetails()
+    case .front:
+      if livery == 0 { brush.paintFront() }
+      brush.paintFrontDetails(look)
+    case .rear:
+      if livery == 0 { brush.paintRear() }
+      brush.paintRearDetails(look)
+    case .top:
+      if livery == 0 { brush.paintTop() }
+      brush.paintTopDetails()
     }
   }
 }

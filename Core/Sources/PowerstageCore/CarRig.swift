@@ -24,8 +24,8 @@ public final class CarRig {
   public private(set) var lights = CarLights()
   private let shadow: Mesh
 
-  public init(_ id: CarId = .yaris) {
-    car = createCar(id)
+  public init(_ id: CarId = .yaris, livery: Int = 0) {
+    car = createCar(id, livery: livery)
     let size = car.layout.size
     let geometry = createPlane(width: size.width * 1.5, height: size.length * 1.2927).rotateX(-.pi / 2)
     shadow = Mesh(geometry, StandardMaterial {

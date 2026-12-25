@@ -43,7 +43,7 @@ private func buildBadge(_ middle: Vector3, facing: Double) -> Geometry {
   return mergeGeometries([ring] + letters).rotateY(facing > 0 ? 0 : .pi).translate(middle.x, middle.y, middle.z + facing * 0.012)
 }
 
-func createGolfFittings() -> [Mesh] {
+func createGolfFittings(trim: Int) -> [Mesh] {
   let plastic = StandardMaterial {
     $0.color = Color(hex: 0x1b1c20)
     $0.roughness = 0.62
@@ -55,8 +55,8 @@ func createGolfFittings() -> [Mesh] {
     $0.metalness = 1
     $0.isDoubleSided = true
   }
-  let red = StandardMaterial {
-    $0.color = Color(hex: 0xb80f1a)
+  let painted = StandardMaterial {
+    $0.color = Color(hex: trim)
     $0.roughness = 0.6
     $0.isDoubleSided = true
   }
@@ -77,7 +77,7 @@ func createGolfFittings() -> [Mesh] {
   return [
     Mesh(mergeGeometries(buildBlack()), plastic),
     Mesh(mergeGeometries([buildBadge(GOLF_BODY.front(0, 0.667), facing: 1), buildBadge(GOLF_BODY.rear(0, 0.835), facing: -1), exhaust] + glasses), chrome),
-    Mesh(mergeGeometries(stripes + [flaps]), red),
+    Mesh(mergeGeometries(stripes + [flaps]), painted),
     Mesh(mergeGeometries(indicators), amber),
   ]
 }

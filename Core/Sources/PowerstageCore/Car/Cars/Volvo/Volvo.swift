@@ -23,20 +23,21 @@ let VOLVO_GLASSHOUSE = Hull(
   tail: [[0.92, -1.7], [1.2, -1.445], [1.29, -1.355], [1.335, -1.29], [1.38, -1.19]],
   bow: (0.1, 0.06), corner: (0.05, 0.07), edge: 0.024)
 
-func buildVolvo() -> CarBody {
-  let paint = createPaint(paintVolvoLivery())
+func buildVolvo(_ livery: Int) -> CarBody {
+  let look = VOLVO_LOOKS[livery]
+  let paint = createPaint(paintVolvoLivery(livery))
   let arches = VOLVO_ARCHES.map { VOLVO_BODY.arch(z: $0.z, y: $0.y, radius: $0.radius, out: 0.016, spread: 0.045, sheet: VOLVO_SHEET) }
   let shell = Mesh(mergeGeometries([VOLVO_BODY.build(VOLVO_SHEET), VOLVO_GLASSHOUSE.build(VOLVO_SHEET)] + arches), paint)
   shell.castShadow = true
   let windows = Mesh(VOLVO_GLASSHOUSE.buildGlass(), createGlassMaterial())
   let lamps = createVolvoLamps()
   let eye = Vector3(0.36, 1.17, -0.2)
-  let inside = createVolvoInside(eye: eye)
+  let inside = createVolvoInside(eye: eye, cage: livery == 0 ? 0x1d5fae : 0xb9bdc2)
   let cabin = ClassicCabin(body: VOLVO_BODY, glasshouse: VOLVO_GLASSHOUSE, eye: eye, floor: 0.28, dash: (0.955, 0.33))
 
   return CarBody(
     layout: CarLayout(size: (1.71, 4.79), bonnetCamera: [1.16, 0.8], headlamp: Vector3(0.46, 0.663, 2.08)),
-    paint: paint, meshes: [shell, windows] + lamps.meshes + createVolvoFittings() + inside, hiddenInside: [windows] + inside,
+    paint: paint, meshes: [shell, windows] + lamps.meshes + createVolvoFittings(trim: look.trim) + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
       rimRadius: 0.208, width: 0.215, spokes: 20,
@@ -45,6 +46,6 @@ func buildVolvo() -> CarBody {
       barrel: [[0.222, 0.128], [0.228, 0.12], [0.217, 0.113], [0.194, 0.084], [0.185, 0.082], [0.184, 0.06], [0.184, -0.11], [0.222, -0.128]],
       hub: [[0, 0.079], [0.021, 0.078], [0.025, 0.072], [0.043, 0.07], [0.048, 0.06], [0.048, -0.05]],
       lip: (0xe4e7ea, 4), bolts: [(20, 0.1895, 0.083, 0.0032)], brake: (-0.004, 0.05),
-      color: 0xc9a046, roughness: 0.34, metalness: 0.55, caliper: 0x17181a, lettering: ["", ""]),
-    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * VOLVO_MIRROR.x, VOLVO_MIRROR.y, VOLVO_MIRROR.z - 0.002) }, mirrorSize: [0.158, 0.094], isClassic: true, cageColor: 0x153f76, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
+      color: look.rim, roughness: 0.34, metalness: 0.55, caliper: 0x17181a, lettering: ["", ""]),
+    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * VOLVO_MIRROR.x, VOLVO_MIRROR.y, VOLVO_MIRROR.z - 0.002) }, mirrorSize: [0.158, 0.094], isClassic: true, cageColor: livery == 0 ? 0x153f76 : 0x9ba0a6, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }

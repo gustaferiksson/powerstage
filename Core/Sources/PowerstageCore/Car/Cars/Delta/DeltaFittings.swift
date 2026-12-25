@@ -64,7 +64,7 @@ private func buildBlack() -> [Geometry] {
   ]
 }
 
-func createDeltaFittings() -> [Mesh] {
+func createDeltaFittings(trim: Int) -> [Mesh] {
   let plastic = StandardMaterial {
     $0.color = Color(hex: 0x131417)
     $0.roughness = 0.62
@@ -76,8 +76,8 @@ func createDeltaFittings() -> [Mesh] {
     $0.metalness = 0.75
     $0.isDoubleSided = true
   }
-  let red = StandardMaterial {
-    $0.color = Color(hex: 0xb80f1a)
+  let painted = StandardMaterial {
+    $0.color = Color(hex: trim)
     $0.roughness = 0.6
     $0.isDoubleSided = true
   }
@@ -108,7 +108,7 @@ func createDeltaFittings() -> [Mesh] {
   return [
     Mesh(mergeGeometries(buildBlack()), plastic),
     Mesh(mergeGeometries(frame + exhausts + mirrors), chrome),
-    Mesh(mergeGeometries(edges + hooks + [flaps]), red),
+    Mesh(mergeGeometries(edges + hooks + [flaps]), painted),
     Mesh(mergeGeometries(indicators), amber),
   ]
 }

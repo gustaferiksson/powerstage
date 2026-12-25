@@ -19,7 +19,10 @@ public struct OwnedCar: Codable, Equatable, Sendable {
   /// The highest level of each part that is paid for.
   public internal(set) var bought: [Component: Int] = [:]
   public internal(set) var damage = CarDamage()
+  /// Nil is the standard paint.
+  var paint: Int?
 
+  public var livery: Int { paint ?? 0 }
   public var spec: CarSpec { setup.spec(damage: damage) }
 }
 
@@ -30,6 +33,7 @@ extension OwnedCar {
     setup = try values.decode(CarSetup.self, forKey: .setup)
     bought = try values.decodeIfPresent([Component: Int].self, forKey: .bought) ?? setup.levels
     damage = try values.decode(CarDamage.self, forKey: .damage)
+    paint = try values.decodeIfPresent(Int.self, forKey: .paint)
   }
 }
 
@@ -41,6 +45,10 @@ public struct RallyProgress: Codable, Equatable, Sendable {
   public internal(set) var attempts = 0
   /// What the stage under way had done to the car when the game last paused.
   var damage: CarDamage?
+  public internal(set) var deal: Deal?
+  /// Damage taken in the whole rally, repaired or not.
+  var worn: CarDamage?
+  var restarts: Int?
 
   public var stage: Int { times.count }
 }
@@ -58,14 +66,18 @@ struct CareerState: Codable, Equatable {
   var points = [Int](repeating: 0, count: RIVALS.count + 1)
   var progress: RallyProgress?
   var seed = Int32.random(in: 1...1_000_000)
+  // Saves from before these have none, so they stay optional.
+  var record: DriverRecord?
+  var daily: DailyProgress?
 
   var isSound: Bool {
     guard (1...Season.all.count).contains(unlockedSeason), (1...unlockedSeason).contains(season),
       (0...1_000_000_000).contains(money), (0...1_000_000_000).contains(finished ?? 0),
       points.count == RIVALS.count + 1, points.allSatisfy({ (0...1000).contains($0) }),
       Set(cars.map(\.setup.car)).count == cars.count, cars.contains(where: { $0.setup.car == selected }) else { return false }
+    guard record?.isSound ?? true, daily?.isSound ?? true else { return false }
     for car in cars {
-      guard car.bought.values.allSatisfy({ (0...Component.maxLevel).contains($0) }),
+      guard (0..<LIVERIES).contains(car.livery), car.bought.values.allSatisfy({ (0...Component.maxLevel).contains($0) }),
         car.setup.levels.allSatisfy({ (0...(car.bought[$0.key] ?? 0)).contains($0.value) }),
         DamagePart.allCases.allSatisfy({ (0...1).contains(car.damage[keyPath: $0.field]) }) else { return false }
     }
@@ -75,13 +87,16 @@ struct CareerState: Codable, Equatable {
     guard let progress else { return true }
     return rally < rallies.count && progress.car == selected && progress.times.count < rallies[rally].courses.count
       && progress.times.allSatisfy { $0 > 0 && $0 < 1e9 } && (0...1_000_000).contains(progress.attempts)
-      && DamagePart.allCases.allSatisfy { (0...1e9).contains(progress.damage?[keyPath: $0.field] ?? 0) }
+      && DamagePart.allCases.allSatisfy { (0...1e9).contains(progress.damage?[keyPath: $0.field] ?? 0) && (0...1).contains(progress.worn?[keyPath: $0.field] ?? 0) }
+      && progress.deal.map { $0.goal.isSound && (0...1_000_000).contains($0.reward) } ?? true && (0...1_000_000).contains(progress.restarts ?? 0)
   }
 
   /// The damage of a run that ended with the game stays, as when a stage is left.
   mutating func settleDamage() {
     guard let damage = progress?.damage, let index = cars.firstIndex(where: { $0.setup.car == selected }) else { return }
     cars[index].damage = cars[index].damage.adding(damage)
+    let worn = progress?.worn ?? CarDamage()
+    progress?.worn = worn.adding(damage)
     progress?.damage = nil
   }
 }
@@ -165,6 +180,7 @@ public struct StageReport: Sendable {
   public let standings: [StandingRow]
   /// Set after the last stage.
   public let rally: RallyReport?
+  public let news: [News]
 }
 
 public struct RallyReport: Sendable {
@@ -176,6 +192,8 @@ public struct RallyReport: Sendable {
   public let prize: Int
   public let stageWins: Int
   public let stageWinMoney: Int
+  public let deal: Deal?
+  public let isDealMet: Bool
   /// Set after the last rally of the season.
   public let season: SeasonReport?
 }
@@ -342,6 +360,13 @@ public final class Career {
     return true
   }
 
+  @discardableResult
+  public func paint(_ livery: Int) -> Bool {
+    guard (0..<LIVERIES).contains(livery), record(of: state.selected).hasEarned(livery) else { return false }
+    state.cars[selectedIndex].paint = livery
+    return true
+  }
+
   public func repairCost(_ part: DamagePart) -> Int {
     let damage = selected.damage[keyPath: part.field]
     return damage <= 0 ? 0 : max(10, Int(damage * 180 * state.selected.upkeep) * 10)
@@ -356,6 +381,63 @@ public final class Career {
     next.cars[selectedIndex].damage[keyPath: part.field] = 0
     state = next
     return true
+  }
+
+  // MARK: Driver
+
+  public var record: DriverRecord { state.record ?? DriverRecord() }
+  public func record(of car: CarId) -> CarRecord { record.cars[car] ?? CarRecord() }
+
+  /// Pays for new trophies.
+  private func settle(_ next: inout CareerState) -> [News] {
+    let news = news(from: record, to: next.record ?? DriverRecord())
+    for case .trophy(_, _, let money) in news { next.money += money }
+    return news
+  }
+
+  /// A stage of free play. Gold counts as a win.
+  public func note(_ run: RunFigures, _ course: Course, _ car: CarId, damage: CarDamage, medal: Medal?) -> [News] {
+    var next = state
+    next.record = record
+    next.record!.add(run, course, car, damage: damage, isWin: medal == .gold)
+    let news = settle(&next)
+    state = next
+    return news
+  }
+
+  // MARK: Stage of the day
+
+  public func dailyBest(on day: Int) -> Double? { state.daily.flatMap { $0.day == day ? $0.best : nil } }
+  public func dailyMedal(on day: Int) -> Medal? { state.daily.flatMap { $0.day == day ? Medal(level: $0.medal) : nil } }
+  /// Days in a row, counting today only once it is driven.
+  public func streak(on day: Int) -> Int { state.daily.map { $0.day >= day - 1 ? $0.streak : 0 } ?? 0 }
+  /// For a first finish today with this medal.
+  public func dailyMoney(_ medal: Medal?, streak: Int) -> Int {
+    let bonus = 1 + STREAK_BONUS.share * Double(min(streak, STREAK_BONUS.days) - 1)
+    return Int(DAILY_MONEY[medal?.level ?? 0] * bonus * Season.all[state.unlockedSeason - 1].wealth / 10) * 10
+  }
+
+  /// A better medal later the same day pays the difference. A day before the last one pays nothing.
+  public func finishDaily(_ day: Int, seconds: Double, medal: Medal?, _ run: RunFigures, _ course: Course, _ car: CarId, damage: CarDamage) -> DailyReport {
+    var next = state
+    next.record = record
+    next.record!.add(run, course, car, damage: damage, isWin: medal == .gold && dailyMedal(on: day) != .gold)
+    let last = state.daily
+    let isRepeat = last?.day == day
+    let best = dailyBest(on: day)
+    var (streak, money) = (last?.streak ?? 1, 0)
+    if last == nil || day >= last!.day {
+      streak = isRepeat ? last!.streak : last?.day == day - 1 ? last!.streak + 1 : 1
+      let level = max(medal?.level ?? 0, isRepeat ? last!.medal : 0)
+      money = dailyMoney(Medal(level: level), streak: streak) - (isRepeat ? dailyMoney(Medal(level: last!.medal), streak: streak) : 0)
+      next.daily = DailyProgress(day: day, streak: streak, medal: level, best: min(seconds, best ?? .infinity))
+      next.money += max(0, money)
+      if !isRepeat { next.record!.add(1, to: .daily) }
+      next.record!.add(Double(streak), to: .streak)
+    }
+    let news = settle(&next)
+    state = next
+    return DailyReport(seconds: seconds, best: best, medal: medal, money: max(0, money), streak: streak, news: news)
   }
 
   // MARK: Season
@@ -395,15 +477,20 @@ public final class Career {
 
   // MARK: Rally
 
+  /// Damage taken since the start of the rally, from 0 to 1.
+  public var worn: Double { state.progress?.worn?.total ?? 0 }
   public var progress: RallyProgress? { state.progress }
   public var nextCourse: Course? { state.progress.map { season.rallies[state.rally].courses[$0.stage] } }
   /// What the next start of the stage costs, in seconds.
   public var nextPenalty: Double { Double(state.progress?.attempts ?? 0) * RESTART_PENALTY }
 
+  /// What the sponsors offer for the next rally.
+  public var offers: [Deal] { nextRally == nil ? [] : deals(for: season, rally: state.rally, seed: state.seed, payRate: payRate) }
+
   @discardableResult
-  public func enterRally() -> Bool {
+  public func enterRally(_ deal: Deal? = nil) -> Bool {
     guard canEnter, state.progress == nil else { return false }
-    state.progress = RallyProgress(car: state.selected)
+    state.progress = RallyProgress(car: state.selected, deal: deal)
     return true
   }
 
@@ -413,6 +500,20 @@ public final class Career {
     let penalty = nextPenalty
     state.progress!.attempts += 1
     return StageStart(course: course, car: state.selected, spec: selected.spec, penalty: penalty)
+  }
+
+  /// The driver to beat on the next stage: the one just ahead in the rally, or behind when leading. Before the first stage the championship decides.
+  public var target: Int {
+    if case .beat(let rival) = state.progress?.deal?.goal { return rival }
+    let order = standings.isEmpty ? championship.map(\.id) : standings.map(\.id)
+    let place = order.firstIndex(of: 0)!
+    return order[place == 0 ? 1 : place - 1] - 1
+  }
+
+  /// What every rival takes on the next stage.
+  public var rivalTimes: [Double] {
+    guard let progress = state.progress else { return [] }
+    return RIVALS.indices.map { rivalSeconds($0, season: season, rally: state.rally, stage: progress.stage, seed: state.seed) }
   }
 
   /// Leaves or restarts a stage. The damage stays.
@@ -428,10 +529,12 @@ public final class Career {
   public func keepDamage(_ damage: CarDamage) { state.progress?.damage = damage }
 
   /// `seconds` is the time on the clock, `damage` what was added on the stage.
-  public func finishStage(seconds: Double, damage: CarDamage) -> StageReport? {
-    guard var progress = state.progress, seconds.isFinite, seconds > 0 else { return nil }
+  public func finishStage(seconds: Double, damage: CarDamage, _ run: RunFigures = RunFigures()) -> StageReport? {
+    guard var progress = state.progress, let course = nextCourse, seconds.isFinite, seconds > 0 else { return nil }
     let penalty = Double(max(0, progress.attempts - 1)) * RESTART_PENALTY
     progress.times.append(seconds + penalty)
+    progress.restarts = (progress.restarts ?? 0) + max(0, progress.attempts - 1)
+    progress.worn = (progress.worn ?? CarDamage()).adding(damage)
     (progress.attempts, progress.damage) = (0, nil)
 
     let standings = standings(progress.times)
@@ -439,10 +542,14 @@ public final class Career {
     var next = state
     next.cars[selectedIndex].damage = selected.damage.adding(damage)
     next.progress = progress
+    next.record = record
+    next.record!.add(run, course, progress.car, damage: damage, isWin: position == 1)
+    if position == 1 { next.record!.add(1, to: .stageWins) }
     let isLast = progress.stage == season.rallies[state.rally].courses.count
     let report = isLast ? close(&next, standings: standings, times: progress.times) : nil
+    let news = settle(&next)
     state = next
-    return StageReport(seconds: seconds + penalty, penalty: penalty, position: position, standings: standings, rally: report)
+    return StageReport(seconds: seconds + penalty, penalty: penalty, position: position, standings: standings, rally: report, news: news)
   }
 
   /// Gives up the rally: no points and no money.
@@ -480,7 +587,25 @@ public final class Career {
     }.count
     let prize = times == nil ? 0 : Int(Double(season.prize(position: position)) * payRate)
     let winMoney = Int(Double(wins * season.stageWin) * payRate)
-    next.money += prize + winMoney
+    let deal = next.progress?.deal
+    let isMet = switch deal?.goal {
+    case nil: false
+    case .place(let place): position <= place
+    case .beat(let rival): position < all.first { $0.id == rival + 1 }!.position
+    case .stageWins(let count): wins >= count
+    case .lightDamage: (next.progress?.worn ?? CarDamage()).total < LIGHT_DAMAGE
+    case .noRestarts: (next.progress?.restarts ?? 0) == 0
+    }
+    let isDealMet = times != nil && isMet
+    next.money += prize + winMoney + (isDealMet ? deal!.reward : 0)
+    if times != nil {
+      next.record = next.record ?? DriverRecord()
+      if isDealMet { next.record!.add(1, to: .deals) }
+      if position == 1 {
+        next.record!.add(1, to: .rallyWins)
+        next.record!.cars[state.selected, default: CarRecord()].rallies += 1
+      }
+    }
     next.finished = (next.finished ?? next.rally) + (times == nil ? 0 : 1)
     next.rally += 1
     next.progress = nil
@@ -492,11 +617,15 @@ public final class Career {
       let bonus = next.points[0] == 0 ? 0 : Int(Double(season.bonus(position: place)) * payRate)
       let unlocks = place <= PLACE_THAT_UNLOCKS && state.season == state.unlockedSeason && state.season < Season.all.count
       next.money += bonus
+      if place == 1, next.points[0] > 0 {
+        next.record = next.record ?? DriverRecord()
+        next.record!.add(1, to: .titles)
+      }
       if unlocks { next.unlockedSeason += 1 }
       report = SeasonReport(position: place, bonus: bonus, unlocked: unlocks ? Season.all[state.season] : nil)
     }
     return RallyReport(
       name: rally.name, hasRetired: times == nil, position: position, standings: all, points: times == nil ? 0 : POINTS[position - 1],
-      prize: prize, stageWins: wins, stageWinMoney: winMoney, season: report)
+      prize: prize, stageWins: wins, stageWinMoney: winMoney, deal: deal, isDealMet: isDealMet, season: report)
   }
 }

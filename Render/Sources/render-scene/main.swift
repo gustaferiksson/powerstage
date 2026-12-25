@@ -10,8 +10,9 @@ import UniformTypeIdentifiers
 
 // render-scene <png> <stage> <steps of 1/60 s on autopilot> [name=value ...]
 // z: start here. view: a camera. best: a file with "times;trail" as the browser version stores it. back: metres to fall behind at the end.
-// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage.
+// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage, with livery=n: in that livery. screen=career, deals, daily or driver: that menu.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
+// day=n: the road of that day, days since 1970, instead of the stage.
 // spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
@@ -71,17 +72,27 @@ try renderer.resize(height: height)
 let hud = Hud()
 hud.hasPad = options["pad"] != "no"
 let settings = Settings(defaults: defaults)
-settings.isNight = options["night"] != nil
+let daily = options["day"].flatMap(Int.init).map(Course.daily)
+settings.isNight = daily?.isNight ?? (options["night"] != nil)
 let game = Game(
   renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: settings, results: Results(defaults: defaults, folder: folder),
   car: car, isTest: options["race"] == nil)
-game.open(try game.build(id))
+if let daily { game.open(try game.build(daily)) } else { game.open(try game.build(id)) }
 guard let stage = game.stage else { fatalError("No stage") }
 print("loaded in", Date().timeIntervalSince(started))
 
 let isGarage = options["garage"] == "yes"
 if isGarage {
   game.openGarage()
+} else if let screen = options["screen"] {
+  switch screen {
+  case "deals": game.openDeals()
+  case "daily": game.openDaily()
+  case "driver": game.openDriver()
+  default: game.openCareer()
+  }
+  // The road of the day is measured in the background.
+  RunLoop.main.run(until: Date().addingTimeInterval(3))
 } else if options["title"] == nil {
   game.start()
 }
@@ -105,8 +116,14 @@ if !isGarage {
   print("filled in", Date().timeIntervalSince(started))
 }
 
-let activeScene = game.shownScene ?? stage.scene
-let activeCamera = game.shownCamera ?? stage.chase.camera
+let dressed = isGarage ? options["livery"].flatMap(Int.init).map { livery -> Garage in
+  let (room, rig) = (createGarage(), CarRig(car, livery: livery))
+  room.scene.add(rig.root)
+  room.place(rig)
+  return room
+} : nil
+let activeScene = dressed?.scene ?? game.shownScene ?? stage.scene
+let activeCamera = dressed?.camera ?? game.shownCamera ?? stage.chase.camera
 let activeOrigin = isGarage ? Vector3() : stage.origin
 
 if isGarage {

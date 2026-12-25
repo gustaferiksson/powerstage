@@ -73,6 +73,9 @@ public struct HudView: View {
           case .career: CareerScreen(hud: hud)
           case .garage: GarageScreen(hud: hud)
           case .report: ReportScreen(hud: hud)
+          case .deals: DealsScreen(hud: hud)
+          case .daily: DailyScreen(hud: hud)
+          case .driver: DriverScreen(hud: hud)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -138,28 +141,38 @@ private struct StagePanel: View {
   let hud: Hud
 
   var body: some View {
-    HStack(alignment: .top, spacing: 28 * u) {
-      cell("Distance") {
-        HStack(alignment: .firstTextBaseline, spacing: 5 * u) {
-          Text(hud.distance).type(44)
-          Text("km").type(19).foregroundStyle(muted)
+    VStack(alignment: .leading, spacing: 8 * u) {
+      HStack(alignment: .top, spacing: 28 * u) {
+        cell("Distance") {
+          HStack(alignment: .firstTextBaseline, spacing: 5 * u) {
+            Text(hud.distance).type(44)
+            Text("km").type(19).foregroundStyle(muted)
+          }
         }
+        cell("Stage time") { Text(hud.time).type(44) }
+        if hud.place == nil { gap }
       }
-      cell("Stage time") { Text(hud.time).type(44) }
-      if let tenths = hud.gapTenths {
-        cell("Ghost") {
-          Text((tenths < 0 ? "−" : tenths > 0 ? "+" : "") + String(format: "%.1f", Double(abs(tenths)) / 10)).type(44)
-            .foregroundStyle(tenths < 0 ? Color(red: 0.37, green: 0.88, blue: 0.56) : tenths > 0 ? Color(red: 1, green: 0.54, blue: 0.56) : .white)
+      .padding(.vertical, 12 * u)
+      .padding(.horizontal, 20 * u)
+      .panelled()
+      if let place = hud.place {
+        HStack(alignment: .top, spacing: 28 * u) {
+          cell("Place") { Text("\(place)").type(44) }
+          gap
         }
+        .padding(.vertical, 12 * u)
+        .padding(.horizontal, 20 * u)
+        .panelled()
       }
+      if hud.isOffRoad { Label(text: "Off road", color: .white).padding(.vertical, 6 * u).padding(.horizontal, 14 * u).panelled(red) }
     }
-    .padding(.vertical, 12 * u)
-    .padding(.horizontal, 20 * u)
-    .panelled()
-    .overlay(alignment: .bottomLeading) {
-      if hud.isOffRoad {
-        Label(text: "Off road", color: .white).padding(.vertical, 6 * u).padding(.horizontal, 14 * u).panelled(red)
-          .alignmentGuide(.bottom) { $0[.top] - 6 * u }
+  }
+
+  @ViewBuilder private var gap: some View {
+    if let tenths = hud.gapTenths {
+      cell(hud.gapName) {
+        Text((tenths < 0 ? "−" : tenths > 0 ? "+" : "") + String(format: "%.1f", Double(abs(tenths)) / 10)).type(44)
+          .foregroundStyle(tenths < 0 ? green : tenths > 0 ? Color(red: 1, green: 0.54, blue: 0.56) : .white)
       }
     }
   }
@@ -489,7 +502,11 @@ private struct TitleScreen: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14 * u) {
       Text("POWERSTAGE").type(118, .heavyItalic)
-      BigButton(hud: hud, item: .career, title: "Career", isMain: true)
+      HStack(spacing: 16 * u) {
+        BigButton(hud: hud, item: .career, title: "Career", isMain: true)
+        BigButton(hud: hud, item: .daily, title: "Stage of the day")
+        BigButton(hud: hud, item: .driver, title: "Trophies")
+      }
       Text("Or drive one stage for a best time.").type(26, .demiBold)
       HStack(spacing: 10 * u) {
         ForEach(hud.cards, id: \.id) { card in
@@ -548,7 +565,7 @@ private struct PausedScreen: View {
       BigButton(hud: hud, item: .restart, title: hud.isCareerStage ? "Restart stage, 20 s penalty" : "Restart stage", isWide: true)
       BigButton(hud: hud, item: .leave, title: "Leave stage", isWide: true)
       HStack(spacing: 14 * u) {
-        if !hud.isCareerStage { SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off") }
+        SettingButton(hud: hud, item: .ghost, name: "Ghost car", value: hud.hasGhost ? "On" : "Off")
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
       .padding(.vertical, 6 * u)
@@ -574,12 +591,17 @@ private struct FinishScreen: View {
         if let medal = finish.medal { MedalIcon(medal: medal, size: 64) }
       }
       Text(finish.best.map { finish.seconds < $0 ? "New best time" : "Best time \(formatTime($0))" } ?? "New best time").type(26, .demiBold)
+      if let daily = finish.daily {
+        Text("\(daily.streak) \(daily.streak == 1 ? "day" : "days") in a row\(daily.money > 0 ? ", \(formatMoney(daily.money))" : "")").type(26, .demiBold)
+      }
+      NewsList(news: finish.news)
+      NextTrophy(hud: hud)
       HStack(spacing: 16 * u) {
         BigButton(hud: hud, item: .restart, title: "Run again", isMain: true)
         BigButton(hud: hud, item: .replay, title: "Replay")
-        BigButton(hud: hud, item: .leave, title: "Change stage")
+        BigButton(hud: hud, item: .leave, title: hud.isDailyStage ? "Back" : "Change stage")
       }
-      Legend(rows: [[("A", "Select"), ("B", "Change stage")]])
+      Legend(rows: [[("A", "Select"), ("B", hud.isDailyStage ? "Back" : "Change stage")]])
     }
     .padding(.vertical, 26 * u)
     .padding(.horizontal, 32 * u)

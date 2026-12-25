@@ -118,6 +118,8 @@ public struct RoadPlan {
   let relief: Relief
   var woodland = 0.0
   var mapped: MappedRoad?
+  /// Another place in the noise, for other hills along the road, and how much of the short ones there is.
+  var hills = (from: 0.0, short: 1.0)
 }
 
 public struct Bend {
@@ -148,6 +150,10 @@ public struct Rail {
 
 private let CHICANE = (degrees: 40.0, radius: 18.0, gap: 2.0)
 private let LIP_ROUNDING = [-1.2, -0.6, 0, 0.6, 1.2]
+
+func climbAt(_ arc: Double, _ hills: (from: Double, short: Double)) -> Double {
+  15 * noise(arc / 270, hills.from + 21.5) + hills.short * 4 * noise(arc / 95, hills.from + 29.5) + hills.short * 1.5 * noise(arc / 41, hills.from + 37.5)
+}
 
 private func liftAt(_ arc: Double, _ jumps: [Jump]) -> Double {
   guard let jump = jumps.first(where: { arc > $0.lip - $0.ramp - 5 && arc < $0.lip + $0.landing + 50 }) else { return 0 }
@@ -462,8 +468,7 @@ public final class Road {
     last = table.x.count - 2
     let elevations = table.arc.map { arc in
       if let survey = mapped?.survey { return smoothly(survey.heights, (arc - surveyStart) / survey.heightStep) + liftAt(arc, jumps) }
-      let climbs = 15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)
-      return relief.climb * climbs + liftAt(arc, jumps)
+      return relief.climb * climbAt(arc, plan.hills) + liftAt(arc, jumps)
     }
     (self.halfWidths, self.elevations) = (halfWidths, elevations)
     guard let mountain else {

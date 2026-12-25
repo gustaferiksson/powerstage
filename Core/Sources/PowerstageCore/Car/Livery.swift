@@ -62,6 +62,18 @@ struct LiverySheet {
   }
 }
 
+/// The colours of everything that every livery of a car has: rims, loose trim, badges and the strip on the windscreen.
+struct LiveryLook {
+  let rim: Int
+  var trim = 0x17181b
+  let body: String
+  let line: String
+  let ink: String
+  let banner: (ground: String, ink: String)
+  var title = "POWERSTAGE"
+  var metalness: Float = 0
+}
+
 func circle(_ centre: SIMD2<Double>, _ radius: Double) -> Outline {
   (0..<64).map { centre + SIMD2(cos(Double($0) / 10.186), sin(Double($0) / 10.186)) * radius }
 }
@@ -82,6 +94,35 @@ struct LiveryBrush {
   let canvas: Canvas
   let sheet: LiverySheet
   let view: LiveryView
+
+  /// Fills the view and keeps what `draw` paints from running over into the next one.
+  func paintAll(_ color: String, _ draw: () -> Void) {
+    let across = view == .left || view == .right ? (sheet.rear, sheet.front) : (-sheet.halfWidth, sheet.halfWidth)
+    let up = view == .top ? (sheet.rear, sheet.front) : (sheet.bottom, sheet.top)
+    let margin = GAP / 2 / sheet.scale
+    paintInside(box(across.0 - margin, up.0 - margin, across.1 + margin, up.1 + margin)) {
+      fill(color, box(-3, -3, 3, 3))
+      draw()
+    }
+  }
+
+  func paintInside(_ outline: Outline, _ draw: () -> Void) {
+    canvas.save()
+    trace(outline)
+    canvas.clip()
+    draw()
+    canvas.restore()
+  }
+
+  /// The start number on a door: a panel with a band along its top.
+  func paintNumber(_ number: String, _ panel: Outline, ground: String = "#f4f4f4", ink: String = "#101114", band: String, bandInk: String = "#fff") {
+    let (from, to) = (panel[0], panel[2])
+    let (middle, height, width) = ((from.x + to.x) / 2, to.y - from.y, to.x - from.x)
+    fill(ground, panel)
+    fill(band, box(from.x, to.y - height * 0.18, to.x, to.y))
+    write("POWERSTAGE", at: [middle, to.y - height * 0.09], size: min(height * 0.145, width * 0.13), color: bandInk, font: .helveticaBold)
+    write(number, at: [middle, from.y + height * 0.4], size: min(height * 0.78, width * 0.72), color: ink, font: .helveticaBold)
+  }
 
   private func toPixel(_ point: SIMD2<Double>) -> SIMD2<Double> {
     switch view {

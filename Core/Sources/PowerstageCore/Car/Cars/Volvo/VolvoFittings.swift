@@ -57,7 +57,7 @@ private func buildIronMark(_ middle: Vector3) -> Geometry {
   return mergeGeometries([ring] + arrow)
 }
 
-func createVolvoFittings() -> [Mesh] {
+func createVolvoFittings(trim: Int) -> [Mesh] {
   let plastic = StandardMaterial {
     $0.color = Color(hex: 0x131417)
     $0.roughness = 0.62
@@ -69,8 +69,8 @@ func createVolvoFittings() -> [Mesh] {
     $0.metalness = 0.75
     $0.isDoubleSided = true
   }
-  let yellow = StandardMaterial {
-    $0.color = Color(hex: 0xf2b90c)
+  let painted = StandardMaterial {
+    $0.color = Color(hex: trim)
     $0.roughness = 0.6
     $0.isDoubleSided = true
   }
@@ -81,18 +81,18 @@ func createVolvoFittings() -> [Mesh] {
   return [
     Mesh(mergeGeometries(buildBlack() + [createBox(0.05, 0.058, 0.004).translate(0, grille.y, grille.z + 0.028)]), plastic),
     Mesh(mergeGeometries([buildGrilleBar(), buildIronMark(Vector3(0, grille.y, grille.z + 0.031)), exhaust] + glasses), chrome),
-    Mesh(flaps, yellow),
+    Mesh(flaps, painted),
   ]
 }
 
-func createVolvoInside(eye: Vector3) -> [Mesh] {
+func createVolvoInside(eye: Vector3, cage color: Int) -> [Mesh] {
   let cabin = StandardMaterial {
     $0.color = Color(hex: 0x0d0e10)
     $0.roughness = 0.9
     $0.isDoubleSided = true
   }
   let cage = StandardMaterial {
-    $0.color = Color(hex: 0x1d5fae)
+    $0.color = Color(hex: color)
     $0.roughness = 0.5
   }
   let shelf = createBox(1.42, 0.02, 0.62).translate(0, 0.9, -1.33)

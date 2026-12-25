@@ -4,7 +4,7 @@ private let RATE = 12.0
 private let STEPS_PER_UNIT = 250.0
 private let FIELDS: [WritableKeyPath<CarPose, Double>] = [\.x, \.y, \.z, \.yaw, \.pitch, \.roll, \.steerAngle]
 
-public struct CarPose: Equatable {
+public struct CarPose: Equatable, Sendable {
   public var x = 0.0, y = 0.0, z = 0.0, yaw = 0.0, pitch = 0.0, roll = 0.0, steerAngle = 0.0
 
   init() {}
@@ -76,8 +76,10 @@ public struct Ghost {
   private let trail: [CarPose]
   private let arcs: [Double]
   private let rolled: [Double]
+  /// Seconds for every second of the trail.
+  private let pace: Double
 
-  init(_ trail: [CarPose], _ road: Road) {
+  init(_ trail: [CarPose], _ road: Road, pace: Double = 1) {
     var arcs: [Double] = []
     var rolled: [Double] = []
     for (index, pose) in trail.enumerated() {
@@ -85,10 +87,11 @@ public struct Ghost {
       arcs.append(max(arcs.last ?? -.infinity, road.locate(pose.x, pose.z).row.arc))
       rolled.append((rolled.last ?? 0) + hypot(pose.x - before.x, pose.z - before.z))
     }
-    (self.trail, self.arcs, self.rolled) = (trail, arcs, rolled)
+    (self.trail, self.arcs, self.rolled, self.pace) = (trail, arcs, rolled, pace)
   }
 
-  public func poseAt(_ time: Double) -> GhostPose? {
+  public func poseAt(_ seconds: Double) -> GhostPose? {
+    let time = seconds / pace
     let index = Int(floor(time * RATE))
     if index + 1 >= trail.count { return nil }
     let share = time * RATE - Double(index)
@@ -96,8 +99,8 @@ public struct Ghost {
   }
 
   public func timeAtArc(_ arc: Double) -> Double {
-    guard let index = arcs.firstIndex(where: { $0 >= arc }) else { return Double(arcs.count - 1) / RATE }
+    guard let index = arcs.firstIndex(where: { $0 >= arc }) else { return Double(arcs.count - 1) / RATE * pace }
     if index == 0 { return 0 }
-    return (Double(index - 1) + (arc - arcs[index - 1]) / (arcs[index] - arcs[index - 1])) / RATE
+    return (Double(index - 1) + (arc - arcs[index - 1]) / (arcs[index] - arcs[index - 1])) / RATE * pace
   }
 }

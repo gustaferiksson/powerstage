@@ -22,6 +22,13 @@ let DELTA_BADGES = [
   (art: SIMD2(0.36, 0.83), size: SIMD2(0.56, 0.075)),
 ]
 
+let DELTA_LOOKS = [
+  LiveryLook(rim: 0xe3e4e5, trim: 0xb80f1a, body: WHITE, line: BLUE, ink: "#fff", banner: (BLUE, "#fff")),
+  LiveryLook(rim: 0xeceeee, trim: 0xf07818, body: "#087a43", line: "#f3f4f2", ink: "#f3f4f2", banner: ("#f3f4f2", "#087a43")),
+  LiveryLook(rim: 0xe6e7ea, trim: 0xf0357f, body: "#3a1880", line: "#19c9c4", ink: "#19c9c4", banner: ("#19c9c4", "#3a1880")),
+  LiveryLook(rim: 0x1a1b1e, trim: 0xb80f1a, body: "#c8922c", line: "#c8922c", ink: "#c8922c", banner: (BLACK, "#c8922c"), metalness: 0.45),
+]
+
 private extension LiveryBrush {
   func paintStripes() {
     for (offset, color, width) in [(0.0, BLUE, 0.12), (0.095, SKY, 0.046), (0.15, RED, 0.034)] {
@@ -36,10 +43,6 @@ private extension LiveryBrush {
     fill(WHITE, box(1.41, 0.05, 2.1, 0.578))
     fill(BLUE, box(-2, 0.05, 2.1, 0.33))
     fill(BLUE, box(-2, 0.05, -1.3, 0.475))
-    fill(BLACK, box(-0.9, 0.05, 0.9, 0.315))
-    fill(BLACK, box(1.4, 0.434, 2.1, 0.53))
-    fill(BLACK, box(-2, 0.488, -1.4, 0.6))
-    line("rgba(16,18,22,0.35)", [[0.79, 0.578], [-0.86, 0.578]], width: 0.004)
 
     fill("#f6f6f6", box(0.02, 0.6, 0.56, 0.875))
     fill(BLUE, box(0.02, 0.828, 0.56, 0.875))
@@ -47,6 +50,13 @@ private extension LiveryBrush {
     write("4", at: [0.29, 0.712], size: 0.21, color: BLACK, font: .helveticaBold)
     write("KORSVIK", at: [0.28, 0.42], size: 0.1, color: BLUE, font: .avenirCondensedHeavyItalic)
     write("OLIO VERDANI", at: [-0.565, 0.42], size: 0.062, color: RED, font: .helveticaBoldItalic)
+  }
+
+  func paintFlankDetails() {
+    fill(BLACK, box(-0.9, 0.05, 0.9, 0.315))
+    fill(BLACK, box(1.4, 0.434, 2.1, 0.53))
+    fill(BLACK, box(-2, 0.488, -1.4, 0.6))
+    line("rgba(16,18,22,0.35)", [[0.79, 0.578], [-0.86, 0.578]], width: 0.004)
     write("TRELLBY", at: [1.725, 0.482], size: 0.045, color: "#fff", font: .helveticaBold)
     write("TRELLBY", at: [-1.69, 0.544], size: 0.045, color: "#fff", font: .helveticaBold)
 
@@ -80,10 +90,6 @@ private extension LiveryBrush {
     for (offset, color, width) in [(0.0, BLUE, 0.15), (0.12, SKY, 0.055), (0.185, RED, 0.04)] {
       line(color, [[-0.9, 0.72 - offset], [0, 1.68 - offset], [0.9, 0.72 - offset]], width: width)
     }
-    for x in [-0.61, 0.61] { line(SEAM, [[x, 0.86], [x * 1.11, 1.8]], width: 0.005) }
-    for z in stride(from: 1.42, to: 1.56, by: 0.021) { line("rgba(14,16,20,0.9)", [[-0.31, z], [0.31, z]], width: 0.008) }
-    for z in stride(from: 0.915, to: 0.99, by: 0.021) { line("rgba(14,16,20,0.9)", [[-0.36, z], [0.36, z]], width: 0.008) }
-    fill(BLACK, box(-0.75, 0.7, 0.75, 0.872))
     fill(BLUE, box(-0.9, -0.1, 0.9, 0.35))
     fill(SKY, box(-0.9, -0.16, 0.9, -0.115))
     fill(RED, box(-0.9, -0.21, 0.9, -0.175))
@@ -95,19 +101,29 @@ private extension LiveryBrush {
     write("KORSVIK", at: [0, -1.27], size: 0.12, color: "#fff", font: .avenirCondensedHeavyItalic, angle: .pi)
   }
 
+  func paintTopDetails() {
+    for x in [-0.61, 0.61] { line(SEAM, [[x, 0.86], [x * 1.11, 1.8]], width: 0.005) }
+    for z in stride(from: 1.42, to: 1.56, by: 0.021) { line("rgba(14,16,20,0.9)", [[-0.31, z], [0.31, z]], width: 0.008) }
+    for z in stride(from: 0.915, to: 0.99, by: 0.021) { line("rgba(14,16,20,0.9)", [[-0.36, z], [0.36, z]], width: 0.008) }
+    fill(BLACK, box(-0.75, 0.7, 0.75, 0.872))
+  }
+
   func paintFront() {
     fill(WHITE, box(-0.9, 0.05, 0.9, 1.5))
     fill(BLUE, box(-0.9, 0.05, 0.9, 0.3))
+  }
+
+  func paintFrontDetails(_ look: LiveryLook) {
     fill("#25272b", box(-0.9, 0.434, 0.9, 0.53))
     fill(BLACK, box(-0.735, 0.565, 0.735, 0.763))
     cut(box(-0.725, 0.585, 0.725, 0.757))
     for x in stride(from: -0.345, to: 0.4, by: 0.138) { cut(box(x - 0.058, 0.445, x + 0.058, 0.52)) }
     for y in [0.32, 0.346, 0.372] { cut(box(-0.38, y, 0.38, y + 0.017)) }
-    write("KORSVIK", at: [0, 0.548], size: 0.026, color: BLUE, font: .helveticaBold)
+    write("KORSVIK", at: [0, 0.548], size: 0.026, color: look.line, font: .helveticaBold)
     fill(BLACK, grow(WINDSCREEN, 0.022))
     cut(WINDSCREEN)
-    fill(BLUE, [[-0.582, 1.225], [0.582, 1.225], [0.56, 1.292], [-0.56, 1.292]])
-    write("POWERSTAGE", at: [0, 1.257], size: 0.06, color: "#fff", font: .helveticaBold)
+    fill(look.banner.ground, [[-0.582, 1.225], [0.582, 1.225], [0.56, 1.292], [-0.56, 1.292]])
+    write("POWERSTAGE", at: [0, 1.257], size: 0.06, color: look.banner.ink, font: .helveticaBold)
     paintBadges()
   }
 
@@ -135,6 +151,9 @@ private extension LiveryBrush {
   func paintRear() {
     fill(WHITE, box(-0.9, 0.05, 0.9, 1.5))
     fill(BLUE, box(-0.9, 0.05, 0.9, 0.475))
+  }
+
+  func paintRearDetails(_ look: LiveryLook) {
     fill(BLACK, box(-0.9, 0.488, 0.9, 0.6))
     fill(BLACK, box(-0.605, 0.645, 0.605, 0.735))
     fill("#0b0c0e", box(-0.31, 0.72, 0.31, 0.875))
@@ -145,17 +164,27 @@ private extension LiveryBrush {
     line(SEAM, [[-0.7, 0.945], [0.7, 0.945]], width: 0.005)
     fill(BLACK, grow(HATCH_WINDOW, 0.022))
     cut(HATCH_WINDOW)
-    write("OLIO VERDANI", at: [0, 0.41], size: 0.055, color: "#fff")
+    write("OLIO VERDANI", at: [0, 0.41], size: 0.055, color: look.ink)
   }
 }
 
-func paintDeltaLivery() -> Texture {
-  DELTA_SHEET.paint { brush in
+func paintDeltaLivery(_ livery: Int) -> Texture {
+  let look = DELTA_LOOKS[livery]
+  return DELTA_SHEET.paint { brush in
+    brush.paintDeltaDesign(livery)
     switch brush.view {
-    case .left, .right: brush.paintFlank()
-    case .front: brush.paintFront()
-    case .rear: brush.paintRear()
-    case .top: brush.paintTop()
+    case .left, .right:
+      if livery == 0 { brush.paintFlank() }
+      brush.paintFlankDetails()
+    case .front:
+      if livery == 0 { brush.paintFront() }
+      brush.paintFrontDetails(look)
+    case .rear:
+      if livery == 0 { brush.paintRear() }
+      brush.paintRearDetails(look)
+    case .top:
+      if livery == 0 { brush.paintTop() }
+      brush.paintTopDetails()
     }
   }
 }

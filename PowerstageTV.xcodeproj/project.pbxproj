@@ -14,12 +14,15 @@
 		3155EF356416F9B7A7ECAECA /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
 		43C0F97C1D73BF6A9F4DC56F /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
 		4A8CA1F70E237CBD3C5E9C97 /* PowerstageCore in Frameworks */ = {isa = PBXBuildFile; productRef = 343BE319856DC5EE2E8DE95C /* PowerstageCore */; };
+		50E8FA44F2D1C4191FA24A12 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 1EA866FE579F477B56804414 /* AppIcon.icon */; };
 		55769D7C23D5409B1EAC1D74 /* Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5202E6732A8281B682E4AEE /* Gamepad.swift */; };
+		73A9BC3B9CD02AC68F9444CE /* TV.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7D014F2A52D711EBAEA980B4 /* TV.xcassets */; };
 		7587BDFD5E4AEA6F629592A7 /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
 		79B99C08DBFEE31B92894B30 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
 		7EA81DEEC2815FF1A95ABD5F /* PowerstageGame in Frameworks */ = {isa = PBXBuildFile; productRef = 75FF02247E4C92470E34C16A /* PowerstageGame */; };
 		911052F38133A08DECA88C91 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE3A342EC1E46A7461E049C4 /* Main.swift */; };
 		93266C39845C756AA6DEC1CF /* FrameStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C02391615CA1970E07EBF9C /* FrameStats.swift */; };
+		934B012FCB3F5C5E119202DD /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 1EA866FE579F477B56804414 /* AppIcon.icon */; };
 		A50DB74EF523A04146350A02 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
 		ADD33E9116B8BF1CD098E58C /* ResolutionScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */; };
 		B29C0821BB6101503D2AE4F1 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DAC45E411A0DBE164443862 /* GameViewController.swift */; };
@@ -31,12 +34,14 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1EA866FE579F477B56804414 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		2080FD1CA91D4501959FA5A7 /* PowerstageMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PowerstageMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		24364B21ECC45434BF08E79A /* Powerstage.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Powerstage.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		380BEE42D0E26EB743B33DC7 /* ResolutionScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolutionScale.swift; sourceTree = "<group>"; };
 		3DAC45E411A0DBE164443862 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		6D6A7F66BA177477BFD1C499 /* Render */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Render; path = Render; sourceTree = SOURCE_ROOT; };
 		7C02391615CA1970E07EBF9C /* FrameStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameStats.swift; sourceTree = "<group>"; };
+		7D014F2A52D711EBAEA980B4 /* TV.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = TV.xcassets; sourceTree = "<group>"; };
 		CE3A342EC1E46A7461E049C4 /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
 		D88760F758704C237F736A16 /* PowerstagePad.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PowerstagePad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F18666F8F6C009B7EBA02646 /* Core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Core; path = Core; sourceTree = SOURCE_ROOT; };
@@ -86,6 +91,16 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		48941BC1066237B235137A79 /* Icon */ = {
+			isa = PBXGroup;
+			children = (
+				1EA866FE579F477B56804414 /* AppIcon.icon */,
+				7D014F2A52D711EBAEA980B4 /* TV.xcassets */,
+			);
+			name = Icon;
+			path = App/Icon;
+			sourceTree = "<group>";
+		};
 		6A18ED257E5D426735CFCEBD /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -100,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				431D14EDCC4BB382B3E84BAF /* App */,
+				48941BC1066237B235137A79 /* Icon */,
 				A9F16AD4275305C2A095A91B /* Packages */,
 				6A18ED257E5D426735CFCEBD /* Products */,
 			);
@@ -122,6 +138,7 @@
 			buildConfigurationList = D0E38EAF5C41528B036AF642 /* Build configuration list for PBXNativeTarget "PowerstagePad" */;
 			buildPhases = (
 				28EA955716AC84BD9EAF8853 /* Sources */,
+				CB28B0199BCB64B990569C6D /* Resources */,
 				26066EA21A922165B21432BE /* Frameworks */,
 			);
 			buildRules = (
@@ -142,6 +159,7 @@
 			buildConfigurationList = 555EAF5F4E143AB75F0F2F33 /* Build configuration list for PBXNativeTarget "PowerstageMac" */;
 			buildPhases = (
 				4592D03CD12C40C1990FC0C6 /* Sources */,
+				AF994217D03CB89ECA3D4DB8 /* Resources */,
 				B978D354B88736F6C6CFD3D0 /* Frameworks */,
 			);
 			buildRules = (
@@ -162,6 +180,7 @@
 			buildConfigurationList = 00CE92ED2305E4777CB262A3 /* Build configuration list for PBXNativeTarget "Powerstage" */;
 			buildPhases = (
 				C336F69873AECE74E72E9A4B /* Sources */,
+				92DC64623E10AEB8FCEAD01C /* Resources */,
 				BA84C03C411288FFCD1B5CB4 /* Frameworks */,
 			);
 			buildRules = (
@@ -225,6 +244,33 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		92DC64623E10AEB8FCEAD01C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73A9BC3B9CD02AC68F9444CE /* TV.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF994217D03CB89ECA3D4DB8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				934B012FCB3F5C5E119202DD /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB28B0199BCB64B990569C6D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50E8FA44F2D1C4191FA24A12 /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		28EA955716AC84BD9EAF8853 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -287,7 +333,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -353,7 +399,7 @@
 		56A1ACF385DE2E96E388EB1C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -388,7 +434,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -479,7 +525,7 @@
 		BFB4908FA40615D7272B1840 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

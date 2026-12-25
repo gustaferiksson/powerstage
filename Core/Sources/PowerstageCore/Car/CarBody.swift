@@ -41,10 +41,11 @@ struct CarBody {
   let cabin: Cabin
 }
 
-func createPaint(_ livery: Texture) -> StandardMaterial {
+func createPaint(_ livery: Texture, metalness: Float = 0) -> StandardMaterial {
   StandardMaterial {
     $0.map = livery
     $0.roughness = 0.42
+    $0.metalness = metalness
     $0.clearcoat = 0.6
     $0.clearcoatRoughness = 0.1
     $0.alphaTest = 0.5

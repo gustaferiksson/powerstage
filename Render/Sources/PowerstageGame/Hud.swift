@@ -5,9 +5,10 @@ import PowerstageCore
 public enum MenuItem: Hashable {
   case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
   case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
+  case daily, driveDaily, driver, deal(Int), livery(Int), title
 }
 
-enum MenuScreen { case title, career, garage, report }
+enum MenuScreen { case title, career, garage, report, deals, daily, driver }
 
 struct StageCard: Equatable {
   let id: StageId
@@ -34,6 +35,17 @@ struct Finish {
   let seconds: Double
   let best: Double?
   let medal: Medal?
+  var daily: DailyReport?
+  var news: [News] = []
+}
+
+/// The stage of the day. The times come when the road is measured.
+struct DailyCard {
+  let day: Int
+  let course: Course
+  let car: CarId
+  var kilometres: Double?
+  var times: [Medal: Double] = [:]
 }
 
 struct Delta: Equatable {
@@ -77,7 +89,13 @@ public final class Hud {
   private(set) var armed: MenuItem?
   /// The part whose levels are open for choice in the garage.
   private(set) var openPart: Component?
+  /// True while the liveries of the selected car are open for choice in the garage.
+  private(set) var isPainting = false
+  var daily: DailyCard?
   var isCareerStage = false
+  var isDailyStage = false
+  /// Whose ghost it is.
+  var gapName = "Ghost"
   var freeCar = CarId.yaris
   var rpmLimit = 8400.0
   var progress = 0.0
@@ -94,6 +112,7 @@ public final class Hud {
   private(set) var distance = "0.00"
   private(set) var time = "0:00.0"
   private(set) var gapTenths: Int?
+  private(set) var place: Int?
   private(set) var isOffRoad = false
   private(set) var notes: [PaceNote] = []
   private(set) var metres: [Int] = []
@@ -134,13 +153,17 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
+      case .title: [[.career, .daily, .driver], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
       case .career: careerMenu
+      case .deals: [(career?.offers.indices).map { $0.map(MenuItem.deal) } ?? []]
+      case .daily: [[.driveDaily]]
+      case .driver: [[.title]]
+      case .garage where isPainting: [(0..<LIVERIES).map(MenuItem.livery)]
       case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
       case .report: [[.carryOn]]
       }
-    case .paused: isCareerStage ? [[.resume], [.restart], [.leave], [.sound]] : [[.resume], [.restart], [.leave], [.ghost, .sound]]
+    case .paused: [[.resume], [.restart], [.leave], [.ghost, .sound]]
     case .finished: screen == .report ? [[.carryOn, .replay]] : [[.restart, .replay, .leave]]
     case .loading, .driving, .replay: []
     }
@@ -168,14 +191,23 @@ public final class Hud {
 
   func open(_ next: MenuScreen) {
     screen = next
-    (armed, openPart) = (nil, nil)
+    (armed, openPart, isPainting) = (nil, nil, false)
     setMode(.title)
   }
 
   func open(_ part: Component, at level: Int) { (openPart, selection) = (part, .level(part, level)) }
 
-  /// False when no part is open.
+  func openLiveries() {
+    guard let car = career?.selected else { return }
+    (isPainting, selection) = (true, .livery(car.livery))
+  }
+
+  /// False when neither a part nor the liveries are open.
   func closePart() -> Bool {
+    if isPainting, let car = career?.selected.setup.car {
+      (isPainting, selection) = (false, .car(car))
+      return true
+    }
     guard let part = openPart else { return false }
     (openPart, selection) = (nil, .component(part))
     return true
@@ -245,10 +277,11 @@ public final class Hud {
     }
   }
 
-  func show(state: VehicleState, controls: Controls, distance: Double, time: Double, gap: Double?, notes: [ShownNote], halfWidth: Double) {
+  func show(state: VehicleState, controls: Controls, distance: Double, time: Double, gap: Double?, place: Int?, notes: [ShownNote], halfWidth: Double) {
     write(\.distance, String(format: "%.2f", distance / 1000))
     write(\.time, formatTime(time))
     write(\.gapTenths, gap.map { Int(($0 * 10).rounded()) })
+    write(\.place, place)
     write(\.isOffRoad, abs(state.offset) > halfWidth)
     if self.notes.map(\.id) != notes.map(\.note.id) { self.notes = notes.map(\.note) }
     write(\.metres, notes.map { max(0, Int(($0.metres / 10).rounded()) * 10) })
