@@ -76,6 +76,7 @@ public struct HudView: View {
           case .deals: DealsScreen(hud: hud)
           case .daily: DailyScreen(hud: hud)
           case .driver: DriverScreen(hud: hud)
+          case .seasons: SeasonsScreen(hud: hud)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
