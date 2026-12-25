@@ -418,6 +418,7 @@ final class SceneGoldenTests: XCTestCase {
       for (name, view) in [("chase", CameraView.chase), ("far", .far), ("bonnet", .bonnet), ("driver", .driver), ("trackside", .trackside), ("orbit", .orbit)] {
         let vehicle = Vehicle(road: road, stage: id.definition)
         let chase = ChaseCamera(road)
+        chase.feel = .browser
         chase.camera.aspect = 16.0 / 9
         let list = table((wanted["cameras"] as! Json)[name])
         for frame in 0..<600 {

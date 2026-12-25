@@ -2,11 +2,22 @@ import Foundation
 
 public enum CameraView: CaseIterable { case chase, far, bonnet, driver, trackside, orbit, replay }
 
+/// The angle of view of every camera, standing still and what the speed adds to it.
+struct SpeedFeel {
+  let chase, bonnet, driver: (still: Double, added: Double)
+  let height: Double
+  let rattle: Double
+
+  static let calm = SpeedFeel(chase: (52, 8), bonnet: (57, 5), driver: (53, 2), height: 2.1, rattle: 0.004)
+  static let browser = SpeedFeel(chase: (52, 20), bonnet: (62, 14), driver: (56, 5), height: 1.95, rattle: 0.007)
+}
+
 public final class ChaseCamera {
   public let camera: PerspectiveCamera
   /// The driver's eye and the bonnet camera [height, distance ahead] of the car in use, measured from the road.
   public var eye = Vector3(DRIVER_X, 1.165, -0.09)
   public var bonnet = SIMD2(1.2, 0.98)
+  var feel = SpeedFeel.calm
   private let road: Road
   private var head = DriverHead()
   private var director = ReplayCamera()
@@ -41,16 +52,16 @@ public final class ChaseCamera {
     isFirst = false
 
     let car = Vector3(state.x, state.y, state.z) - origin
-    let rattle = min(1, speed / 45) * 0.007 + shake * 0.14
+    let rattle = min(1, speed / 45) * feel.rattle + shake * 0.14
     let jitterX = sin(clock * 47) * rattle
     let jitterY = sin(clock * 61 + 1) * rattle
 
-    camera.fov = 52 + min(1, speed / 50) * 20
+    camera.fov = feel.chase.still + min(1, speed / 50) * feel.chase.added
     camera.up = Vector3(0, 1, 0)
 
     switch view {
     case .chase, .far:
-      let (distance, height, aim) = view == .chase ? (6.0, 1.95, 0.95) : (8.2, 2.9, 1.0)
+      let (distance, height, aim) = view == .chase ? (6.0, feel.height, 0.95) : (8.2, 2.9, 1.0)
       let reach = distance - min(0.5, speed * 0.012)
       camera.position = Vector3(car.x - sin(heading) * reach, elevation - origin.y + height, car.z - cos(heading) * reach)
       keepAboveGround(0.5, origin)
@@ -64,14 +75,14 @@ public final class ChaseCamera {
       camera.up = Vector3(-state.roll * cosine, 1, state.roll * sine)
       camera.position = Vector3(car.x + sine * forward + jitterX, car.y + bonnet.x - state.pitch * forward + jitterY, car.z + cosine * forward)
       camera.lookAt(car.x + sine * 12, car.y + bonnet.x - 0.25 - state.pitch * 12, car.z + cosine * 12)
-      camera.fov = 62 + min(1, speed / 50) * 14
+      camera.fov = feel.bonnet.still + min(1, speed / 50) * feel.bonnet.added
 
     case .driver:
       let gaze = head.update(state: state, delta: delta, drift: drift, seat: eye, position: car)
       camera.up = gaze.up
       camera.position = gaze.eye
       camera.lookAt(gaze.target.x, gaze.target.y, gaze.target.z)
-      camera.fov = 56 + min(1, speed / 50) * 5
+      camera.fov = feel.driver.still + min(1, speed / 50) * feel.driver.added
 
     case .trackside:
       let arc = road.locate(state.x, state.z).row.arc

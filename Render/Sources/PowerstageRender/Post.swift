@@ -143,7 +143,7 @@ final class Post {
     guard let targets else { return }
     time = (time + options.delta * 61).truncatingRemainder(dividingBy: 100)
     var film = Film(
-      exposure: options.exposure, speedBlur: min(0.07, max(0, options.speed - 14) * 0.0017), time: time,
+      exposure: options.exposure, speedBlur: min(0.035, max(0, options.speed - 14) * 0.0009), time: time,
       aspect: Float(output.width) / Float(output.height))
     draw(filmPipeline, sources: [targets.resolved] + targets.levels.map(\.down), into: output, commands: commands) {
       $0.setFragmentBytes(&film, length: MemoryLayout<Film>.stride, index: 0)
