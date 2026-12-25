@@ -25,6 +25,10 @@ public struct Assists: Sendable {
   var brakeLoose = 1.0
   /// How fast countersteering stops the rotation.
   var catching = 0.0
+  /// The share of a slide that the front wheels follow by themselves.
+  var counter = 0.72
+  /// How firmly a spin is held back beyond the drift angle.
+  var spinGuard = 1.0
 }
 
 /// How the tyres share their grip between driving, braking and cornering.
@@ -98,6 +102,16 @@ public struct CarSpec: Sendable {
   var holdsWithThrottle = false
   var corneringGrip = (front: 0.14, rear: 0.12)
   public var grip = 1.0
+  /// False drives as in the browser, which the golden tests lock.
+  var isRealistic = false
+  /// The grip of the rear tyres in shares of that of the front. Below 1 the tail comes round more easily.
+  var rearGrip = 1.0
+  /// The load in newtons that the tyres are made for. A lighter car than that grips better for its weight.
+  var restLoad = 0.0
+  /// The share of the front grip that the brakes can use.
+  var brakeUse: Double { min(1, 0.7 + 0.5 * brakingBite) }
+  /// The share of the grip that good tyres lose in a slide, beyond what the surface takes.
+  var tyreEdge = 0.0
   var pavedGrip = 1.0
   var looseGrip = 1.0
   /// The share of the front grip that is lost off the throttle.

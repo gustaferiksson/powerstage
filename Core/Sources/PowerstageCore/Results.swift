@@ -20,8 +20,8 @@ public final class Results {
       guard let mark = name.range(of: "-day"), let day = Int(name[mark.upperBound...].prefix { $0.isNumber }) else { return false }
       return day < today - DAYS_KEPT
     }
-    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("powerstage.v4.best.") && isOld(key) { defaults.removeObject(forKey: key) }
-    for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where file.hasPrefix("powerstage-v4-ghost-") && isOld(file) {
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("powerstage.v5.best.") && isOld(key) { defaults.removeObject(forKey: key) }
+    for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where file.hasPrefix("powerstage-v5-ghost-") && isOld(file) {
       try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
     }
     for stage in StageId.allCases {
@@ -45,7 +45,7 @@ public final class Results {
   public func save(_ course: Course, _ car: CarId = .yaris, _ result: RaceResult) {
     let name = car == .yaris ? course.name : "\(course.name)-\(car.rawValue)"
     known[name] = result
-    defaults.set(([result.total] + result.splits).map { "\($0)" }.joined(separator: ","), forKey: "powerstage.v4.best.\(name)")
+    defaults.set(([result.total] + result.splits).map { "\($0)" }.joined(separator: ","), forKey: "powerstage.v5.best.\(name)")
     do {
       try encodeTrail(result.trail).write(to: trailFile(name), atomically: true, encoding: .utf8)
     } catch {
@@ -54,10 +54,10 @@ public final class Results {
     }
   }
 
-  private func trailFile(_ name: String) -> URL { folder.appendingPathComponent("powerstage-v4-ghost-\(name).txt") }
+  private func trailFile(_ name: String) -> URL { folder.appendingPathComponent("powerstage-v5-ghost-\(name).txt") }
 
   private func read(_ name: String) -> RaceResult? {
-    let stored = defaults.string(forKey: "powerstage.v4.best.\(name)") ?? ""
+    let stored = defaults.string(forKey: "powerstage.v5.best.\(name)") ?? ""
     let times = stored.split(separator: ",", omittingEmptySubsequences: false).map { Double($0) ?? .nan }
     guard let total = times.first, times.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
     let trail = (try? String(contentsOf: trailFile(name), encoding: .utf8)) ?? ""

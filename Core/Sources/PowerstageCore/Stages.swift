@@ -11,6 +11,18 @@ public struct Grip {
   let keepsTraction: Bool
 }
 
+/// How a surface holds a tyre, after telemetry of rally cars and tyre measurements.
+public struct Hold: Sendable {
+  let road: Double
+  let loose: Double
+  /// The slip angles with the most grip, in radians.
+  let peak: (front: Double, rear: Double)
+  /// The share of the grip that is left in a wide slide.
+  let sliding: Double
+  /// The share of the traction that spinning wheels lose.
+  let spinning: Double
+}
+
 public struct Steering {
   public let speed: Double
   public let rate: Double
@@ -66,7 +78,9 @@ public struct StageDefinition {
   public let name: String
   public let place: String
   public let road: RoadPlan
+  /// Of the browser version, which the golden tests lock.
   public let grip: Grip
+  public let hold: Hold
   public let steering: Steering
   public let handbrake: HandbrakeFeel
   public let sides: Sides
@@ -93,6 +107,7 @@ public struct StageDefinition {
       relief: Relief(climb: 1, bank: 0.72, cornerCut: 0.9, rolling: 1, hills: 60, dunes: 0, hillside: 0)
     ),
     grip: Grip(road: 0.97, loose: 0.6, frontBite: 9, rearBite: 7.5, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    hold: Hold(road: 0.86, loose: 0.55, peak: (0.21, 0.19), sliding: 0.96, spinning: 0.3),
     steering: Steering(speed: 6, rate: 7, recovery: 1, lock: 1),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
     sides: Sides(hold: 2500, stopping: 1200, friction: 0.2, plough: 700, drag: 130, thud: 0.4),
@@ -124,6 +139,7 @@ public struct StageDefinition {
       relief: Relief(climb: 1.15, bank: 0.34, cornerCut: 0, rolling: 0.7, hills: 25, dunes: 17, hillside: 0)
     ),
     grip: Grip(road: 1.12, loose: 0.58, frontBite: 14.4, rearBite: 11, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    hold: Hold(road: 0.92, loose: 0.52, peak: (0.24, 0.215), sliding: 1, spinning: 0.32),
     steering: Steering(speed: 11, rate: 7, recovery: 1, lock: 1.3),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
     sides: Sides(hold: 2000, stopping: 900, friction: 0.15, plough: 550, drag: 110, thud: 0.3),
@@ -154,6 +170,7 @@ public struct StageDefinition {
       relief: Relief(climb: 0.85, bank: 0.1, cornerCut: 0, rolling: 0.7, hills: 35, dunes: 0, hillside: 26)
     ),
     grip: Grip(road: 1.5, loose: 0.7, frontBite: 14, rearBite: 20, rearGrip: 1.2, brakeSlide: 0.8, slide: 0.35, keepsTraction: true),
+    hold: Hold(road: 1.32, loose: 0.7, peak: (0.15, 0.135), sliding: 0.86, spinning: 0.28),
     steering: Steering(speed: 5, rate: 0.8, recovery: 3.5, lock: 0.8),
     handbrake: HandbrakeFeel(strength: 0.7, widest: 0.4),
     sides: Sides(hold: 300, stopping: 200, friction: 0.1, plough: 130, drag: 90, thud: 0.1),
@@ -185,6 +202,7 @@ public struct StageDefinition {
       )
     ),
     grip: snow.grip,
+    hold: snow.hold,
     steering: snow.steering,
     handbrake: snow.handbrake,
     sides: snow.sides,
@@ -212,6 +230,7 @@ public struct StageDefinition {
       )
     ),
     grip: Grip(road: 1.05, loose: 0.6, frontBite: 11.7, rearBite: 9.25, rearGrip: 1, brakeSlide: 0, slide: 1, keepsTraction: false),
+    hold: Hold(road: 1, loose: 0.62, peak: (0.2, 0.18), sliding: 0.94, spinning: 0.3),
     steering: Steering(speed: 8.5, rate: 7, recovery: 1, lock: 1.15),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
     sides: Sides(hold: 2200, stopping: 1000, friction: 0.17, plough: 600, drag: 115, thud: 0.3),
@@ -248,6 +267,7 @@ public struct StageDefinition {
       )
     ),
     grip: tarmac.grip,
+    hold: tarmac.hold,
     steering: tarmac.steering,
     handbrake: tarmac.handbrake,
     sides: tarmac.sides,
