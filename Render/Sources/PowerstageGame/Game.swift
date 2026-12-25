@@ -373,7 +373,7 @@ public final class Game {
   private func resetAll() {
     career.reset()
     results.reset()
-    settings.reset()
+    (settings.length, settings.isNight, settings.car, settings.hasGhost, settings.hasSound) = (.full, false, .yaris, true, true)
     audio?.setMuted(false)
     view = .chase
     openTitle()

@@ -347,7 +347,6 @@ public final class Career {
     return true
   }
 
-  /// Also for the player's other devices.
   public func reset() {
     let other = store?.data(forKey: KEY)
     let remote = other.flatMap(Save.read)

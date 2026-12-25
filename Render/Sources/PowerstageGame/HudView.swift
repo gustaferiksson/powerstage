@@ -551,7 +551,10 @@ private struct TitleScreen: View {
         SettingButton(hud: hud, item: .ghost, name: "Ghost", value: hud.hasGhost ? "On" : "Off")
         SettingButton(hud: hud, item: .sound, name: "Sound", value: hud.hasSound ? "On" : "Off")
       }
-      HStack {
+      HStack(spacing: 28 * u) {
+        MenuButton(hud: hud, item: .reset, color: .white.opacity(0.1)) {
+          Text("Reset everything").type(24, .demiBold).foregroundStyle(muted).padding(.vertical, 12 * u).padding(.horizontal, 16 * u)
+        }
         if hud.hasPad {
           Legend(rows: [
             [("LS", "Steer"), ("RT", "Throttle"), ("LT", "Brake"), ("A", "Handbrake")],
@@ -559,10 +562,6 @@ private struct TitleScreen: View {
           ])
         } else {
           Text("Connect a game controller to drive.").type(26, .demiBold).foregroundStyle(muted)
-        }
-        Spacer()
-        MenuButton(hud: hud, item: .reset, color: .white.opacity(0.1)) {
-          Text("Reset everything").type(24, .demiBold).foregroundStyle(muted).padding(.vertical, 12 * u).padding(.horizontal, 16 * u)
         }
       }
       Text("Yaris from a model by vecarz (sketchfab.com/heynic), CC BY 4.0. Map data © OpenStreetMap contributors, ODbL. Turini heights IGN").type(17).opacity(0.75)
