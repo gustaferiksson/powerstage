@@ -61,8 +61,8 @@ let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 if let best = options["best"] {
   let parts = try String(contentsOfFile: best, encoding: .utf8).split(separator: ";", maxSplits: 1).map(String.init)
-  defaults.set(parts[0], forKey: "powerstage.v4.best.\(id.rawValue)-full")
-  try parts[1].write(to: folder.appendingPathComponent("powerstage-v4-ghost-\(id.rawValue)-full.txt"), atomically: true, encoding: .utf8)
+  defaults.set(parts[0], forKey: "powerstage.v5.best.\(id.rawValue)-full")
+  try parts[1].write(to: folder.appendingPathComponent("powerstage-v5-ghost-\(id.rawValue)-full.txt"), atomically: true, encoding: .utf8)
 }
 
 guard let car = CarId(rawValue: options["car"] ?? "yaris") else { fatalError("No such car") }

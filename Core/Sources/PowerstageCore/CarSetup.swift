@@ -156,7 +156,7 @@ public struct CarSetup: Codable, Hashable, Sendable {
 
     spec.peakDrive *= gain(.pistons, 0.08)
     spec.power *= gain(.pistons, 0.06)
-    spec.engineBraking += 280 * level(.pistons)
+    spec.engineBraking += 100 * level(.pistons)
     spec.balance += 0.008 * level(.pistons)
     spec.mass += 6 * level(.pistons)
     spec.curve.high += 0.11 * level(.camshaft)
@@ -186,22 +186,25 @@ public struct CarSetup: Codable, Hashable, Sendable {
       spec.peakDrive *= gain(.gearbox, 0.06)
     }
     spec.shiftTime *= 1 - 0.25 * level(.clutch)
-    spec.shiftKick += 0.16 * level(.clutch)
+    spec.shiftKick += 0.08 * level(.clutch)
     spec.traction.lock += (1 - spec.traction.lock) * 0.28 * level(.differential)
-    spec.traction.bonus += 0.025 * level(.differential)
-    spec.entryPush += 0.02 * level(.differential)
+    spec.traction.bonus += 0.012 * level(.differential)
+    spec.entryPush += 0.006 * level(.differential)
+    spec.assists.spinGuard += 0.15 * level(.differential)
+    spec.assists.catching += 0.4 * level(.differential)
     if spec.drivetrain == .front { spec.traction.tug += 0.012 * level(.differential) }
 
     spec.damper += (max(spec.damper, 1.55 * (spec.mass / 4 * spec.spring).squareRoot()) - spec.damper) * level(.dampers) / 3
     spec.softLanding += 0.2 * level(.dampers)
+    spec.steeringRate *= gain(.dampers, 0.06)
     spec.pavedGrip += 0.025 * level(.dampers)
     spec.looseGrip -= 0.005 * level(.dampers)
     spec.brakeForce *= gain(.brakes, 0.13)
-    spec.brakingBite += 0.03 * level(.brakes)
-    spec.brakeSplit.front -= 0.01 * level(.brakes)
-    spec.brakeSplit.rear += 0.01 * level(.brakes)
+    spec.brakingBite += 0.08 * level(.brakes)
+    spec.brakeSplit.front -= 0.004 * level(.brakes)
+    spec.brakeSplit.rear += 0.004 * level(.brakes)
     spec.grip *= gain(.tyres, 0.045)
-    spec.slideEdge -= 0.045 * level(.tyres)
+    spec.tyreEdge += 0.02 * level(.tyres)
     let lightness = 1 - 0.04 * level(.weight)
     spec.mass *= lightness
     spec.yawInertia *= 1 - 0.06 * level(.weight)
@@ -226,13 +229,19 @@ extension CarId {
 
   var stock: CarSpec {
     var spec = CarSpec()
-    if self == .yaris { return spec }
+    spec.isRealistic = true
+    spec.pitching = 0.95
+    (spec.assists.handbrakeKick, spec.assists.driftPull, spec.assists.driftSteer, spec.assists.driftScrub) = (0.8, 0, 0.8, 0)
+    (spec.assists.counter, spec.assists.spinGuard, spec.assists.catching) = (0.5, 0.6, 1.5)
+    spec.restLoad = spec.mass * GRAVITY / 4
+    if self == .yaris {
+      (spec.traction, spec.holding, spec.holdsWithThrottle) = (Traction(spending: 0.5, most: 1, lock: 0.8), 8, true)
+      return spec
+    }
     spec.traction = Traction(spending: 0.5, most: 1, lock: 0.45)
     spec.biteFade = 0.5
     spec.holding = 8
     spec.holdsWithThrottle = true
-    spec.pitching = 0.75
-    spec.assists.brakeLoose = 0.4
     switch self {
     case .golf:
       spec.drivetrain = .front
@@ -244,9 +253,8 @@ extension CarId {
       (spec.brakeForce, spec.brakingBite) = (10500, 0.24)
       (spec.driveSplit, spec.brakeSplit) = ((0.5, 0), (0.31, 0.19))
       (spec.spring, spec.damper) = (36000, 3500)
-      spec.grip = 0.885
+      (spec.grip, spec.rearGrip) = (0.82, 0.94)
       spec.traction.spending = 0.8
-      (spec.assists.powerSlide, spec.assists.driftSteer, spec.assists.driftPull, spec.assists.brakeLoose) = (0, 1.4, 5, 0.8)
     case .volvo:
       spec.drivetrain = .rear
       spec.setSize(mass: 1400, wheelbase: 2.65, halfTrack: 0.72, balance: 0.07, wheelRadius: 0.315)
@@ -258,9 +266,9 @@ extension CarId {
       (spec.brakeForce, spec.brakingBite) = (13500, 0.26)
       (spec.driveSplit, spec.brakeSplit) = ((0, 0.5), (0.31, 0.19))
       (spec.spring, spec.damper) = (42000, 4100)
-      spec.grip = 0.91
+      (spec.grip, spec.rearGrip, spec.steeringRate) = (0.86, 1, 0.85)
+      (spec.assists.counter, spec.assists.catching) = (0.58, 2)
       spec.traction.spending = 0.65
-      (spec.assists.catching, spec.assists.driftAngle) = (2.5, 0.5)
     case .escort:
       spec.drivetrain = .rear
       spec.setSize(mass: 1080, wheelbase: 2.4, halfTrack: 0.7, balance: 0.04, wheelRadius: 0.305)
@@ -271,9 +279,8 @@ extension CarId {
       (spec.brakeForce, spec.brakingBite) = (11000, 0.27)
       (spec.driveSplit, spec.brakeSplit) = ((0, 0.5), (0.31, 0.19))
       (spec.spring, spec.damper) = (36000, 3700)
-      spec.grip = 0.91
+      (spec.grip, spec.rearGrip, spec.steeringRate) = (0.86, 0.97, 1.15)
       spec.traction.spending = 0.8
-      (spec.assists.catching, spec.assists.driftAngle, spec.assists.driftSteer) = (2, 0.55, 2.5)
     case .delta:
       spec.setSize(mass: 1270, wheelbase: 2.48, halfTrack: 0.725, balance: 0.14, wheelRadius: 0.31)
       (spec.power, spec.peakDrive, spec.engineBraking) = (175000, 8300, 1800)
@@ -282,10 +289,9 @@ extension CarId {
       spec.gearSpeeds = [14, 23, 32, 41, 52]
       (spec.shiftTime, spec.idleRpm, spec.maxRpm) = (0.17, 1800, 7600)
       (spec.brakeForce, spec.brakingBite) = (14000, 0.3)
-      (spec.driveSplit, spec.brakeSplit) = ((0.235, 0.265), (0.325, 0.175))
+      (spec.driveSplit, spec.brakeSplit) = ((0.29, 0.21), (0.325, 0.175))
       (spec.spring, spec.damper) = (42000, 4400)
-      spec.grip = 0.93
-      spec.assists.catching = 1
+      (spec.grip, spec.rearGrip, spec.steeringRate) = (0.87, 0.955, 1.1)
     case .impreza:
       spec.setSize(mass: 1300, wheelbase: 2.52, halfTrack: 0.735, balance: 0.12, wheelRadius: 0.32)
       (spec.power, spec.peakDrive, spec.engineBraking) = (190000, 8700, 1800)
@@ -294,10 +300,9 @@ extension CarId {
       spec.gearSpeeds = [14.5, 24, 33, 43, 54]
       (spec.shiftTime, spec.idleRpm, spec.maxRpm) = (0.14, 1900, 7800)
       (spec.brakeForce, spec.brakingBite) = (14800, 0.32)
-      (spec.driveSplit, spec.brakeSplit) = ((0.25, 0.25), (0.325, 0.175))
+      (spec.driveSplit, spec.brakeSplit) = ((0.19, 0.31), (0.325, 0.175))
       (spec.spring, spec.damper) = (43000, 4700)
-      spec.grip = 0.935
-      spec.assists.catching = 1.5
+      (spec.grip, spec.rearGrip) = (0.875, 1.01)
     case .yaris: break
     }
     return spec
@@ -312,5 +317,6 @@ private extension CarSpec {
     rollInertia *= size * pow(halfTrack / self.halfTrack, 2)
     (frontAxle, rearAxle) = (wheelbase / 2, -wheelbase / 2)
     (self.mass, self.halfTrack, self.balance, self.wheelRadius) = (mass, halfTrack, balance, wheelRadius)
+    restLoad = mass * GRAVITY / 4
   }
 }

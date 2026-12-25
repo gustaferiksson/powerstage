@@ -5,7 +5,7 @@ final class MountainRoadTests: XCTestCase {
   func testAutopilotFinishesInEveryCar() {
     let runs = StageLength.allCases.flatMap { length in CarId.allCases.map { (course: Course(stage: .turini, length: length), car: $0) } }
     let results = concurrentMap(runs.count) { index in
-      timeStage(Road(runs[index].course.road), .turini, CarSetup(runs[index].car).spec(), DriverPace())
+      timeStage(Road(runs[index].course.road), .turini, CarSetup(runs[index].car).spec(), DriverPace(CarSetup(runs[index].car).spec(), on: StageId.turini.definition))
     }
     for (run, result) in zip(runs, results) {
       print("autopilot \(run.course.name) \(run.car) \(result.seconds) s, \(result.framesOff) frames off the road")

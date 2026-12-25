@@ -587,7 +587,7 @@ public final class Game {
     guard let stage else { return }
     let delta = hud.mode == .replay ? elapsed * replay.pace(at: replayTime) : elapsed
     let vehicle = stage.vehicle
-    controls = hud.mode == .finished ? rollToStop(stage.road, vehicle.state) : (hud.mode == .driving ? wanted : nil) ?? driveAlongRoad(stage.road, vehicle.state)
+    controls = hud.mode == .finished ? rollToStop(stage.road, vehicle.state) : (hud.mode == .driving ? wanted : nil) ?? driveAlongRoad(stage.road, vehicle.state, pace: DriverPace(vehicle.spec, on: stage.id.definition))
     if hud.mode == .replay {
       replayTime += delta
       guard let moment = replay.moment(at: replayTime) else { return }

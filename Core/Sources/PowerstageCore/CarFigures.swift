@@ -29,14 +29,14 @@ public struct CarFigures: Equatable, Sendable {
   /// From 0 to 1, between a poor car and the best one with every part.
   public func share(_ kind: Kind) -> Double {
     let (worst, best) = switch kind {
-    case .acceleration: (12.0, 1.8)
-    case .exit: (6.0, 56.0)
-    case .topSpeed: (120.0, 260.0)
-    case .braking: (60.0, 24.0)
-    case .tarmacGrip: (1.2, 1.8)
-    case .snowGrip: (0.8, 1.06)
-    case .turning: (0.5, 1.05)
-    case .calm: (46.0, 4.0)
+    case .acceleration: (10.0, 2.0)
+    case .exit: (6.0, 48.0)
+    case .topSpeed: (130.0, 255.0)
+    case .braking: (44.0, 25.0)
+    case .tarmacGrip: (1.0, 1.62)
+    case .snowGrip: (0.67, 0.97)
+    case .turning: (0.55, 0.95)
+    case .calm: (54.0, 8.0)
     }
     return max(0.03, min(1, (self[kind] - worst) / (best - worst)))
   }
@@ -61,8 +61,8 @@ public struct CarFigures: Equatable, Sendable {
       .exit: hypot(exit.state.velocityX, exit.state.velocityZ) * 3.6 - 45,
       .topSpeed: topSpeed(spec),
       .braking: braking.state.z - from,
-      .tarmacGrip: StageId.tarmac.definition.grip.road * spec.grip * spec.pavedGrip,
-      .snowGrip: StageId.snow.definition.grip.road * spec.grip * spec.looseGrip,
+      .tarmacGrip: StageId.tarmac.definition.hold.road * spec.grip * spec.pavedGrip,
+      .snowGrip: StageId.snow.definition.hold.road * spec.grip * spec.looseGrip,
       .turning: abs(turning.state.yawRate),
       .calm: slides.reduce(0, +) / Double(slides.count),
     ]

@@ -23,30 +23,30 @@ private let VARIATION = 0.012
 private let BEST_SURFACE = 0.006
 
 extension StageId {
-  /// What the autopilot of the browser takes in a standard Yaris, and the surface that decides how the cars compare.
+  /// What the test drive takes in a standard Yaris, and the surface that decides how the cars compare.
   fileprivate var pace: (surface: Surface, full: Double, half: Double) {
     switch self {
-    case .snow: (.snow, full: 233.75, half: 120.47)
-    case .sand: (.sand, full: 233.4, half: 130.43)
-    case .tarmac: (.tarmac, full: 187.88, half: 94.95)
-    case .vargasen: (.snow, full: 187.1, half: 105.63)
-    case .ouninpohja: (.gravel, full: 240.17, half: 119.9)
-    case .turini: (.hairpins, full: 369.47, half: 204.27)
+    case .snow: (.snow, full: 241.5, half: 125.42)
+    case .sand: (.sand, full: 241.8, half: 135.62)
+    case .tarmac: (.tarmac, full: 189.02, half: 95.45)
+    case .vargasen: (.snow, full: 192.1, half: 108.38)
+    case .ouninpohja: (.gravel, full: 241.9, half: 120.6)
+    case .turini: (.hairpins, full: 372.83, half: 206.43)
     }
   }
 }
 
-/// Seconds of a good player for every second of the autopilot. Measured on full snow, 3:08 against 233.75 s, and on tarmac from a rally won by 10 s there.
-private let PLAYER_PACE: [Surface: Double] = [.snow: 0.805, .sand: 0.805, .gravel: 0.805, .tarmac: 0.725, .hairpins: 0.75]
+/// Seconds of a good player for every second of the test drive. Estimated from how much longer the fastest possible drive takes than before the realistic handling.
+private let PLAYER_PACE: [Surface: Double] = [.snow: 0.906, .sand: 0.93, .gravel: 0.915, .tarmac: 0.825, .hairpins: 0.86]
 private let NIGHT_PACE = 1.04
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
 private let CAR_PACE: [CarId: [Surface: Double]] = [
-  .golf: [.snow: 1.16, .sand: 1.174, .tarmac: 1.249, .gravel: 1.26, .hairpins: 1.211],
-  .volvo: [.snow: 1.116, .sand: 1.116, .tarmac: 1.16, .gravel: 1.17, .hairpins: 1.142],
-  .escort: [.snow: 1.115, .sand: 1.119, .tarmac: 1.161, .gravel: 1.176, .hairpins: 1.142],
-  .delta: [.snow: 1.076, .sand: 1.084, .tarmac: 1.117, .gravel: 1.127, .hairpins: 1.104],
-  .impreza: [.snow: 1.064, .sand: 1.072, .tarmac: 1.1, .gravel: 1.109, .hairpins: 1.092],
+  .golf: [.snow: 1.188, .sand: 1.182, .tarmac: 1.236, .gravel: 1.229, .hairpins: 1.245],
+  .volvo: [.snow: 1.167, .sand: 1.157, .tarmac: 1.146, .gravel: 1.16, .hairpins: 1.168],
+  .escort: [.snow: 1.172, .sand: 1.16, .tarmac: 1.151, .gravel: 1.17, .hairpins: 1.175],
+  .delta: [.snow: 1.11, .sand: 1.104, .tarmac: 1.114, .gravel: 1.113, .hairpins: 1.127],
+  .impreza: [.snow: 1.096, .sand: 1.093, .tarmac: 1.101, .gravel: 1.097, .hairpins: 1.112],
   .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1, .hairpins: 1],
 ]
 

@@ -51,7 +51,7 @@ final class DailyTests: XCTestCase {
       (FIRST..<FIRST + days).flatMap { day in [CarId.yaris, .golf].map { (course: Course.daily(day), car: $0) } }
     } ?? (0..<60).map { (course: Course.daily(FIRST + $0 / 2 * 11), car: CarId.allCases[$0 % 6]) }
     let results = concurrentMap(runs.count) { index in
-      timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace())
+      timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace(CarSetup(runs[index].car).spec(), on: runs[index].course.stage.definition))
     }
     for (run, result) in zip(runs, results) {
       XCTAssertEqual(result.framesOff, 0, "\(run.course.name) \(run.car)")
@@ -64,7 +64,7 @@ final class DailyTests: XCTestCase {
     let courses = [Course(stage: .sand, length: .half), Course(stage: .ouninpohja, length: .half, isNight: true), Course(stage: .turini, length: .half)]
     let roads = courses.map { Road($0.road) }
     let drives = concurrentMap(courses.count) { testDrive(courses[$0], roads[$0]) }
-    for (index, seconds) in [130.43, 119.9, 204.27].enumerated() {
+    for (index, seconds) in [135.62, 120.6, 206.43].enumerated() {
       let drive = drives[index]
       XCTAssertEqual(drive.seconds, seconds, accuracy: 0.01)
       XCTAssertEqual(Double(drive.trail.count), seconds * 12, accuracy: 2)

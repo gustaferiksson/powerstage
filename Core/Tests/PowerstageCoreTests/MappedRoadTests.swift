@@ -7,7 +7,7 @@ final class MappedRoadTests: XCTestCase {
       StageLength.allCases.flatMap { length in [CarId.golf, .yaris].map { (course: Course(stage: stage, length: length), car: $0) } }
     }
     let results = concurrentMap(runs.count) { index in
-      timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace())
+      timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace(CarSetup(runs[index].car).spec(), on: runs[index].course.stage.definition))
     }
     for (run, result) in zip(runs, results) {
       print("autopilot \(run.course.name) \(run.car) \(result.seconds) s, \(result.framesOff) frames off the road")

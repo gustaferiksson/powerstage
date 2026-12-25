@@ -7,6 +7,13 @@ public struct DriverPace: Sendable {
   var top = 42.0
 
   public init() {}
+
+  /// Careful enough for the grip and the brakes of any car.
+  public init(_ spec: CarSpec, on stage: StageDefinition) {
+    let grip = stage.hold.road * (stage.isPaved ? spec.pavedGrip : spec.looseGrip) * spec.grip
+    cornering = min(cornering, 6.2 * grip)
+    braking = min(braking, 0.4 * min(spec.brakeForce / spec.mass, GRAVITY * grip * spec.brakeUse))
+  }
 }
 
 public func driveAlongRoad(_ road: Road, _ state: VehicleState, pace: DriverPace = DriverPace()) -> Controls {
