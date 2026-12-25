@@ -4,6 +4,9 @@
 #if defined(SNOW_GROUND) || defined(SAND_GROUND) || defined(TARMAC_GROUND)
 #define GROUND
 #endif
+#if defined(GRAVEL) || defined(FROST)
+#define TRACKS
+#endif
 #if defined(CLOTHING) || defined(PAINTED)
 #define HAS_FIGURE
 #endif
@@ -48,6 +51,10 @@ struct VertexIn {
 #ifdef CLOTHING
   float4 garment [[attribute(5)]];
 #endif
+#ifdef TRACKS
+  /// Metres from the driving line.
+  float track [[attribute(6)]];
+#endif
 };
 
 // Kept small on purpose: on the tile GPU of the Apple TV every interpolated value of every small triangle costs memory traffic.
@@ -66,6 +73,9 @@ struct VertexOut {
 #ifdef GROUND
   float2 road;
   float2 ground;
+#endif
+#ifdef TRACKS
+  float track;
 #endif
 #ifdef CLOTHING
   float4 garment;
@@ -104,6 +114,9 @@ vertex VertexOut standardVertex(
 #ifdef GROUND
   out.road = in.road.xy;
   out.ground = in.road.zw;
+#endif
+#ifdef TRACKS
+  out.track = in.track;
 #endif
 #ifdef USE_INSTANCING
   float4 place = instances[instance].matrix[3];
@@ -422,7 +435,7 @@ fragment half4 standardFragment(
 #ifdef GRAVEL
   trodden = half(1.0 - smoothstep(3.2, 4.0, away + ragged * 0.7));
   half streaks = groundColor.sample(smoothSampler, float2(roadOffset / 1.9, roadAlong / 40.0)).r / 0.19h;
-  float worn = smoothstep(0.75, 0.2, abs(away - 0.95)) * 0.75;
+  float worn = smoothstep(0.75, 0.2, abs(abs(in.track) - 0.85)) * 0.75;
   half3 roadway = half3(0.36, 0.315, 0.25) * mix(half3(1.0), fine, 0.75h) * mix(1.0h, broad, 0.4h) * mix(1.0h, streaks, 0.45h);
   roadway *= mix(half3(1.0), half3(0.74, 0.68, 0.6), half(worn));
   float grassFrom = 4.4;
@@ -471,7 +484,7 @@ fragment half4 standardFragment(
   roadway = mix(roadway, half3(0.62, 0.67, 0.73) * mix(1.0h, fine.g, 0.3h), slush * 0.85h);
 #endif
 #ifdef FROST
-  float wheels = smoothstep(0.62, 0.22, abs(away - 0.9));
+  float wheels = smoothstep(0.62, 0.22, abs(abs(in.track) - 0.85));
   float cover = 0.36 + (float(broad) - 1.0) * 1.1 + (float(middling) - 1.0) * 0.7 + smoothstep(1.8, 3.5, away) * 0.55 - wheels * 0.6;
   half packed = half(smoothstep(0.25, 0.8, cover));
   roadway = mix(roadway * mix(1.0h, 0.62h, half(wheels)), half3(0.68, 0.73, 0.8) * mix(1.0h, fine.g, 0.22h), packed * 0.9h);

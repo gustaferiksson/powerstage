@@ -102,6 +102,8 @@ public struct CarSpec: Sendable {
   var holdsWithThrottle = false
   var corneringGrip = (front: 0.14, rear: 0.12)
   public var grip = 1.0
+  /// Newtons for every square metre per second squared.
+  var downforce = 0.0
   /// False drives as in the browser, which the golden tests lock.
   var isRealistic = false
   /// The grip of the rear tyres in shares of that of the front. Below 1 the tail comes round more easily.

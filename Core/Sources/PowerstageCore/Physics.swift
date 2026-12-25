@@ -6,6 +6,11 @@ let DRAG = 0.95
 let ROLLING = 160.0
 private let DROOP = 0.13
 private let TURNING_RESERVE = 0.35
+private let REAL_TURNING_RESERVE = (front: 0.7, rear: 0.75, pavedRear: 0.97)
+/// How far past the best slip angle the front wheels turn on a loose road, in shares of it. More only brakes the car.
+private let LOOSE_STEER_ROOM = 1.3
+/// How much of the grip the drive takes from cornering. Below 1 a car keeps pulling while it turns, and the rear slides less under power.
+private let DRIVE_COST = (front: 0.6, rear: 1.0, paved: 0.7)
 private let LEAST_TRACTION = 0.35
 private let GRIPPING_SLIP = 1.5
 private let BRAKE_SLIDE_ANGLE = 0.2
@@ -20,7 +25,10 @@ private let RAIL = (spring: 80000.0, damping: 60000.0, friction: 0.05, thud: 0.6
 private let STEP = 1.0 / 240
 private let CAR_RADIUS = 0.95
 private let HANDBRAKE_PULL = 6.0
+private let REAL_HANDBRAKE_PULL = 14.0
 private let HANDBRAKE_RELEASE = 8.0
+/// The share of the spin guard that a pulled handbrake switches off, so that a slide can be overdone.
+private let HANDBRAKE_FREEDOM = 0.7
 private let AIR_DAMPING = 2.5
 private let BOOST_FALL = 2.5
 private let LAUNCH_REVS = 0.6
@@ -29,7 +37,7 @@ private let CUT_GRIP = 0.6 / 0.97
 /// Twice the load gives a tyre less than twice the grip.
 private let LOAD_LOSS = 0.12
 /// Radians per second at the front wheels.
-private let HANDS = 3.2
+private let HANDS = 5.0
 /// The share of the wasted traction that a locked differential saves.
 private let DIFFERENTIAL_HELP = 0.9
 private let LAUNCH = (seconds: 2.0, drive: 0.5, grip: 0.4)
@@ -156,16 +164,16 @@ public final class Vehicle {
     state.lateralSpeed = lateral
 
     let slipAngle = speed > 3 && forward > 0 ? atan2(lateral, forward) : 0
-    let lockup = controls.handbrake * handbrake.strength * max(0, 1 - abs(slipAngle) / handbrake.widest)
-    state.handbrake += max(-HANDBRAKE_RELEASE * STEP, min(HANDBRAKE_PULL * STEP, lockup - state.handbrake))
+    let hold = spec.isRealistic ? realHold : nil
+    let lockup = controls.handbrake * (hold == nil ? handbrake.strength * max(0, 1 - abs(slipAngle) / handbrake.widest) : 1)
+    state.handbrake += max(-HANDBRAKE_RELEASE * STEP, min((hold == nil ? HANDBRAKE_PULL : REAL_HANDBRAKE_PULL) * STEP, lockup - state.handbrake))
     let steerLimit = 0.54 / (1 + pow(speed / 23, 2)) + 0.08
     let isGripping = surface.keepsTraction && state.handbrake < 0.05
-    let hold = spec.isRealistic ? realHold : nil
     let countersteer = slipAngle * max(0, assists.counter - 0.42 * state.handbrake)
     let tug = -tyres.tug * controls.throttle * (state.wheels[0].load - state.wheels[1].load) / (state.wheels[0].load + state.wheels[1].load + 1)
     let wantedSteer = max(-0.62, min(0.62, controls.steer * steerLimit * (hold == nil ? steering.lock : 1) + countersteer + spec.steeringPull + tug))
     let frontPath = atan2(lateral + state.yawRate * spec.frontAxle, abs(forward) + 0.9)
-    let steerRoom = isGripping && forward > 0 ? hold.map { $0.peak.front * 1.1 } ?? GRIPPING_SLIP / surface.frontBite : .infinity
+    let steerRoom = forward <= 0 || state.handbrake >= 0.05 ? .infinity : hold.map { $0.peak.front * (surface.keepsTraction ? 1.1 : LOOSE_STEER_ROOM) } ?? (isGripping ? GRIPPING_SLIP / surface.frontBite : .infinity)
     let targetSteer = max(frontPath - steerRoom, min(frontPath + steerRoom, wantedSteer))
     let steerChange = targetSteer - state.steerAngle
     let steerStep = (hold == nil ? steering.rate : min(HANDS, steering.rate)) * spec.steeringRate * (steerChange * state.yawRate < 0 ? steering.recovery : 1) * STEP
@@ -175,7 +183,7 @@ public final class Vehicle {
     let isReversing = controls.brake > 0.1 && forward < 1.5 && !isStanding && !(spec.holdsWithThrottle && controls.throttle > 0.05)
     let holding = isStanding ? STANDING_HOLD : spec.holding
     let gearSpeed = spec.gearSpeeds[state.gear - 1]
-    let turning = min(1, abs(forward) / gearSpeed)
+    let turning = min(1, (hold == nil ? abs(forward) : speed) / gearSpeed)
     let revs = state.gear == 1 ? max(LAUNCH_REVS, turning) : turning
     let boostStep = STEP / max(spec.lag, 0.01)
     state.boost += max(-BOOST_FALL * STEP, min(boostStep, controls.throttle * min(1, revs * 1.8) - state.boost))
@@ -197,7 +205,7 @@ public final class Vehicle {
     state.brakeSlide += max(-BRAKE_SLIDE_RELEASE * STEP, min(BRAKE_SLIDE_BUILD * STEP, loosened - state.brakeSlide))
     let planted = hold == nil ? smoothstep(spec.slideEdge, 0.08, abs(slipAngle)) : 0
     let frontHold = (1 + planted * spec.corneringGrip.front) * (1 - spec.entryPush * (1 - controls.throttle))
-    let rearHold = hold != nil ? spec.rearGrip : (surface.rearGrip - state.brakeSlide) * (1 + planted * (spec.corneringGrip.rear * (1 - assists.powerSlide * controls.throttle)))
+    let rearHold = hold.map { spec.rearGrip * $0.rear } ?? (surface.rearGrip - state.brakeSlide) * (1 + planted * (spec.corneringGrip.rear * (1 - assists.powerSlide * controls.throttle)))
 
     let frontLoad = 2 * (spec.balance - spec.rearAxle) / spec.wheelbase
     let (frontSpring, rearSpring) = (spec.spring * frontLoad, spec.spring * (2 - frontLoad))
@@ -263,7 +271,7 @@ public final class Vehicle {
       let slip = atan2(sliding, abs(rolling) + 0.9)
       let cornering = -grip * (hold.map { $0.share(slip, isFront: wheel.isFront, edge: spec.tyreEdge) } ?? Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)))
       let spare = max(grip * LEAST_TRACTION, max(0, grip * grip - cornering * cornering).squareRoot())
-      let brakeLimit = wheel.isFront && braking > 0 ? grip * braked * (1 - TURNING_RESERVE * abs(controls.steer)) : .infinity
+      let brakeLimit = braking > 0 && (wheel.isFront || hold != nil) ? grip * braked * (1 - (hold == nil ? TURNING_RESERVE : wheel.isFront ? REAL_TURNING_RESERVE.front : surface.keepsTraction ? REAL_TURNING_RESERVE.pavedRear : REAL_TURNING_RESERVE.rear) * abs(controls.steer)) : .infinity
       let strongest = isGripping ? spare + (grip - spare) * tyres.spending : brakeLimit
       let lightest = min(1, state.wheels[index ^ 1].load / load)
       let hooked = tyres.most.isFinite ? min(strongest, grip * tyres.most * (lightest + (1 - lightest) * tyres.lock)) : strongest
@@ -273,7 +281,8 @@ public final class Vehicle {
       let skid = grip * locked / (hypot(rolling, sliding) + 0.4)
       let wantedAlong = max(-strongest, min(pull, demand)) * (1 - locked) - rolling * skid * rub.0
       let wantedAcross = cornering * (1 - locked) - sliding * skid * rub.1
-      let size = hypot(wantedAlong, wantedAcross)
+      let isDriven = hold != nil && wantedAlong * rolling > 0
+      let size = hypot(wantedAlong * (!isDriven ? 1 : surface.keepsTraction ? DRIVE_COST.paved : wheel.isFront ? DRIVE_COST.front : DRIVE_COST.rear), wantedAcross)
       let scale = size > grip ? grip / size : 1
       let along = wantedAlong * scale
       let across = wantedAcross * scale
@@ -287,6 +296,7 @@ public final class Vehicle {
     }
 
     let traction = contacts / 4
+    totalUp -= spec.downforce * forward * forward * traction
     let (frontLeft, frontRight, rearLeft, rearRight) = (state.wheels[0].ground, state.wheels[1].ground, state.wheels[2].ground, state.wheels[3].ground)
     let sides = (spec.isRealistic ? verge : nil) ?? sides
     let slopeForward = (frontLeft + frontRight - rearLeft - rearRight) / 2 / spec.wheelbase
@@ -344,7 +354,7 @@ public final class Vehicle {
     let scrub = drift * assists.driftScrub * (1 - controls.throttle) * spec.mass
     totalForward -= (pull * lateral + scrub * forward) / max(speed, 1)
     totalLeft += (pull * forward - scrub * lateral) / max(speed, 1)
-    let wantedYaw = kick + controls.steer * drift * assists.driftSteer - state.yawRate * (min(12, overshoot * 24) * assists.spinGuard + (isCountering ? assists.catching * min(1, abs(slipAngle) / 0.2) : 0))
+    let wantedYaw = kick + controls.steer * drift * assists.driftSteer - state.yawRate * (min(12, overshoot * 24) * assists.spinGuard * (hold == nil ? 1 : 1 - HANDBRAKE_FREEDOM * state.handbrake) + (isCountering ? assists.catching * min(1, abs(slipAngle) / 0.2) : 0))
     yawTorque += wantedYaw * spec.yawInertia * traction
 
     state.velocityX += (totalForward * sin + totalLeft * cos) / spec.mass * STEP
@@ -406,12 +416,12 @@ public final class Vehicle {
 
   private func updateGearbox(_ delta: Double, _ controls: Controls) {
     let throttle = controls.throttle
-    let speed = abs(state.forwardSpeed)
+    let speed = spec.isRealistic ? hypot(state.forwardSpeed, state.lateralSpeed) : abs(state.forwardSpeed)
     state.shiftTimer = max(0, state.shiftTimer - delta)
     let spinning = state.wheels.reduce(0) { $0 + $1.slip } / 4
     let ratio = min(1.02, speed / spec.gearSpeeds[state.gear - 1] + spinning * throttle * 0.22)
     let isHeld = spec.holdsWithThrottle && controls.brake > 0.1 && speed < spec.gearSpeeds[state.gear - 1] * 0.97
-    let isTooFast = ratio > 0.97 && !isHeld && state.gear < spec.gearSpeeds.count
+    let isTooFast = (spec.isRealistic ? speed / spec.gearSpeeds[state.gear - 1] : ratio) > 0.97 && !isHeld && state.gear < spec.gearSpeeds.count
     let isTooSlow = state.gear > 1 && speed < spec.gearSpeeds[state.gear - 2] * 0.72
     if state.shiftTimer == 0 && (isTooFast || isTooSlow) {
       state.gear += isTooFast ? 1 : -1

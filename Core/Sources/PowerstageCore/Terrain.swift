@@ -43,7 +43,7 @@ func createTerrainChunk(_ road: Road, _ index: Int, _ material: StandardMaterial
   var xs = [Double](repeating: 0, count: rows.count * width)
   var ys = xs
   var sides = [Float](repeating: 0, count: rows.count * width)
-  var alongs = sides
+  var (alongs, tracks) = (sides, sides)
   for (rowIndex, row) in rows.enumerated() {
     for (column, offset) in columns.enumerated() {
       let vertex = rowIndex * width + column
@@ -57,6 +57,7 @@ func createTerrainChunk(_ road: Road, _ index: Int, _ material: StandardMaterial
       let warped = place.distance - (halfWidth - ROAD_HALF_WIDTH) * smoothstep(PLAIN_ROAD, halfWidth, place.distance)
       sides[vertex] = Float(jsSign(offset) * warped)
       alongs[vertex] = Float(place.row.arc)
+      tracks[vertex] = Float(place.offset - road.drivingLine(at: place.row.arc))
     }
   }
 
@@ -96,6 +97,10 @@ func createTerrainChunk(_ road: Road, _ index: Int, _ material: StandardMaterial
   geometry.setAttribute("normal", VertexAttribute(normals, itemSize: 3))
   geometry.setAttribute("roadOffset", VertexAttribute(Array(sides[width..<width + count]), itemSize: 1))
   geometry.setAttribute("roadAlong", VertexAttribute(Array(alongs[width..<width + count]), itemSize: 1))
+  switch material.variant {
+  case .gravelGround, .frostGround: geometry.setAttribute("trackOffset", VertexAttribute(Array(tracks[width..<width + count]), itemSize: 1))
+  default: break
+  }
   geometry.setAttribute("ground", VertexAttribute(ground, itemSize: 2))
   geometry.index = terrainIndex
 

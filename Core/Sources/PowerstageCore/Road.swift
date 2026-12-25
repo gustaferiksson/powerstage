@@ -270,7 +270,7 @@ private func between(_ values: [Double], _ place: Double) -> Double {
   return values[index] + (values[index + 1] - values[index]) * (held - Double(index))
 }
 
-private func smoothly(_ values: [Double], _ place: Double) -> Double {
+func smoothly(_ values: [Double], _ place: Double) -> Double {
   let held = max(0, min(Double(values.count - 1), place))
   let index = Int(held)
   let t = held - Double(index)
@@ -445,6 +445,7 @@ public final class Road {
   private let nearest: NearestGrid?
   let ground: MountainGround?
   private let ice: [Double]
+  private var line: DrivingLine?
   private let elevations: [Double]
   private let halfWidths: [Double]
   private let leftBanks: [Double]
@@ -480,6 +481,7 @@ public final class Road {
       rails = bends
         .filter { $0.radius <= ($0.sign == -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside) }
         .map { Rail(start: $0.start - 8, end: $0.end + 8, side: -$0.sign) }
+      line = DrivingLine(length: finishArc + 60) { at(zAtArc($0)) }
       return
     }
     let ground = MountainGround(mountain, stations: (-LEAD, Z_STEP), xs: table.x, zs: table.z, elevations: elevations, surveyStart: surveyStart)
@@ -495,6 +497,9 @@ public final class Road {
       }).map { Rail(start: table.arc[$0], end: table.arc[$1], side: side) }
     }
   }
+
+  /// Metres to the side of the middle.
+  func drivingLine(at arc: Double) -> Double { line?.at(arc) ?? 0 }
 
   public func at(_ z: Double) -> RoadRow {
     let place = (z + LEAD) / Z_STEP
