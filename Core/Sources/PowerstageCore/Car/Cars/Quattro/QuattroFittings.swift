@@ -57,12 +57,6 @@ private func buildBlack() -> [Geometry] {
   ]
 }
 
-private func buildRings(radius: Double, at middle: Vector3) -> [Geometry] {
-  [-1.5, -0.5, 0.5, 1.5].map { step in
-    createTube(range(0, .pi * 2.2, 18).map { Vector3(cos($0) * radius, sin($0) * radius, 0) }, radius * 0.13).translate(middle.x + step * radius * 1.42, middle.y, middle.z)
-  }
-}
-
 func createQuattroFittings(trim: Int) -> [Mesh] {
   let plastic = StandardMaterial {
     $0.color = Color(hex: 0x131417)
@@ -86,7 +80,9 @@ func createQuattroFittings(trim: Int) -> [Mesh] {
     $0.clearcoat = 1
     $0.isDoubleSided = true
   }
-  let rings = buildRings(radius: 0.036, at: Vector3(0, 0.676, QUATTRO_BODY.front(0, 0.676).z + 0.004))
+  let rings = [-1.5, -0.5, 0.5, 1.5].map { step in
+    createTube(range(0, .pi * 2.2, 18).map { Vector3(cos($0) * 0.036, sin($0) * 0.036, 0) }, 0.0047).translate(step * 0.051, 0.676, QUATTRO_BODY.front(0, 0.676).z + 0.004)
+  }
   let exhaust = createCylinder(top: 0.048, bottom: 0.048, height: 0.22, sides: 24, isOpen: true).rotateX(.pi / 2).translate(0.5, 0.3, -1.86)
   let glasses = SIDES.map { side in
     createPlane(width: 0.14, height: 0.088).rotateY(.pi).translate(side * QUATTRO_MIRROR.x, QUATTRO_MIRROR.y, QUATTRO_MIRROR.z + 0.021)
