@@ -24,6 +24,31 @@ private let pavedPoles = (pole: plain(0xe9ebea, roughness: 0.5, nightGlow: 2), b
 private let railGeometry = creaseNormals(extrude(RAIL_PROFILE, depth: 1, steps: 1, bevelSize: 0, bevelDepth: 0, bevelOffset: 0), 0.9)
 private let railPostGeometry = createBox(0.09, 1.5, 0.12)
 private let railMaterial = plain(0xa4abb0, roughness: 0.42, metalness: 0.55, nightGlow: 0.25)
+private func paintDryWall(_ canvas: Canvas) {
+  let random = randomFrom(17)
+  canvas.fillStyle = "#4b4843"
+  canvas.fillRect(0, 0, 512, 512)
+  for row in 0..<8 {
+    var x = random() * -60
+    while x < 512 {
+      let width = 50 + random() * 70
+      let tone = 118 + random() * 62
+      canvas.fillStyle = "rgb(\(tone),\(tone * 0.965),\(tone * 0.9))"
+      canvas.beginPath()
+      canvas.roundRect(x + 2, Double(row * 64) + 2 + random() * 4, width - 5, 56 + random() * 4, 14)
+      canvas.fill()
+      x += width
+    }
+  }
+}
+private let wallGeometry = projectMetreUvs(mergeGeometries([createBox(0.42, 1.5, 1.02).translate(0.2, -0.13, 0.5), createBox(0.56, 1.1, 0.24).translate(0.2, 0.2, 0.12)]))
+private let wallMaterial = StandardMaterial {
+  let stones = paintTexture(width: 512, height: 512, isSrgb: true, paint: paintDryWall)
+  $0.map = stones
+  $0.bumpMap = stones
+  $0.bumpScale = 2
+  $0.roughness = 0.95
+}
 private let boardGeometry = createPlane(width: 1.5, height: 0.75)
 private let postGeometry = createBox(0.07, 1.7, 0.07)
 private let postMaterial = plain(0x6d5840, roughness: 0.9)
@@ -96,15 +121,15 @@ private func paintDistance(_ kilometre: Int) -> StandardMaterial {
 
 func createRoadsideChunk(_ road: Road, _ index: Int, _ stage: StageId) -> Node {
   let startZ = Double(index) * CHUNK_LENGTH
-  let originX = road.at(startZ).x
-  let firstArc = road.at(startZ).arc
+  let start = road.at(startZ)
+  let (originX, originZ, firstArc) = (start.x, start.z, start.arc)
   let endArc = road.at(startZ + CHUNK_LENGTH).arc
   let group = Node()
-  group.position = Vector3(originX, 0, startZ)
+  group.position = Vector3(originX, 0, originZ)
 
   func placeAt(_ arc: Double, _ offset: Double, _ lift: Double) -> Vector3 {
     let place = road.place(arc, offset)
-    return Vector3(place.x - originX, road.heightAt(place.x, place.z) + lift, place.z - startZ)
+    return Vector3(place.x - originX, road.heightAt(place.x, place.z) + lift, place.z - originZ)
   }
 
   let polePositions = stride(from: ceil(firstArc / POLE_SPACING) * POLE_SPACING, to: endArc, by: POLE_SPACING).flatMap { arc in
@@ -139,13 +164,14 @@ func createRoadsideChunk(_ road: Road, _ index: Int, _ stage: StageId) -> Node {
       if span > 0 { railPosts.append(Matrix4(position: railAt(span, RAIL_GAP + 0.14), rotation: turn, scale: .one)) }
     }
   }
-  let rails = InstancedMesh(railGeometry, railMaterial, matrices: beams)
+  let isWall = road.ground != nil
+  let rails = InstancedMesh(isWall ? wallGeometry : railGeometry, isWall ? wallMaterial : railMaterial, matrices: beams)
   rails.receiveShadow = true
   let furniture = [
     InstancedMesh(poleGeometry, look.pole, matrices: placeAll(0.55)),
     InstancedMesh(bandGeometry, look.band, matrices: placeAll(1.15)),
     rails,
-    InstancedMesh(railPostGeometry, railMaterial, matrices: railPosts),
+    InstancedMesh(railPostGeometry, railMaterial, matrices: isWall ? [] : railPosts),
   ].filter { !$0.matrices.isEmpty }
   for mesh in furniture { mesh.castShadow = true }
   group.add(furniture)

@@ -191,7 +191,8 @@ private struct NoteCard: View {
   let isNext: Bool
 
   private var colors: (panel: Color, ink: Color) {
-    switch note.severity {
+    if note.kind == .hairpinLeft || note.kind == .hairpinRight { return (Color(red: 0.83, green: 0.06, blue: 0.12), .white) }
+    return switch note.severity {
     case 1, 2: (Color(red: 0.83, green: 0.06, blue: 0.12), .white)
     case 3: (Color(red: 1, green: 0.48, blue: 0.08), Color(red: 0.11, green: 0.05, blue: 0))
     case 4: (Color(red: 1, green: 0.81, blue: 0.1), Color(red: 0.1, green: 0.08, blue: 0))
@@ -207,6 +208,7 @@ private struct NoteCard: View {
     case .crest: "CREST"
     case .jump: "JUMP"
     case .chicaneLeft, .chicaneRight: "CHICANE"
+    case .hairpinLeft, .hairpinRight: "HAIRPIN"
     }
   }
 
@@ -243,7 +245,7 @@ private struct NoteIcon: View {
     Canvas { context, size in
       let (stroke, head, box) = drawing
       context.scaleBy(x: size.width / box.width, y: size.height / box.height)
-      if note.kind == .left || note.kind == .chicaneRight {
+      if note.kind == .left || note.kind == .chicaneRight || note.kind == .hairpinLeft {
         context.translateBy(x: box.width, y: 0)
         context.scaleBy(x: -1, y: 1)
       }
@@ -279,6 +281,14 @@ private struct NoteIcon: View {
         $0.addLine(to: CGPoint(x: 28, y: 32))
       }
       return (weave, polygon([(28, 4), (46, 32), (10, 32)]), hundred)
+    case .hairpinLeft, .hairpinRight:
+      let turn = Path {
+        $0.move(to: CGPoint(x: 22, y: 94))
+        $0.addLine(to: CGPoint(x: 22, y: 38))
+        $0.addArc(center: CGPoint(x: 48, y: 38), radius: 26, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        $0.addLine(to: CGPoint(x: 74, y: 58))
+      }
+      return (turn, polygon([(74, 90), (56, 58), (92, 58)]), hundred)
     case .left, .right:
       return bend
     }
@@ -481,13 +491,13 @@ private struct TitleScreen: View {
       Text("POWERSTAGE").type(118, .heavyItalic)
       BigButton(hud: hud, item: .career, title: "Career", isMain: true)
       Text("Or drive one stage for a best time.").type(26, .demiBold)
-      HStack(spacing: 14 * u) {
+      HStack(spacing: 10 * u) {
         ForEach(hud.cards, id: \.id) { card in
           let isPicked = card.id == hud.stage
           MenuButton(hud: hud, item: .stage(card.id), color: isPicked ? .white : .white.opacity(0.1)) {
             VStack(alignment: .leading, spacing: 8 * u) {
-              Text(card.name).type(30)
-              Text(card.place).type(22, .demiBold)
+              Text(card.name).type(26)
+              Text(card.place).type(20, .demiBold)
               Text(String(format: "%.1f km", card.kilometres)).type(22)
               HStack(spacing: 8 * u) {
                 Text(card.best.map { "Best \(formatTime($0))" } ?? "No time yet").type(22)
@@ -496,7 +506,7 @@ private struct TitleScreen: View {
             }
             .foregroundStyle(isPicked ? ink : .white)
             .padding(.vertical, 16 * u)
-            .padding(.horizontal, 18 * u)
+            .padding(.horizontal, 13 * u)
             .frame(maxWidth: .infinity, alignment: .leading)
           }
         }
@@ -519,9 +529,9 @@ private struct TitleScreen: View {
       } else {
         Text("Connect a game controller to drive.").type(26, .demiBold).foregroundStyle(muted)
       }
-      Text("Yaris measured from a model by vecarz (sketchfab.com/heynic), CC BY 4.0. Map data © OpenStreetMap contributors, ODbL").type(18).opacity(0.75)
+      Text("Yaris from a model by vecarz (sketchfab.com/heynic), CC BY 4.0. Map data © OpenStreetMap contributors, ODbL. Turini heights IGN").type(17).opacity(0.75)
     }
-    .frame(width: 1000 * u)
+    .frame(width: 1040 * u)
     .padding(.vertical, 26 * u)
     .padding(.horizontal, 32 * u)
     .panelled()

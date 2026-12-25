@@ -247,7 +247,7 @@ final class Spectators {
       let row = site.road.at(z)
       if abs(row.curvature) < 1.0 / 170 { continue }
       let outside = -jsSign(row.curvature)
-      for side in [outside, -outside] where [-4.0, 0, 4].allSatisfy({ site.forestDensity(z + $0, side * (row.halfWidth + 4.5)) < 0.12 }) {
+      for side in [outside, -outside] where [-4.0, 0, 4].allSatisfy({ site.forestDensity(z + $0, side * (row.halfWidth + 4.5)) < 0.12 && site.isLevel(z + $0, side) }) {
         return Crowd(z: z, side: side, people: 4 + Int(random() * 8), isShow: false)
       }
     }
@@ -277,9 +277,10 @@ final class Spectators {
       let (centreZ, side) = (crowd.z, crowd.side)
       let row = site.road.at(centreZ)
       let edge = row.halfWidth + TAPE_GAP
+      let advance = site.road.advance(row)
       let spans = Int(ceil((Double(crowd.people) * 0.6 + 2) / TAPE_SPAN))
-      let firstZ = centreZ - Double(spans) * TAPE_SPAN * row.cos / 2
-      let posts = (0...spans).map { site.placeAt(firstZ + Double($0) * TAPE_SPAN * row.cos, side * edge) }
+      let firstZ = centreZ - Double(spans) * TAPE_SPAN * advance / 2
+      let posts = (0...spans).map { site.placeAt(firstZ + Double($0) * TAPE_SPAN * advance, side * edge) }
       stakes += posts.map { Matrix4(translation: $0 + Vector3(0, 0.4, 0)) }
       let stretched = zip(posts, posts.dropFirst()).map { post, next -> Matrix4 in
         let along = side > 0 ? next - post : post - next
@@ -289,7 +290,7 @@ final class Spectators {
       if crowd.isShow { banners += stretched } else { tapes += stretched }
 
       for person in 0..<crowd.people {
-        let z = centreZ + ((Double(person) - Double(crowd.people - 1) / 2) * 0.6 + (random() - 0.5) * 0.4) * row.cos
+        let z = centreZ + ((Double(person) - Double(crowd.people - 1) / 2) * 0.6 + (random() - 0.5) * 0.4) * advance
         var position = site.placeAt(z, side * (edge + 0.5 + Double(person % 2) * 0.75 + random() * 0.4))
         let size = 0.93 + random() * 0.13
         let turn = Quaternion(axis: UP, angle: row.heading - side * .pi / 2 - side * 0.65 + (random() - 0.5) * 0.7)
@@ -299,7 +300,7 @@ final class Spectators {
         let pose = isKeen ? 2 + Int(random() * 2) : Int(random() * Double(POSES.count))
         matrices[pose].append(matrix)
         colors[pose].append(jackets[Int(random() * Double(jackets.count))])
-        colliders.append(Collider(x: position.x + site.originX, z: position.z + site.startZ, radius: 0.3))
+        colliders.append(Collider(x: position.x + site.originX, z: position.z + site.originZ, radius: 0.3))
         if pose == WAVING && random() < 0.7 { flags[Int(random() * Double(flags.count))].append(matrix) }
       }
     }

@@ -228,7 +228,7 @@ final class Birches {
       let rotation = Quaternion(axis: UP, angle: random() * .pi * 2).premultiplied(by: lean)
       position.y -= 0.15
       matrices[Int(random() * Double(SEEDS.count))].append(Matrix4(position: position, rotation: rotation, scale: Vector3(repeating: size)))
-      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.startZ, radius: 0.16 * size))
+      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.originZ, radius: 0.16 * size))
     }
 
     return zip(matrices, variants).flatMap { group, variant -> [Node] in

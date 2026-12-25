@@ -351,15 +351,20 @@ final class CareerTests: XCTestCase {
   }
 
   /// A player who starts 2 % off a good drive, gains 1.6 % for every ten levels, and spends what is left after saving for the next car.
-  func testProgressIsSteady() throws {
-    Career(defaults: defaults).upgrade(.tyres)
+  private func seeded() throws -> Career {
     let saved = try XCTUnwrap(defaults.data(forKey: "powerstage.career").flatMap { String(data: $0, encoding: .utf8) })
     defaults.set(Data(saved.replacingOccurrences(of: #""seed":\d+"#, with: #""seed":5"#, options: .regularExpression).utf8), forKey: "powerstage.career")
-    let career = Career(defaults: defaults)
+    return Career(defaults: defaults)
+  }
+
+  func testProgressIsSteady() throws {
+    Career(defaults: defaults).upgrade(.tyres)
+    var career = try seeded()
     XCTAssertEqual(career.selected.setup[.tyres], 1)
     var lines: [String] = []
     for season in Season.all {
       if season.number > 1, !career.startSeason(season.number) { return XCTFail("season \(season.number) is locked\n" + lines.joined(separator: "\n")) }
+      career = try seeded()
       for index in season.rallies.indices {
         XCTAssertEqual(career.rallyIndex, index)
         let levels = Component.allCases.reduce(0) { $0 + career.selected.setup[$1] }

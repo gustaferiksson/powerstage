@@ -265,6 +265,7 @@ public final class Game {
   public func place(at z: Double) {
     stage?.vehicle.placeOnRoad(z)
     stage?.world.fill(z)
+    race?.skip(to: z)
   }
 
   private func leave() {
@@ -345,7 +346,7 @@ public final class Game {
   private func endReplay() {
     guard let stage, let state = stateBeforeReplay else { return }
     stage.vehicle.show(state)
-    stage.world.fill(state.z)
+    stage.world.fill(stage.road.stationNear(state.x, state.z))
     stateBeforeReplay = nil
     hud.endReplay()
   }
@@ -380,7 +381,7 @@ public final class Game {
     case .restart: if isRacing { isCareerStage ? pause() : start() }
     case .recover:
       guard hud.mode == .driving, let stage, race?.isWaiting == false else { return }
-      stage.vehicle.placeOnRoad(stage.road.locate(stage.vehicle.state.x, stage.vehicle.state.z).row.z)
+      stage.vehicle.placeOnRoad(stage.road.locate(stage.vehicle.state.x, stage.vehicle.state.z).row.station)
     case .camera where hud.mode == .replay:
       let views = [CameraView.replay, .chase, .bonnet, .driver]
       replayView = views[((views.firstIndex(of: replayView) ?? 0) + 1) % views.count]
@@ -498,14 +499,14 @@ public final class Game {
       if let event = race.update(delta, controls) { events.append(event) }
       if !race.isWaiting && replay.seconds < race.time + 2 { replay.record(delta, vehicle.state, controls) }
     } else {
-      vehicle.update(delta, controls, stage.world.treesNear(vehicle.state.z))
+      vehicle.update(delta, controls, stage.world.treesNear(stage.road.stationNear(vehicle.state.x, vehicle.state.z)))
       if arc > stage.road.finishArc { place(at: START_Z) }
     }
 
     stage.rebase()
     let (state, origin, camera) = (vehicle.state, stage.origin, stage.chase.camera)
     let shownView = shownView
-    stage.world.update(state.z, delta: delta)
+    stage.world.update(stage.road.stationNear(state.x, state.z), delta: delta)
     model.rig.update(state, origin: origin, isBraking: controls.brake > 0.1 || controls.handbrake > 0.5)
     if stage.isNight { stage.sky.sky.lights = model.rig.lights }
     stage.tracks.update(state, origin: origin)
@@ -584,6 +585,7 @@ public final class Game {
       hud.showCount(left)
       audio?.beep(left == 0 ? .go : .count)
     case .split(let kilometre, let seconds, let best): hud.showSplit(kilometre: kilometre, seconds: seconds, best: best)
+    case .shortcut: hud.showMessage("No short cuts")
     case .stranded: hud.showMessage("Press X to get back on the road")
     case .finished(let seconds, let best):
       if isCareerStage {

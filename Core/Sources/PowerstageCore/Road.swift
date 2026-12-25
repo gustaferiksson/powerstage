@@ -18,6 +18,9 @@ private let CORNER_BANKS = (gentlest: 130.0, sharpest: 18.0, run: 20.0, fade: 12
 private let OPEN_GROUND = 24.0
 private let VALLEY_SIDE = -1.0
 let RAIL_GAP = 1.4
+private let ICE_FADE = 14.0
+/// A wall stands where the land 14 m beside the road is this much lower, sooner on the outside of a bend, and not around the inside of a hairpin.
+private let PARAPET = (drop: 5.5, leastDrop: 2.5, bend: 90.0, inside: 25.0, gap: 14.0, shortest: 14.0)
 
 @inline(__always) private func lattice(_ x: Int32, _ y: Int32) -> Double {
   let a = x &* 374761393 &+ y &* 668265263
@@ -84,9 +87,15 @@ struct MappedRoad {
   let crowds: [Double]
   var yellowHouse: (at: Double, offset: Double)?
   let half: (from: Double, to: Double)
+  var mountain: Mountain?
 
   var halved: MappedRoad {
     let (start, end) = half
+    if mountain != nil {
+      var next = self
+      next.mountain!.stretch = half
+      return next
+    }
     return MappedRoad(
       survey: survey.cut(start, end),
       jumps: jumps.filter { $0.at > start && $0.at < end }.map { ($0.at - start, $0.height) },
@@ -182,6 +191,8 @@ private func bankAt(_ arc: Double, turns: [Bend], side: Double, cornerCut: Doubl
 
 private struct RoadTable {
   var x = [0.0]
+  /// Empty on a road that follows z.
+  var z: [Double] = []
   var heading = [0.0]
   var curvature = [0.0]
   var arc = [-LEAD]
@@ -295,6 +306,49 @@ private func traceRoad(_ plan: RoadPlan) -> (table: RoadTable, bends: [Bend], ch
   return (pen.table, bends, chicanes, surveyStart, finishArc)
 }
 
+/// Every 0.5 m of the road itself, with the real road before the start and after the finish. The survey starts LEAD before the place that has x and z 0.
+private func traceMountainRoad(_ survey: Survey, _ stretch: (from: Double, to: Double)) -> (table: RoadTable, bends: [Bend], chicanes: [Chicane], surveyStart: Double, finishArc: Double) {
+  let curvatures = survey.curvatures.map { Double($0) / 10000 }
+  let count = Int(Double(curvatures.count - 1) * SURVEY.step / Z_STEP)
+  let parts = Int(jsRound(Z_STEP / ARC_STEP))
+  var (x, z, heading) = (0.0, 0.0, survey.startHeading * .pi / 180)
+  var table = RoadTable(x: [], z: [], heading: [], curvature: [], arc: [])
+  for index in 0...count {
+    let along = Double(index) * Z_STEP
+    table.x.append(x)
+    table.z.append(z)
+    table.heading.append(heading)
+    table.curvature.append(between(curvatures, along / SURVEY.step))
+    table.arc.append(along - stretch.from)
+    for part in 0..<parts {
+      let curvature = between(curvatures, (along + (Double(part) + 0.5) * ARC_STEP) / SURVEY.step)
+      let middle = heading + curvature * ARC_STEP / 2
+      heading += curvature * ARC_STEP
+      x += sin(middle) * ARC_STEP
+      z += cos(middle) * ARC_STEP
+    }
+  }
+  let origin = Int(LEAD / Z_STEP)
+  let (originX, originZ) = (table.x[origin], table.z[origin])
+  let unused = Int((stretch.from - LEAD) / Z_STEP)
+  table.x = table.x.dropFirst(unused).map { $0 - originX }
+  table.z = table.z.dropFirst(unused).map { $0 - originZ }
+  table.heading.removeFirst(unused)
+  table.curvature.removeFirst(unused)
+  table.arc.removeFirst(unused)
+  let bends = surveyBends(survey.curvatures, from: -stretch.from).filter { $0.start > table.arc[0] }
+  return (table, bends, [], -stretch.from, stretch.to - stretch.from)
+}
+
+/// The runs of the road, as indexes of its table, that need a wall. Short gaps are closed and short walls left out.
+private func findParapets(_ isSteep: [Bool]) -> [(Int, Int)] {
+  var runs: [(from: Int, to: Int)] = []
+  for index in isSteep.indices where isSteep[index] {
+    if let last = runs.last, Double(index - last.to) * Z_STEP < PARAPET.gap { runs[runs.count - 1].to = index } else { runs.append((index, index)) }
+  }
+  return runs.filter { Double($0.to - $0.from) * Z_STEP > PARAPET.shortest }
+}
+
 private struct NearestGrid {
   let lowX: Double
   let columns: Int
@@ -342,6 +396,8 @@ private struct NearestGrid {
 }
 
 public struct RoadRow {
+  /// Where this is on the road: z on a road that follows z, the arc on a mountain road. Every z that names a place on the road is a station.
+  public let station: Double
   public let z: Double
   public let x: Double
   public let heading: Double
@@ -354,6 +410,8 @@ public struct RoadRow {
   let leftBank: Double
   let rightBank: Double
   public let camber: Double
+  /// How much of the grip is lost to ice and snow on the road.
+  let ice: Double
 }
 
 public struct RoadPlace {
@@ -374,7 +432,9 @@ public final class Road {
   private let woodland: Double
   private let relief: Relief
   private let table: RoadTable
-  private let nearest: NearestGrid
+  private let nearest: NearestGrid?
+  let ground: MountainGround?
+  private let ice: [Double]
   private let elevations: [Double]
   private let halfWidths: [Double]
   private let leftBanks: [Double]
@@ -383,8 +443,9 @@ public final class Road {
 
   public init(_ plan: RoadPlan) {
     let relief = plan.relief
-    let (table, bends, chicanes, surveyStart, finishArc) = traceRoad(plan)
     let mapped = plan.mapped
+    let mountain = mapped?.mountain
+    let (table, bends, chicanes, surveyStart, finishArc) = mountain.map { traceMountainRoad(mapped!.survey, $0.stretch) } ?? traceRoad(plan)
     let lips = plan.jumps.map { (bends[$0.afterBend].end + $0.run, $0.height) } + (mapped?.jumps ?? []).map { (surveyStart + $0.at, $0.height) }
     let jumps = lips.map { Jump(lip: $0, height: $1, ramp: 10 + 10 * $1, landing: 16 + 14 * $1) }
     let widths = plan.widths.map { (bends[$0.fromBend].middle, bends[$0.toBend].middle, $0.halfWidth) }
@@ -395,18 +456,34 @@ public final class Road {
     fields = (mapped?.fields ?? []).map { (surveyStart + $0.from, surveyStart + $0.to) }
     crowds = (mapped?.crowds ?? []).map { surveyStart + $0 }
     yellowHouse = mapped?.yellowHouse.map { (surveyStart + $0.at, $0.offset) }
-    rails = bends
-      .filter { $0.radius <= ($0.sign == -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside) }
-      .map { Rail(start: $0.start - 8, end: $0.end + 8, side: -$0.sign) }
-    halfWidths = table.arc.map { widthAt($0, turns: turns, widths: widths) }
+    let halfWidths = table.arc.map { widthAt($0, turns: turns, widths: widths) }
     leftBanks = table.arc.map { bankAt($0, turns: turns, side: 1, cornerCut: relief.cornerCut) }
     rightBanks = table.arc.map { bankAt($0, turns: turns, side: -1, cornerCut: relief.cornerCut) }
-    nearest = NearestGrid(table.x)
     last = table.x.count - 2
-    elevations = table.arc.map { arc in
+    let elevations = table.arc.map { arc in
       if let survey = mapped?.survey { return smoothly(survey.heights, (arc - surveyStart) / survey.heightStep) + liftAt(arc, jumps) }
       let climbs = 15 * noise(arc / 270, 21.5) + 4 * noise(arc / 95, 29.5) + 1.5 * noise(arc / 41, 37.5)
       return relief.climb * climbs + liftAt(arc, jumps)
+    }
+    (self.halfWidths, self.elevations) = (halfWidths, elevations)
+    guard let mountain else {
+      (nearest, ground, ice) = (NearestGrid(table.x), nil, table.x.map { _ in 0 })
+      rails = bends
+        .filter { $0.radius <= ($0.sign == -VALLEY_SIDE ? plan.rails.valley : plan.rails.hillside) }
+        .map { Rail(start: $0.start - 8, end: $0.end + 8, side: -$0.sign) }
+      return
+    }
+    let ground = MountainGround(mountain, stations: (-LEAD, Z_STEP), xs: table.x, zs: table.z, elevations: elevations, surveyStart: surveyStart)
+    (nearest, self.ground) = (nil, ground)
+    ice = table.arc.map { arc in
+      mountain.ice.reduce(0) { max($0, $1.amount * smoothstep($1.from - ICE_FADE, $1.from, arc - surveyStart) * smoothstep($1.to + ICE_FADE, $1.to, arc - surveyStart)) }
+    }
+    rails = [-1.0, 1].flatMap { side in
+      findParapets(table.x.indices.map { index in
+        let (across, curvature) = (side * 14, table.curvature[index] * side)
+        let drop = elevations[index] - ground.at(table.x[index] + across * cos(table.heading[index]), table.z[index] - across * sin(table.heading[index]))
+        return curvature < 1 / PARAPET.inside && drop > (curvature < -1 / PARAPET.bend ? PARAPET.leastDrop : PARAPET.drop)
+      }).map { Rail(start: table.arc[$0], end: table.arc[$1], side: side) }
     }
   }
 
@@ -418,7 +495,8 @@ public final class Road {
     let heading = between(table.heading)
     let curvature = between(table.curvature)
     return RoadRow(
-      z: z,
+      station: z,
+      z: table.z.isEmpty ? z : between(table.z),
       x: between(table.x),
       heading: heading,
       curvature: curvature,
@@ -429,9 +507,19 @@ public final class Road {
       halfWidth: between(halfWidths),
       leftBank: between(leftBanks),
       rightBank: between(rightBanks),
-      camber: max(-0.07, min(0.07, curvature * 2.4))
+      camber: max(-0.07, min(0.07, curvature * 2.4)),
+      ice: between(ice)
     )
   }
+
+  /// The station to ask the world for when a car is at a place.
+  public func stationNear(_ x: Double, _ z: Double) -> Double { ground == nil ? z : locate(x, z).row.station }
+
+  /// The first and last station that the road is drawn for.
+  var stations: ClosedRange<Double> { table.arc[0]...table.arc[last] }
+
+  /// How much the station grows with a metre of road.
+  func advance(_ row: RoadRow) -> Double { ground == nil ? row.cos : 1 }
 
   public func zAtArc(_ arc: Double) -> Double {
     var (low, high) = (0, last + 1)
@@ -444,13 +532,13 @@ public final class Road {
   }
 
   public func locate(_ x: Double, _ z: Double) -> RoadPlace {
-    var row = at(nearest.z(x, z))
-    for _ in 0..<4 {
+    var row = at(ground?.station(x, z) ?? nearest!.z(x, z))
+    for _ in 0..<(ground == nil ? 4 : 8) {
       let along = (x - row.x) * row.sin + (z - row.z) * row.cos
       if abs(along) < 0.01 { break }
       let offset = (x - row.x) * row.cos - (z - row.z) * row.sin
-      let move = along * row.cos / max(0.4, 1 - row.curvature * offset)
-      row = at(row.z + max(-10, min(10, move)))
+      let move = along * advance(row) / max(0.4, 1 - row.curvature * offset)
+      row = at(row.station + max(-10, min(10, move)))
     }
     let offset = (x - row.x) * row.cos - (z - row.z) * row.sin
     return RoadPlace(row: row, offset: offset, distance: hypot(x - row.x, z - row.z))
@@ -460,8 +548,8 @@ public final class Road {
     let (row, offset, distance) = (place.row, place.offset, place.distance)
     let spread = distance + ROAD_HALF_WIDTH - row.halfWidth
     let reach = row.halfWidth + 1.3
-    let hold = 1 - smoothstep(6, 16, distance)
-    let base = hold == 1 ? row.elevation : at(z).elevation
+    let hold = ground == nil ? 1 - smoothstep(6, 16, distance) : 1 - smoothstep(row.halfWidth + 1.2, row.halfWidth + 4, distance)
+    let base = hold == 1 ? row.elevation : ground?.at(x, z) ?? at(z).elevation
     let surface = base + (row.elevation - base + row.camber * max(-reach, min(reach, offset))) * hold
     if spread < 3 { return surface }
 

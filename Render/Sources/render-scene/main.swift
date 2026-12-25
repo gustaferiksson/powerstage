@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 // spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
-  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja> <steps> [name=value ...]")
+  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja|turini> <steps> [name=value ...]")
 }
 let options = Dictionary(uniqueKeysWithValues: arguments.dropFirst(4).map { argument in
   let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
@@ -93,7 +93,7 @@ for _ in 0..<steps {
   game.refreshHud(delta: delta)
 }
 if !isGarage, let back = options["back"].flatMap(Double.init) {
-  game.place(at: stage.vehicle.state.z - back)
+  game.place(at: stage.road.stationNear(stage.vehicle.state.x, stage.vehicle.state.z) - back)
   game.step(delta, controls: nil, lines: height)
 }
 for _ in 0..<(options["brake"].flatMap(Int.init) ?? 0) { game.step(delta, controls: Controls(brake: 0.8), lines: height) }
@@ -101,7 +101,7 @@ if options["pause"] != nil { game.pause() }
 // The build queue runs in real time, the steps above do not.
 if !isGarage {
   started = Date()
-  stage.world.fill(stage.vehicle.state.z)
+  stage.world.fill(stage.road.stationNear(stage.vehicle.state.x, stage.vehicle.state.z))
   print("filled in", Date().timeIntervalSince(started))
 }
 

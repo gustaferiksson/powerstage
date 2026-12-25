@@ -18,6 +18,8 @@ func phrase(for note: PaceNote) -> String {
   case .jump: return "jump"
   case .chicaneLeft: return "chicane left"
   case .chicaneRight: return "chicane right"
+  case .hairpinLeft: return "hairpin left"
+  case .hairpinRight: return "hairpin right"
   }
 }
 

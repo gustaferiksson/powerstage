@@ -455,6 +455,21 @@ fragment half4 standardFragment(
   half3 grass = mix(blades, tufts, 0.4h) * mix(half3(0.6, 0.76, 0.66), half3(0.96, 0.9, 0.78), saturate(meadow * 1.5h - 1.0h));
   half3 gravel = half3(0.25, 0.22, 0.175) * mix(half3(1.0), fine, 1.2h);
   half3 verge = mix(gravel, grass, half(smoothstep(grassFrom, grassFrom + 0.65, away + (float(tufts.g) / 0.155 - 1.0) * 0.7 + ragged)));
+#ifdef PASS
+  // World space, from the smooth normal: what is too steep for grass is rock.
+  float upward = toWorld(frame, unitNormal).y;
+  half cliff = half(smoothstep(0.72, 0.62, upward + (float(meadow) - 1.0) * 0.12 + ragged * 0.05) * smoothstep(3.9, 5.0, away));
+  half3 rock = half3(0.3, 0.285, 0.26) * mix(half3(1.0), fine, 0.55h) * mix(1.0h, broad, 0.75h) * mix(1.0h, middling, 0.5h);
+  verge = mix(verge * half3(0.86, 0.8, 0.72), rock, cliff);
+  half woods = vertexColor.b * half(smoothstep(230.0, 430.0, length(toEye)));
+  verge = mix(verge, half3(0.022, 0.036, 0.02) * mix(1.0h, meadow, 0.6h), woods * 0.94h);
+  float lying = float(vertexColor.r) * 1.5 - 0.35 + (float(middling) - 1.0) * 0.45 + (float(tufts.g) / 0.155 - 1.0) * 0.35;
+  half settled = half(smoothstep(0.1, 0.42, lying) * smoothstep(0.62, 0.8, upward)) * (1.0h - woods * 0.7h);
+  verge = mix(verge, half3(0.8, 0.84, 0.9) * mix(1.0h, middling, 0.15h), settled);
+  half frozen = vertexColor.g * 2.4h;
+  half slush = saturate(frozen * (0.55h + 0.75h * (middling * 0.6h + broad * 0.4h)) + half(smoothstep(1.4, 3.2, away)) * min(frozen, 0.6h) - 0.42h * half(smoothstep(0.55, 0.25, abs(away - 1.0))));
+  roadway = mix(roadway, half3(0.62, 0.67, 0.73) * mix(1.0h, fine.g, 0.3h), slush * 0.85h);
+#endif
   diffuseColor.rgb = mix(verge, roadway, trodden);
 #elif defined(FOLIAGE)
   half4 leaf = map.sample(leafSampler, mapUv);
@@ -608,7 +623,7 @@ fragment half4 standardFragment(
   float zip = smoothstep(0.008, 0.004, abs(figure.x)) * step(0.0, figure.z);
   float3 shell = float3(vertexColor) * (1.0 - zipShade * zip);
   diffuseColor.rgb = half3(shell * worn.x + trousers * worn.y + hat * worn.z + skin * worn.w + 0.022 * max(0.0, 1.0 - worn.x - worn.y - worn.z - worn.w));
-#else
+#elif !defined(PASS)
   diffuseColor.rgb *= vertexColor;
 #endif
 
@@ -645,6 +660,9 @@ fragment half4 standardFragment(
   roughnessFactor = mix(0.95, 0.86, float(trodden));
 #elif defined(TARMAC_GROUND)
   roughnessFactor = mix(0.95, 0.84, float(trodden));
+#ifdef PASS
+  roughnessFactor = mix(roughnessFactor, 0.4, float(trodden * slush));
+#endif
 #endif
   roughnessFactor = mix(roughnessFactor, 0.08, gloss);
 

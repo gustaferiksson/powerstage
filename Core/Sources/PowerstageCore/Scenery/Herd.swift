@@ -71,7 +71,7 @@ final class Herd {
     let (shape, paint): (Sculpture, ShaderVariant.Painting) = switch stage {
     case .tarmac, .ouninpohja: (Sculpture(cell: 0.036, from: Vector3(-0.5, -0.08, -1.1), to: Vector3(0.5, 1.6, 1.6), distance: cowDistance), .cow)
     case .sand: (Sculpture(cell: 0.042, from: Vector3(-0.5, -0.1, -1.15), to: Vector3(0.5, 2.35, 2.05), distance: camelDistance), .camel)
-    case .snow, .vargasen: (Sculpture(cell: 0.03, from: Vector3(-0.48, -0.08, -0.8), to: Vector3(0.48, 2.32, 1.24), distance: reindeerDistance), .reindeer)
+    default: (Sculpture(cell: 0.03, from: Vector3(-0.48, -0.08, -0.8), to: Vector3(0.48, 2.32, 1.24), distance: reindeerDistance), .reindeer)
     }
     geometry = sculpt(shape)
     material = StandardMaterial {
@@ -101,7 +101,7 @@ final class Herd {
       position.y -= 0.03
       let turn = Quaternion(axis: Vector3(0, 1, 0), angle: facing + (random() - 0.5) * 0.9)
       matrices.append(Matrix4(position: position, rotation: turn, scale: Vector3(repeating: size)))
-      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.startZ, radius: 0.5))
+      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.originZ, radius: 0.5))
     }
     return InstancedMesh(geometry, material, matrices: matrices, colors: matrices.map { _ in Color(1, 1, 1) })
   }
