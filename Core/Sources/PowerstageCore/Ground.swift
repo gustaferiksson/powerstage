@@ -3,9 +3,13 @@ func createGroundMaterial(_ stage: StageId, anisotropy: Int) throws -> StandardM
     Texture(try loadImage("\(name).webp"), TextureOptions(isSrgb: name.hasSuffix("color"), isRepeating: true, anisotropy: anisotropy))
   }
   let variant: ShaderVariant = switch stage {
-  case .snow: .snowGround(color: try load("snow-color"), normal: try load("snow-normal"))
+  case .snow, .vargasen: .snowGround(color: try load("snow-color"), normal: try load("snow-normal"))
   case .sand: .sandGround(color: try load("sand-color"), normal: try load("sand-normal"))
   case .tarmac: .tarmacGround(
+    color: try load("asphalt-color"), normal: try load("asphalt-normal"),
+    grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
+  )
+  case .ouninpohja: .gravelGround(
     color: try load("asphalt-color"), normal: try load("asphalt-normal"),
     grassColor: try load("grass-color"), grassNormal: try load("grass-normal")
   )

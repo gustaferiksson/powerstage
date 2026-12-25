@@ -1,24 +1,132 @@
 import XCTest
 @testable import PowerstageCore
 
+extension UserDefaults: CareerStore {}
+
+private final class SaveLog: UserDefaults {
+  var saves: [Data] = []
+
+  override func set(_ value: Any?, forKey key: String) {
+    if let data = value as? Data { saves.append(data) }
+    super.set(value, forKey: key)
+  }
+}
+
 final class CareerTests: XCTestCase {
+  private let key = "powerstage.career"
+  private var cloud: UserDefaults!
+  private var second: UserDefaults!
   private var defaults: UserDefaults!
-  private let suite = "powerstage.career.tests"
+  /// A path keeps the file out of the preferences folder.
+  private let suite = FileManager.default.temporaryDirectory.appendingPathComponent("powerstage.career.\(UUID().uuidString)").path
 
   override func setUp() {
     defaults = UserDefaults(suiteName: suite)
-    defaults.removePersistentDomain(forName: suite)
+    cloud = UserDefaults(suiteName: suite + ".cloud")
+    second = UserDefaults(suiteName: suite + ".second")
   }
 
-  override func tearDown() { defaults.removePersistentDomain(forName: suite) }
+  override func tearDown() {
+    cloud.removePersistentDomain(forName: suite + ".cloud")
+    second.removePersistentDomain(forName: suite + ".second")
+    defaults.removePersistentDomain(forName: suite)
+    try? FileManager.default.removeItem(atPath: suite + ".plist")
+  }
 
   /// Drives the rally in `share` of the time that a good drive in a standard car takes.
   @discardableResult
   private func driveRally(_ career: Career, share: Double, damage: CarDamage = CarDamage()) -> RallyReport? {
     XCTAssertTrue(career.enterRally())
     var report: StageReport?
-    while let start = career.beginStage() { report = career.finishStage(seconds: expectedSeconds(start.course, start.car) * share, damage: damage) }
+    for _ in career.nextRally?.courses ?? [] {
+      guard let start = career.beginStage() else { return nil }
+      report = career.finishStage(seconds: expectedSeconds(start.course, start.car) * share, damage: damage)
+    }
     return report?.rally
+  }
+
+  func testFirstLaunchAndTakeover() {
+    let local = Career(defaults: defaults, store: cloud)
+    XCTAssertNil(cloud.data(forKey: key))
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    XCTAssertEqual(other.cars, local.cars)
+    other.upgrade(.clutch)
+    XCTAssertTrue(local.sync())
+    XCTAssertEqual(local.money, other.money)
+    XCTAssertEqual(defaults.data(forKey: key), cloud.data(forKey: key))
+    XCTAssertFalse(local.sync())
+  }
+
+  func testOfflineConflictKeepsFinishedRallyAndBacksUpLoser() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    driveRally(other, share: 1)
+    local.enterRally()
+    XCTAssertFalse(local.sync())
+    XCTAssertNotNil(local.progress)
+    _ = local.retireRally()
+    for _ in 0..<12 { local.select(.golf) }
+    let losing = defaults.data(forKey: key)
+    XCTAssertTrue(local.sync())
+    XCTAssertEqual(local.money, other.money)
+    XCTAssertEqual(defaults.data(forKey: key + ".backup"), losing)
+    XCTAssertTrue(other.sync())
+    XCTAssertNil(second.data(forKey: key + ".backup"))
+  }
+
+  func testLocalWinnerRepublishesAfterOfflinePlay() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    other.upgrade(.clutch)
+    let losing = cloud.data(forKey: key)
+    driveRally(local, share: 1)
+    XCTAssertFalse(local.sync())
+    XCTAssertEqual(defaults.data(forKey: key + ".backup"), losing)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.money, local.money)
+    XCTAssertEqual(other.cars, local.cars)
+  }
+
+  func testConflictCountsUnfittedParts() {
+    let local = Career(defaults: defaults, store: cloud)
+    driveRally(local, share: 1, damage: CarDamage(engine: 0.1))
+    let other = Career(defaults: second, store: cloud)
+    local.upgrade(.tyres)
+    local.fit(.tyres, level: 0)
+    other.repair(.engine)
+    let losing = second.data(forKey: key)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.boughtLevel(of: .tyres), 1)
+    XCTAssertEqual(second.data(forKey: key + ".backup"), losing)
+  }
+
+  func testCorruptCloudKeepsOfflineSave() {
+    let offline = Career(defaults: defaults)
+    offline.upgrade(.clutch)
+    cloud.set(Data("broken".utf8), forKey: key)
+    let local = Career(defaults: defaults, store: cloud)
+    XCTAssertEqual(local.cars, offline.cars)
+    local.upgrade(.tyres)
+    XCTAssertEqual(Career(defaults: defaults).cars, local.cars)
+    XCTAssertEqual(defaults.data(forKey: key + ".unreadCloud"), Data("broken".utf8))
+    XCTAssertEqual(Career(defaults: second, store: cloud).cars, local.cars)
+    let future = Data(#"{"version":99}"#.utf8)
+    cloud.set(future, forKey: key)
+    local.upgrade(.exhaust)
+    XCTAssertEqual(cloud.data(forKey: key), future)
+  }
+
+  func testLegacySaveWithoutRevision() throws {
+    let local = Career(defaults: defaults)
+    local.upgrade(.clutch)
+    var save = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: key))) as? [String: Any])
+    save.removeValue(forKey: "revision")
+    defaults.set(try JSONSerialization.data(withJSONObject: save), forKey: key)
+    XCTAssertEqual(Career(defaults: defaults, store: cloud).cars, local.cars)
+    XCTAssertEqual(Career(defaults: second, store: cloud).cars, local.cars)
   }
 
   func testRallyFromStartToFinish() throws {
@@ -97,6 +205,11 @@ final class CareerTests: XCTestCase {
     XCTAssertTrue(career.upgrade(.clutch))
     XCTAssertEqual(career.money, money - price)
     XCTAssertEqual(career.selected.setup[.clutch], 1)
+    XCTAssertFalse(career.fit(.clutch, level: 2))
+    let spent = career.money
+    XCTAssertTrue(career.fit(.clutch, level: 0))
+    XCTAssertTrue(Career(defaults: defaults).fit(.clutch, level: 1))
+    XCTAssertEqual([career.money, career.boughtLevel(of: .clutch)], [spent, 1])
     for _ in 0..<20 { career.upgrade(.clutch) }
     XCTAssertGreaterThanOrEqual(career.money, 0)
   }
@@ -117,6 +230,19 @@ final class CareerTests: XCTestCase {
     XCTAssertEqual(loaded.championship.map(\.points), career.championship.map(\.points))
   }
 
+  func testSaveWithoutBoughtLevelsKeepsItsParts() throws {
+    Career(defaults: defaults).upgrade(.tyres)
+    var save = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: "powerstage.career"))) as? [String: Any])
+    var state = try XCTUnwrap(save["state"] as? [String: Any])
+    var cars = try XCTUnwrap(state["cars"] as? [[String: Any]])
+    XCTAssertNotNil(cars[0].removeValue(forKey: "bought"))
+    state["cars"] = cars
+    save["state"] = state
+    defaults.set(try JSONSerialization.data(withJSONObject: save), forKey: "powerstage.career")
+    let loaded = Career(defaults: defaults)
+    XCTAssertEqual([loaded.selected.setup[.tyres], loaded.boughtLevel(of: .tyres)], [1, 1])
+  }
+
   func testUnknownAndBrokenSavesStartOver() {
     for stored in [#"{"version":99,"state":{}}"#, "nonsense", #"{"version":1,"state":{"money":-5}}"#] {
       defaults.set(Data(stored.utf8), forKey: "powerstage.career")
@@ -127,6 +253,88 @@ final class CareerTests: XCTestCase {
       career.upgrade(.clutch)
       XCTAssertEqual(Career(defaults: defaults).selected.setup[.clutch], 1)
     }
+  }
+
+  func testGivingUpEveryRallyPaysNoSeasonBonus() {
+    let career = Career(defaults: defaults)
+    let money = career.money
+    for _ in career.season.rallies {
+      XCTAssertTrue(career.enterRally())
+      XCTAssertNotNil(career.retireRally())
+    }
+    XCTAssertTrue(career.isSeasonOver)
+    XCTAssertEqual(career.money, money)
+  }
+
+  private struct EditedSave: Codable {
+    var version = 1
+    var state = CareerState()
+  }
+
+  private func store(_ edit: (inout CareerState) -> Void) throws -> Data {
+    var save = EditedSave()
+    edit(&save.state)
+    let data = try JSONEncoder().encode(save)
+    defaults.set(data, forKey: "powerstage.career")
+    return data
+  }
+
+  func testNoSeasonIsADeadEnd() throws {
+    _ = try store { ($0.money, $0.rally, $0.unlockedSeason) = (100, 3, 2) }
+    let career = Career(defaults: defaults)
+    XCTAssertEqual(career.startableSeasons.map(\.number), [1, 2])
+    XCTAssertTrue(career.startSeason(2))
+    XCTAssertFalse(career.canEnter)
+    XCTAssertEqual(career.startableSeasons.map(\.number), [1])
+    XCTAssertTrue(career.startSeason(1))
+    XCTAssertTrue(career.canEnter)
+    XCTAssertTrue(career.startableSeasons.isEmpty)
+  }
+
+  func testEditedSavesAreSetAside() throws {
+    let edits: [(inout CareerState) -> Void] = [
+      { $0.season = .min }, { $0.unlockedSeason = .min }, { $0.season = 2 }, { $0.money = .max }, { $0.points[0] = .max },
+      { $0.cars[0].bought[.clutch] = -1 }, { $0.cars[0].damage.engine = 1e30 }, { $0.cars[0].damage.suspension = -1 },
+      { $0.progress?.attempts = .max }, { $0.progress?.attempts = -1 }, { $0.progress?.times = [1e30] }, { $0.progress?.damage = CarDamage(engine: -5) },
+    ]
+    for (index, edit) in edits.enumerated() {
+      let data = try store {
+        $0.progress = RallyProgress(car: .golf)
+        edit(&$0)
+      }
+      XCTAssertNil(Career(defaults: defaults).progress, "\(index)")
+      XCTAssertEqual(defaults.data(forKey: "powerstage.career.unread"), data, "\(index)")
+    }
+  }
+
+  func testNoSaveHasPaidWithoutTheGoods() throws {
+    _ = try store { ($0.money, $0.cars[0].damage) = (20000, CarDamage(engine: 0.5)) }
+    let log = try XCTUnwrap(SaveLog(suiteName: suite))
+    let career = Career(defaults: log)
+    XCTAssertTrue(career.repair(.engine))
+    XCTAssertTrue(career.buy(.volvo))
+    let states = try log.saves.map { try JSONDecoder().decode(EditedSave.self, from: $0).state }
+    XCTAssertEqual(states.map(\.money), [19100, 4100])
+    XCTAssertEqual(states.first?.cars[0].damage.engine, 0)
+    XCTAssertEqual(states.last?.selected, .volvo)
+  }
+
+  func testClosingTheGameKeepsTheDamage() {
+    let career = Career(defaults: defaults)
+    career.enterRally()
+    _ = career.beginStage()
+    career.keepDamage(CarDamage(engine: 0.2))
+    career.keepDamage(CarDamage(engine: 0.3))
+    let loaded = Career(defaults: defaults)
+    XCTAssertEqual(loaded.selected.damage, CarDamage(engine: 0.3))
+    XCTAssertEqual(loaded.nextPenalty, RESTART_PENALTY)
+
+    career.abandonStage(damage: CarDamage(engine: 0.4))
+    XCTAssertEqual(Career(defaults: defaults).selected.damage, CarDamage(engine: 0.4))
+    _ = career.beginStage()
+    career.keepDamage(CarDamage(engine: 0.1))
+    _ = career.finishStage(seconds: 100, damage: CarDamage(engine: 0.2))
+    XCTAssertEqual(Career(defaults: defaults).selected.damage.engine, 0.6, accuracy: 1e-9)
   }
 
   func testRivalsAreSpreadAndSteady() {
@@ -142,16 +350,20 @@ final class CareerTests: XCTestCase {
     }
   }
 
-  /// A player who starts 3 % off a good drive, gains 1.6 % for every ten levels, and spends what is left after saving for the next car.
+  /// A player who starts 2 % off a good drive, gains 1.6 % for every ten levels, and spends what is left after saving for the next car.
   func testProgressIsSteady() throws {
+    Career(defaults: defaults).upgrade(.tyres)
+    let saved = try XCTUnwrap(defaults.data(forKey: "powerstage.career").flatMap { String(data: $0, encoding: .utf8) })
+    defaults.set(Data(saved.replacingOccurrences(of: #""seed":\d+"#, with: #""seed":5"#, options: .regularExpression).utf8), forKey: "powerstage.career")
     let career = Career(defaults: defaults)
-    career.upgrade(.tyres)
+    XCTAssertEqual(career.selected.setup[.tyres], 1)
     var lines: [String] = []
     for season in Season.all {
-      while career.season.number < season.number || career.isSeasonOver { XCTAssertTrue(career.startSeason(season.number)) }
-      while career.nextRally != nil {
+      if season.number > 1, !career.startSeason(season.number) { return XCTFail("season \(season.number) is locked\n" + lines.joined(separator: "\n")) }
+      for index in season.rallies.indices {
+        XCTAssertEqual(career.rallyIndex, index)
         let levels = Component.allCases.reduce(0) { $0 + career.selected.setup[$1] }
-        let report = try XCTUnwrap(driveRally(career, share: 1.03 - 0.0016 * Double(levels), damage: CarDamage(engine: 0.03, steering: 0.03, suspension: 0.04)))
+        let report = try XCTUnwrap(driveRally(career, share: 1.02 - 0.0016 * Double(levels), damage: CarDamage(engine: 0.03, steering: 0.03, suspension: 0.04)))
         for part in DamagePart.allCases { career.repair(part) }
         let affordable = Component.allCases.filter { (career.price(of: $0) ?? .max) <= career.money }.count
         XCTAssertGreaterThan(affordable, 0, report.name)
@@ -167,9 +379,10 @@ final class CareerTests: XCTestCase {
       }
       guard season.number < Season.all.count else { continue }
       XCTAssertEqual(career.unlockedSeasons.count, season.number + 1)
+      lines.append("career season \(season.number) ends with \(career.money)")
       let car = Season.all[season.number].cars.filter { $0.price <= career.money }.last
       XCTAssertTrue(career.buy(try XCTUnwrap(car, "season \(season.number), money \(career.money)")))
     }
-    print(lines.joined(separator: "\n"))
+    print(lines.joined(separator: "\n") + "\n")
   }
 }

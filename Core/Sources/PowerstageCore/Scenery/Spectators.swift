@@ -198,7 +198,7 @@ final class Spectators {
   private let bannerMaterial: StandardMaterial
 
   init(_ grain: Texture, _ stage: StageId) {
-    let isWarm = stage != .snow
+    let isWarm = !stage.hasSnow
     let sculpted = concurrentMap(POSES.count * 2) { slot in
       sculptFigure(POSES[slot / 2], isWarm: isWarm, cell: slot % 2 == 0 ? FINE_CELL : COARSE_CELL)
     }
@@ -256,7 +256,7 @@ final class Spectators {
 
   private func findCrowds(_ site: Site) -> [Crowd] {
     let road = site.road
-    let stops = [(52, 9), (road.finishArc - 9, 13)] + road.jumps.map { ($0.lip + 5, 14) } + road.chicanes.map { ($0.entry.end, 12) }
+    let stops = [(52, 9), (road.finishArc - 9, 13)] + road.jumps.map { ($0.lip + 5, 14) } + road.crowds.map { ($0, 8) } + road.chicanes.map { ($0.entry.end, 12) }
     let shows = stops.map { (z: road.zAtArc($0), people: $1) }.filter { $0.z >= site.startZ && $0.z < site.endZ }
     if shows.isEmpty { return findCorner(site).map { [$0] } ?? [] }
     return shows.flatMap { show in [-1, 1].map { Crowd(z: show.z, side: $0, people: show.people, isShow: true) } }

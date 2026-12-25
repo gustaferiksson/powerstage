@@ -37,7 +37,7 @@ struct Site {
 
   func forestDensity(_ z: Double, _ offset: Double) -> Double {
     let place = road.place(road.at(z).arc, offset)
-    return forestDensityAt(place.x, place.z)
+    return road.forestDensity(road.locate(place.x, place.z), place.x, place.z)
   }
 }
 

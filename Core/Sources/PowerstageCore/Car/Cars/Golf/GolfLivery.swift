@@ -2,7 +2,7 @@ import Foundation
 
 private let WHITE = "#e6e7e8"
 private let RED = "#cf1020"
-private let BLUE = "#12356f"
+private let BLUE = "#1b4a9c"
 private let SKY = "#3f9bd8"
 private let BLACK = "#101114"
 private let SEAM = "rgba(16,18,22,0.75)"
@@ -17,6 +17,12 @@ private extension LiveryBrush {
     fill(BLUE, [[2.1, 0.1], [0.86, 0.1], [0.05, 0.56], [-1.15, 1.45], [-0.75, 1.45], [0.35, 0.62], [2.1, 0.62]])
     fill(SKY, [[0.8, 0.1], [0.66, 0.1], [-0.12, 0.56], [-1.32, 1.45], [-1.2, 1.45], [0, 0.56]])
     fill(RED, [[0.6, 0.1], [0.34, 0.1], [-0.36, 0.56], [-1.56, 1.45], [-1.38, 1.45], [-0.18, 0.56]])
+    if view == .right {
+      // The bonnet stripes run on over the wing.
+      for (color, from, to) in [(BLUE, 1.41, 2.6), (SKY, 1.264, 1.364), (RED, 1.014, 1.194)] {
+        fill(color, [[from + 0.09, 1], [to + 0.09, 1], [to - 0.15, 0.62], [from - 0.15, 0.62]])
+      }
+    }
     fill(BLACK, box(-2, 0.1, 2.1, 0.255))
 
     fill("#f4f4f4", box(0.02, 0.6, 0.56, 0.88))
@@ -62,7 +68,6 @@ private extension LiveryBrush {
     fill(BLUE, box(-0.9, 0.1, 0.9, 0.42))
     fill(BLACK, box(-0.745, 0.565, 0.745, 0.768))
     line(RED, box(-0.74, 0.57, 0.74, 0.763) + [[-0.74, 0.57]], width: 0.009)
-    for y in stride(from: 0.592, to: 0.75, by: 0.0245) { line("#2c2f33", [[-0.72, y], [0.72, y]], width: 0.006) }
     fill("#050506", [[-0.52, 0.27], [0.52, 0.27], [0.52, 0.36], [-0.52, 0.36]])
     for y in [0.3, 0.33] { line("#33363a", [[-0.52, y], [0.52, y]], width: 0.005) }
     fill(BLACK, grow(WINDSCREEN, 0.022))

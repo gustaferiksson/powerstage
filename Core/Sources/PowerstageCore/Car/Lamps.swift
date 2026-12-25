@@ -84,11 +84,11 @@ func paintRoundLamp(tint: String = "#dfe7ee") -> (map: Texture, glow: Texture) {
   let (lens, glow) = (Canvas(width: 256, height: 256), Canvas(width: 256, height: 256))
   glow.fillRect(0, 0, 256, 256)
   let middle = CGPoint(x: 128, y: 128)
-  lens.fillStyle = .radial(gradient([(0, "#ffffff"), (0.12, tint), (0.22, "#4a525a"), (0.45, "#7d8791"), (0.62, "#39414a"), (0.86, "#aab4bd"), (0.95, "#59626b"), (1, "#15181b")]), from: middle, startRadius: 0, to: middle, endRadius: 128)
+  lens.fillStyle = .radial(gradient([(0, "#ffffff"), (0.14, tint), (0.3, "#8d979f"), (0.7, "#6d767e"), (0.92, "#b4bdc5"), (0.97, "#434a51"), (1, "#15181b")]), from: middle, startRadius: 0, to: middle, endRadius: 128)
   lens.fillRect(0, 0, 256, 256)
   for x in stride(from: 8.0, to: 256, by: 16) { lens.stroke([[x, 0], [x, 256]], color: "rgba(30,38,46,0.28)", width: 3) }
   for y in [84.0, 172] { lens.stroke([[0, y], [256, y]], color: "rgba(30,38,46,0.35)", width: 3) }
-  glow.fillStyle = .radial(gradient([(0, "#c0c4c8"), (0.14, "#5a5d60"), (0.3, "#0c0d0e"), (1, "#030303")]), from: middle, startRadius: 0, to: middle, endRadius: 128)
+  glow.fillStyle = .radial(gradient([(0, "#c8ccd0"), (0.14, "#6a6d70"), (0.35, "#222426"), (0.9, "#141516"), (1, "#050505")]), from: middle, startRadius: 0, to: middle, endRadius: 128)
   glow.fillRect(0, 0, 256, 256)
   return (Texture(lens.image, TextureOptions(isSrgb: true, anisotropy: 8)), Texture(glow.image))
 }

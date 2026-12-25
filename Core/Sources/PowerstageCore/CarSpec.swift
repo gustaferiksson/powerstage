@@ -53,6 +53,8 @@ public struct CarSpec: Sendable {
   var pitching = 0.55
   var spring = 46000.0
   var damper = 5200.0
+  /// How much the car settles by itself in the air.
+  var airCalm = 1.0
   /// The share of a landing's damage that the dampers take.
   var softLanding = 0.0
   /// Metres ahead of the middle of the car, which is where its position is.
@@ -78,6 +80,11 @@ public struct CarSpec: Sendable {
   /// Metres per second at the top of each gear.
   public var gearSpeeds = [15.0, 24, 34, 44, 57]
   public var shiftTime = 0.07
+  /// The share of their grip that the driven wheels lose for a moment after a gear change.
+  var shiftKick = 0.0
+  var topSpeed = Double.infinity
+  /// Below 1 the engine answers more to a small press of the trigger.
+  var throttleCurve = 1.0
 
   /// Shares per wheel.
   var driveSplit = (front: 0.23, rear: 0.27)
@@ -91,6 +98,12 @@ public struct CarSpec: Sendable {
   var holdsWithThrottle = false
   var corneringGrip = (front: 0.14, rear: 0.12)
   public var grip = 1.0
+  var pavedGrip = 1.0
+  var looseGrip = 1.0
+  /// The share of the front grip that is lost off the throttle.
+  var entryPush = 0.0
+  /// The angle at which a slide starts to grip again. A smaller one lets go later and more abruptly.
+  var slideEdge = 0.3
   var traction = Traction()
   var steeringRate = 1.0
   var steeringPull = 0.0

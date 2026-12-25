@@ -33,6 +33,20 @@ public final class Renderer {
     }
   }
 
+  /// What is drawn without a material.
+  private struct Backdrop {
+    let sky: MTLRenderPipelineState
+    let points: MTLRenderPipelineState
+
+    init(_ shaders: ShaderLibrary, macros: [String]) throws {
+      sky = try shaders.pipeline("scene", file: "Environment.metal", vertex: "fullscreenVertex", fragment: "backgroundFragment", macros: macros, configure: configureScenePass)
+      points = try shaders.pipeline("scene", file: "Points.metal", vertex: "pointVertex", fragment: "pointFragment", macros: macros) {
+        configureScenePass($0)
+        enableBlending($0)
+      }
+    }
+  }
+
   private struct Item {
     let mesh: Mesh
     let depth: Float
@@ -47,13 +61,14 @@ public final class Renderer {
   private let preparing = NSLock()
   private let visible: VisibleInstances
   private let post: Post
-  private let background: MTLRenderPipelineState
-  private let pointPipeline: MTLRenderPipelineState
+  private let byDay: Backdrop
+  private let byNight: Backdrop
   private let writingDepth: MTLDepthStencilState
   private let readingDepth: MTLDepthStencilState
   private var skies: [ObjectIdentifier: PreparedSky] = [:]
   private var pointBuffers: [ObjectIdentifier: [MTLBuffer]] = [:]
   private var frameIndex = 0
+  private var isNight = false
   /// The clock of flags, crowds and smoke.
   private var time: Float = 0
   private var meshes: [Mesh] = []
@@ -70,11 +85,8 @@ public final class Renderer {
     memory = GpuMemory(device: device, queue: queue)
     visible = VisibleInstances(device: device, frames: framesInFlight)
     post = try Post(shaders: shaders, outputFormat: outputFormat)
-    background = try shaders.pipeline("scene", file: "Environment.metal", vertex: "fullscreenVertex", fragment: "backgroundFragment", configure: configureScenePass)
-    pointPipeline = try shaders.pipeline("scene", file: "Points.metal", vertex: "pointVertex", fragment: "pointFragment") {
-      configureScenePass($0)
-      enableBlending($0)
-    }
+    byDay = try Backdrop(shaders, macros: [])
+    byNight = try Backdrop(shaders, macros: ["NIGHT"])
     let depth = MTLDepthStencilDescriptor()
     depth.depthCompareFunction = .lessEqual
     readingDepth = device.makeDepthStencilState(descriptor: depth)!
@@ -85,7 +97,11 @@ public final class Renderer {
   public var lines: Int { post.size.height }
 
   /// The size of the scene in 16:9. The film pass scales it to the size of the output.
-  public func resize(height: Int) throws { try post.resize(width: height * 16 / 9, height: height) }
+  public func resize(height: Int, aspect: Double = 16.0 / 9) throws {
+    let width = max(1, Int(Double(height) * aspect))
+    guard post.size != (width, height) else { return }
+    try post.resize(width: width, height: height)
+  }
 
   private func gpuMaterial(_ material: StandardMaterial) -> GpuMaterial {
     if let known = material.gpu as? GpuMaterial { return known }
@@ -95,8 +111,8 @@ public final class Renderer {
   }
 
   private func pipeline(_ material: StandardMaterial, layout: VertexLayout, isInstanced: Bool, use: GpuMaterial.Use) throws -> MTLRenderPipelineState {
-    try gpuMaterial(material).pipeline(layout: layout, isInstanced: isInstanced, use: use) {
-      let macros = shaderMacros(for: material, layout: layout, isInstanced: isInstanced)
+    try gpuMaterial(material).pipeline(layout: layout, isInstanced: isInstanced, isNight: isNight, use: use) {
+      let macros = shaderMacros(for: material, layout: layout, isInstanced: isInstanced, isNight: isNight)
       let isCutOut = material.alphaTest > 0 && material.map != nil
       if use == .shadow {
         return try shaders.pipeline("shadow", file: "Standard.metal", vertex: "shadowVertex", fragment: isCutOut ? "shadowFragment" : nil, macros: macros) {
@@ -124,6 +140,7 @@ public final class Renderer {
 
   /// Decodes, uploads and compiles a whole stage on all cores. Only for loading: nothing else may use the scene meanwhile.
   public func prepareStage(_ scene: Scene) throws {
+    isNight = scene.sky?.lights != nil
     let meshes = filledMeshes(scene)
     let materials = Dictionary(grouping: meshes) { ObjectIdentifier($0.material) }.values.map { $0 }
 
@@ -134,7 +151,7 @@ public final class Renderer {
     DispatchQueue.concurrentPerform(iterations: textures.count) { _ = memory.texture(textures[$0]) }
 
     // Errors come up again below, where they can be thrown.
-    let variants = Array(Set(meshes.map { shaderMacros(for: $0.material, layout: memory.geometry($0.geometry).layout, isInstanced: $0 is InstancedMesh) }))
+    let variants = Array(Set(meshes.map { shaderMacros(for: $0.material, layout: memory.geometry($0.geometry).layout, isInstanced: $0 is InstancedMesh, isNight: isNight) }))
     DispatchQueue.concurrentPerform(iterations: variants.count) { _ = try? shaders.library(file: "Standard.metal", macros: variants[$0]) }
     DispatchQueue.concurrentPerform(iterations: materials.count) { slot in
       for mesh in materials[slot] { try? preparePipelines(mesh) }
@@ -149,6 +166,10 @@ public final class Renderer {
 
   /// Frees what belongs to the last stage and is not freed with its scene.
   public func forgetStage() {
+    meshes.removeAll()
+    points.removeAll()
+    opaque.removeAll()
+    transparent.removeAll()
     skies.removeAll()
     pointBuffers.removeAll()
   }
@@ -191,7 +212,7 @@ public final class Renderer {
 
   /// Renders a few frames that nobody sees, because the first use of a stage's textures and pipelines takes the GPU several frames.
   public func warmUp(scene: Scene, camera: PerspectiveCamera, film: FilmOptions) throws {
-    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: outputFormat, width: lines * 16 / 9, height: lines, mipmapped: false)
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: outputFormat, width: post.size.width, height: lines, mipmapped: false)
     descriptor.usage = .renderTarget
     descriptor.storageMode = .private
     guard let target = device.makeTexture(descriptor: descriptor) else { return }
@@ -211,7 +232,7 @@ public final class Renderer {
     beginFrame(scene)
     let (clip, lookup) = sunMatrices(sky.sun)
     try encodeShadows(into: commands, target: prepared.shadow, clip: clip)
-    try encodeScene(into: commands, sky: sky, prepared: prepared, camera: camera, lookup: lookup)
+    try encodeScene(into: commands, scene: scene, sky: sky, prepared: prepared, camera: camera, lookup: lookup)
     post.encodeBloom(into: commands)
     guard let target = output() else { return }
     post.encodeFilm(into: commands, output: target, options: film)
@@ -226,7 +247,7 @@ public final class Renderer {
     let (clip, lookup) = sunMatrices(sky.sun)
     let passes: [(String, (MTLCommandBuffer) throws -> Void)] = [
       ("shadows", { try self.encodeShadows(into: $0, target: prepared.shadow, clip: clip) }),
-      ("scene", { try self.encodeScene(into: $0, sky: sky, prepared: prepared, camera: camera, lookup: lookup) }),
+      ("scene", { try self.encodeScene(into: $0, scene: scene, sky: sky, prepared: prepared, camera: camera, lookup: lookup) }),
       ("bloom", { self.post.encodeBloom(into: $0) }),
       ("film", { self.post.encodeFilm(into: $0, output: output, options: film) }),
     ]
@@ -243,13 +264,14 @@ public final class Renderer {
     frameIndex = (frameIndex + 1) % framesInFlight
     visible.beginFrame(frameIndex)
     counts = SceneCounts()
+    isNight = scene.sky?.lights != nil
     scene.updateWorld()
     collect(scene)
   }
 
-  private func encodeScene(into commands: MTLCommandBuffer, sky: Sky, prepared: PreparedSky, camera: PerspectiveCamera, lookup: simd_float4x4) throws {
+  private func encodeScene(into commands: MTLCommandBuffer, scene: Scene, sky: Sky, prepared: PreparedSky, camera: PerspectiveCamera, lookup: simd_float4x4) throws {
     guard let pass = post.scenePass else { return }
-    var frame = frameUniforms(sky: sky, camera: camera, lookup: lookup, shadowSize: prepared.shadow.width)
+    var frame = frameUniforms(scene: scene, sky: sky, camera: camera, lookup: lookup, shadowSize: prepared.shadow.width)
     let planes = frustumPlanes(camera.projection * camera.view)
     sortVisible(planes: planes, view: camera.view)
     guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
@@ -258,9 +280,14 @@ public final class Renderer {
     encoder.setFragmentBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 0)
     encoder.setFragmentTexture(prepared.environment, index: 0)
     encoder.setFragmentTexture(prepared.shadow, index: 1)
+    if let lights = sky.lights {
+      var night = NightUniforms(lights, view: camera.view)
+      encoder.setFragmentBytes(&night, length: MemoryLayout<NightUniforms>.stride, index: 3)
+      encoder.setVertexBytes(&night, length: MemoryLayout<NightUniforms>.stride, index: 6)
+    }
     try drawMeshes(opaque, planes: planes, encoder: encoder)
 
-    encoder.setRenderPipelineState(background)
+    encoder.setRenderPipelineState((isNight ? byNight : byDay).sky)
     encoder.setDepthStencilState(readingDepth)
     encoder.setCullMode(.none)
     encoder.setDepthBias(0, slopeScale: 0, clamp: 0)
@@ -302,7 +329,7 @@ public final class Renderer {
     transparent.sort { a, b in a.mesh.renderOrder == b.mesh.renderOrder ? a.depth > b.depth : a.mesh.renderOrder < b.mesh.renderOrder }
   }
 
-  private func frameUniforms(sky: Sky, camera: PerspectiveCamera, lookup: simd_float4x4, shadowSize: Int) -> FrameUniforms {
+  private func frameUniforms(scene: Scene, sky: Sky, camera: PerspectiveCamera, lookup: simd_float4x4, shadowSize: Int) -> FrameUniforms {
     let (sun, view) = (sky.sun, camera.view)
     let projection = toMetalDepth * camera.projection
     var turnOnly = view
@@ -311,12 +338,26 @@ public final class Renderer {
     let pixelToView = SIMD4<Float>(
       2 / Float(post.size.width) / across, -2 / Float(post.size.height) / down,
       (projection.columns.2.x - 1) / across, (projection.columns.2.y + 1) / down)
-    return FrameUniforms(
+    var frame = FrameUniforms(
       viewMatrix: view, projectionMatrix: projection, shadowMatrix: lookup * view.inverse, unproject: (projection * turnOnly).inverse, pixelToView: pixelToView,
       sunDirection: view * SIMD4(sun.direction, 0), sunWorldDirection: SIMD4(sun.direction, 0), sunColor: SIMD4(sun.color, 0),
       ambientColor: SIMD4(sky.ambient, 0), fogColor: SIMD4(sky.fog.color, 0), fogSunTint: SIMD4(sky.fog.sunTint, 0), fogDensity: sky.fog.density,
-      environmentIntensity: sky.intensity, shadowNormalBias: sun.shadow.normalBias, shadowBias: sun.shadow.bias, shadowTexel: 1 / Float(shadowSize),
-      panoramaRotation: sky.rotation, time: time)
+      environmentIntensity: sky.intensity, shadowNormalBias: sun.shadow.normalBias, shadowBias: sun.shadow.bias, shadowTexel: sun.shadow.spread / Float(shadowSize),
+      panoramaRotation: sky.rotation, time: time, lightCount: Int32(min(6, scene.lights.count)))
+    if !scene.lights.isEmpty {
+      withUnsafeMutablePointer(to: &frame.lightPosition) { positions in
+        withUnsafeMutablePointer(to: &frame.lightColor) { colors in
+          let posBuf = UnsafeMutableRawPointer(positions).assumingMemoryBound(to: SIMD4<Float>.self)
+          let colBuf = UnsafeMutableRawPointer(colors).assumingMemoryBound(to: SIMD4<Float>.self)
+          for (index, light) in scene.lights.prefix(6).enumerated() {
+            let viewPos = view * SIMD4(light.position, 1)
+            posBuf[index] = SIMD4(viewPos.x, viewPos.y, viewPos.z, 1 / max(light.radius * light.radius, 0.01))
+            colBuf[index] = SIMD4(light.color, 0)
+          }
+        }
+      }
+    }
+    return frame
   }
 
   private func encodeShadows(into commands: MTLCommandBuffer, target: MTLTexture, clip: simd_float4x4) throws {
@@ -406,7 +447,7 @@ public final class Renderer {
   }
 
   private func drawPoints(encoder: MTLRenderCommandEncoder, frame: inout FrameUniforms) {
-    encoder.setRenderPipelineState(pointPipeline)
+    encoder.setRenderPipelineState((isNight ? byNight : byDay).points)
     encoder.setDepthStencilState(readingDepth)
     encoder.setCullMode(.none)
     encoder.setDepthBias(0, slopeScale: 0, clamp: 0)

@@ -21,6 +21,7 @@ private func paintContactShadow() -> Texture {
 public final class CarRig {
   public let root = Node()
   public let car: Car
+  public private(set) var lights = CarLights()
   private let shadow: Mesh
 
   public init(_ id: CarId = .yaris) {
@@ -44,6 +45,8 @@ public final class CarRig {
     root.rotation.y = state.yaw
     car.body.rotation = Euler(x: state.pitch, y: 0, z: state.roll)
     car.brakeLight.emissiveIntensity = isBraking ? 4 : 1.2
+    let pose = Euler(x: state.pitch, y: state.yaw, z: state.roll, order: .yxz)
+    lights = CarLights(Matrix4(position: root.position, rotation: pose.quaternion, scale: .one), size: car.layout.size, headlamp: car.layout.headlamp, isBraking: isBraking)
 
     for (wheel, parts) in zip(state.wheels, car.wheels) {
       let mount = wheel.left * state.roll - wheel.forward * state.pitch
@@ -62,5 +65,25 @@ public final class CarRig {
     shadow.rotation.x = -atan((front - rear) / 2.63)
     shadow.rotation.z = atan((left - right) / 1.6)
     shadow.material.opacity = Float(max(0, 0.8 - max(0, state.y - (front + rear) / 2) * 1.2))
+  }
+
+  public func park(at position: Vector3, yaw: Double, steer: Double = 0) {
+    root.position = position
+    root.rotation = Euler(x: 0, y: yaw, z: 0, order: .yxz)
+    car.body.rotation = Euler()
+    car.brakeLight.emissiveIntensity = 0.9
+    for (index, parts) in car.wheels.enumerated() {
+      parts.steer.position.y = car.wheelRadius
+      parts.steer.rotation.y = index < 2 ? steer : 0
+      parts.spin.rotation.x = 0
+    }
+    shadow.position.y = 0.004 - position.y
+    shadow.rotation = Euler()
+    shadow.material.color = Color(0.08, 0.07, 0.06)
+    shadow.material.opacity = 0.92
+  }
+
+  public func unpark() {
+    shadow.material.color = Color(1, 1, 1)
   }
 }

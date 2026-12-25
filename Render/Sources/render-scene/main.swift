@@ -10,11 +10,12 @@ import UniformTypeIdentifiers
 
 // render-scene <png> <stage> <steps of 1/60 s on autopilot> [name=value ...]
 // z: start here. view: a camera. best: a file with "times;trail" as the browser version stores it. back: metres to fall behind at the end.
-// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat.
+// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
+// spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
-  fatalError("usage: render-scene <png> <snow|sand|tarmac> <steps> [name=value ...]")
+  fatalError("usage: render-scene <png> <snow|sand|tarmac|vargasen|ouninpohja> <steps> [name=value ...]")
 }
 let options = Dictionary(uniqueKeysWithValues: arguments.dropFirst(4).map { argument in
   let parts = argument.split(separator: "=", maxSplits: 1).map(String.init)
@@ -69,48 +70,80 @@ let renderer = try Renderer(device: device, outputFormat: .bgra8Unorm)
 try renderer.resize(height: height)
 let hud = Hud()
 hud.hasPad = options["pad"] != "no"
+let settings = Settings(defaults: defaults)
+settings.isNight = options["night"] != nil
 let game = Game(
-  renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: Settings(defaults: defaults), results: Results(defaults: defaults, folder: folder),
+  renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: settings, results: Results(defaults: defaults, folder: folder),
   car: car, isTest: options["race"] == nil)
 game.open(try game.build(id))
 guard let stage = game.stage else { fatalError("No stage") }
 print("loaded in", Date().timeIntervalSince(started))
 
-if options["title"] == nil { game.start() }
+let isGarage = options["garage"] == "yes"
+if isGarage {
+  game.openGarage()
+} else if options["title"] == nil {
+  game.start()
+}
 if let view = CameraView.allCases.first(where: { String(describing: $0) == options["view"] }) { game.view = view }
-if let z = options["z"].flatMap(Double.init) ?? (options["studio"] == nil ? nil : 1500) { game.place(at: z) }
-if options["finish"] != nil { game.place(at: stage.road.zAtArc(stage.road.finishArc - 60)) }
+if !isGarage, let z = options["z"].flatMap(Double.init) ?? (options["studio"] == nil ? nil : 1500) { game.place(at: z) }
+if !isGarage, options["finish"] != nil { game.place(at: stage.road.zAtArc(stage.road.finishArc - 60)) }
 for _ in 0..<steps {
   game.step(delta, controls: nil, lines: height)
   game.refreshHud(delta: delta)
 }
-if let back = options["back"].flatMap(Double.init) {
+if !isGarage, let back = options["back"].flatMap(Double.init) {
   game.place(at: stage.vehicle.state.z - back)
   game.step(delta, controls: nil, lines: height)
 }
+for _ in 0..<(options["brake"].flatMap(Int.init) ?? 0) { game.step(delta, controls: Controls(brake: 0.8), lines: height) }
 if options["pause"] != nil { game.pause() }
 // The build queue runs in real time, the steps above do not.
-started = Date()
-stage.world.fill(stage.vehicle.state.z)
-print("filled in", Date().timeIntervalSince(started))
+if !isGarage {
+  started = Date()
+  stage.world.fill(stage.vehicle.state.z)
+  print("filled in", Date().timeIntervalSince(started))
+}
+
+let activeScene = game.shownScene ?? stage.scene
+let activeCamera = game.shownCamera ?? stage.chase.camera
+let activeOrigin = isGarage ? Vector3() : stage.origin
+
+if isGarage {
+  var garageMeshes: [Mesh] = []
+  for child in activeScene.children where child.children.isEmpty {
+    if let mesh = child as? Mesh { garageMeshes.append(mesh) }
+  }
+  let triangles = garageMeshes.reduce(0) { $0 + ($1.geometry.index?.count ?? $1.geometry.position.count) / 3 }
+  print("garage", triangles, "triangles", garageMeshes.count, "meshes")
+}
 
 if let eye = vector("eye"), let look = vector("look") {
-  let (camera, target) = (stage.chase.camera, look - stage.origin)
-  camera.position = eye - stage.origin
-  camera.fov = 45
-  camera.viewShift = SIMD2()
-  camera.lookAt(target.x, target.y, target.z)
-  camera.update()
+  let target = look - activeOrigin
+  activeCamera.position = eye - activeOrigin
+  activeCamera.fov = options["fov"].flatMap(Double.init) ?? 45
+  activeCamera.viewShift = SIMD2()
+  activeCamera.lookAt(target.x, target.y, target.z)
+  activeCamera.update()
 }
+
+if options["spray"] == "no" { for points in stage.spray.objects { points.visible = false } }
 
 let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
 descriptor.usage = [.renderTarget, .shaderRead]
 descriptor.storageMode = .shared
 guard let target = device.makeTexture(descriptor: descriptor) else { fatalError("No target") }
 
+if let rounds = options["profile"].flatMap(Int.init) {
+  let measured = try (0..<rounds).map { _ in
+    try renderer.profile(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, output: target)
+  }
+  for (pass, name) in measured[0].map(\.name).enumerated() { print("median", name, measured.map { $0[pass].milliseconds }.sorted()[rounds / 2]) }
+}
+
 func takePicture() throws -> CGImage {
   guard let commands = renderer.queue.makeCommandBuffer() else { fatalError("No commands") }
-  try renderer.render(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) { target }
+  try renderer.render(scene: activeScene, camera: activeCamera, film: game.film(delta: delta), time: stage.world.time, commands: commands) { target }
   commands.commit()
   commands.waitUntilCompleted()
   if let error = commands.error { fatalError("\(error)") }

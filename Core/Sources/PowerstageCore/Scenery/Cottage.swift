@@ -228,12 +228,17 @@ final class Cottages {
   }
 
   private let parts: [(geometry: Geometry, material: StandardMaterial)]
+  private let yellowBoards: StandardMaterial
 
-  init(_ grain: Texture, hasSnow: Bool) { parts = buildParts(grain, hasSnow: hasSnow) }
+  init(_ grain: Texture, hasSnow: Bool) {
+    parts = buildParts(grain, hasSnow: hasSnow)
+    yellowBoards = StandardMaterial(copying: parts[0].material) { $0.color = Color(4, 18, 5.5) }
+  }
 
   private func findPlot(_ site: Site) -> Plot? {
     let random = randomFrom(site.index * 6007 + 101)
-    if random() > 0.22 { return nil }
+    let isFarmland = site.road.farmlandAt(site.road.locate(site.originX, site.startZ + 20)) > 0.5
+    if random() > (isFarmland ? 0.8 : 0.22) { return nil }
     for _ in 0..<14 {
       let side = random() < 0.5 ? -1.0 : 1.0
       let offset = side * (22 + random() * 21)
@@ -250,13 +255,18 @@ final class Cottages {
   }
 
   func settle(_ site: Site, _ colliders: inout [Collider]) -> (cottage: Node, chimney: Vector3)? {
-    guard let plot = findPlot(site) else { return nil }
+    let yellowPlot = site.road.yellowHouse.flatMap { house -> Plot? in
+      let z = site.road.zAtArc(house.arc)
+      if z < site.startZ || z >= site.endZ { return nil }
+      return Plot(side: jsSign(house.offset), z: z, offset: house.offset, floor: site.placeAt(z, house.offset).y)
+    }
+    guard let plot = yellowPlot ?? findPlot(site) else { return nil }
     let cottage = Node()
     cottage.name = "cottage"
     cottage.position = site.placeAt(plot.z, plot.offset)
     cottage.position.y = plot.floor + 0.05
     cottage.rotation.y = site.road.at(plot.z).heading - plot.side * .pi / 2 + 0.3 * sin(Double(site.index) * 7.3)
-    cottage.add(parts.map { Mesh($0.geometry, $0.material) })
+    cottage.add(parts.enumerated().map { Mesh($1.geometry, $0 == 0 && yellowPlot != nil ? yellowBoards : $1.material) })
     for along in [-2.4, 0, 2.4] {
       colliders.append(Collider(
         x: site.originX + cottage.position.x + cos(cottage.rotation.y) * along,

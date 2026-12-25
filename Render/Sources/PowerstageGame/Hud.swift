@@ -3,8 +3,8 @@ import Observation
 import PowerstageCore
 
 public enum MenuItem: Hashable {
-  case stage(StageId), start, length, freeCar, ghost, sound, resume, restart, leave
-  case career, rally, garage, retire, season(Int), car(CarId), component(Component), repair(DamagePart), carryOn
+  case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
+  case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
 }
 
 enum MenuScreen { case title, career, garage, report }
@@ -12,8 +12,10 @@ enum MenuScreen { case title, career, garage, report }
 struct StageCard: Equatable {
   let id: StageId
   let name: String
+  let place: String
   let kilometres: Double
   let best: Double?
+  let medal: Medal?
 }
 
 struct ShownNote {
@@ -31,6 +33,7 @@ struct Finish {
   let name: String
   let seconds: Double
   let best: Double?
+  let medal: Medal?
 }
 
 struct Delta: Equatable {
@@ -72,6 +75,8 @@ public final class Hud {
   var retired: RallyReport?
   /// Something costly that waits for a second press.
   private(set) var armed: MenuItem?
+  /// The part whose levels are open for choice in the garage.
+  private(set) var openPart: Component?
   var isCareerStage = false
   var freeCar = CarId.yaris
   var rpmLimit = 8400.0
@@ -80,9 +85,10 @@ public final class Hud {
   var cards: [StageCard] = []
   var stage = StageId.snow
   var length = StageLength.full
+  var isNight = false
   var hasGhost = true
   var hasSound = true
-  var finish = Finish(name: "", seconds: 0, best: nil)
+  var finish = Finish(name: "", seconds: 0, best: nil, medal: nil)
   private(set) var selection: MenuItem?
 
   private(set) var distance = "0.00"
@@ -128,20 +134,22 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.length, .freeCar], [.ghost, .sound]]
+      case .title: [[.career], StageId.allCases.map(MenuItem.stage), [.start], [.freeCar, .length, .night], [.ghost, .sound]]
       case .career: careerMenu
+      case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
       case .report: [[.carryOn]]
       }
     case .paused: isCareerStage ? [[.resume], [.restart], [.leave], [.sound]] : [[.resume], [.restart], [.leave], [.ghost, .sound]]
-    case .finished: screen == .report ? [[.carryOn]] : [[.restart, .leave]]
-    case .loading, .driving: []
+    case .finished: screen == .report ? [[.carryOn, .replay]] : [[.restart, .replay, .leave]]
+    case .loading, .driving, .replay: []
     }
   }
 
   private var careerMenu: [[MenuItem]] {
     guard let career else { return [] }
-    if career.isSeasonOver { return [career.unlockedSeasons.reversed().map { .season($0.number) }, [.garage]] }
+    let seasons = career.startableSeasons
+    if !seasons.isEmpty { return [seasons.reversed().map { .season($0.number) }, [.garage]] }
     return [[.rally], career.progress == nil ? [.garage] : [.garage, .retire]]
   }
 
@@ -160,8 +168,17 @@ public final class Hud {
 
   func open(_ next: MenuScreen) {
     screen = next
-    armed = nil
+    (armed, openPart) = (nil, nil)
     setMode(.title)
+  }
+
+  func open(_ part: Component, at level: Int) { (openPart, selection) = (part, .level(part, level)) }
+
+  /// False when no part is open.
+  func closePart() -> Bool {
+    guard let part = openPart else { return false }
+    (openPart, selection) = (nil, .component(part))
+    return true
   }
 
   /// True on the second press.
@@ -177,9 +194,23 @@ public final class Hud {
     case .title: screen == .title ? .career : screen == .garage ? career.map { .car($0.selected.setup.car) } : menu.first?.first
     case .paused: .resume
     case .finished: screen == .report ? .carryOn : .restart
-    case .loading, .driving: nil
+    case .loading, .driving, .replay: nil
     }
   }
+
+  /// After loading, the button that asked for it stays selected.
+  func reopenTitle(at item: MenuItem?) {
+    setMode(.title)
+    if let item, menu.contains(where: { $0.contains(item) }) { selection = item }
+  }
+
+  /// Back from a replay, to the button that started it.
+  func endReplay() {
+    setMode(.finished)
+    selection = .replay
+  }
+
+  func showReplay(seconds: Double) { write(\.time, formatTime(seconds)) }
 
   func beginRun() {
     (count, split, message, cut) = (nil, nil, nil, 1)

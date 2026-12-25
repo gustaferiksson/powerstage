@@ -13,7 +13,9 @@ private func numbers(_ value: Any?) -> [Double] { (value as! [Any]).map { ($0 as
 private func table(_ value: Any?) -> [[Double]] { (value as! [Any]).map { numbers($0) } }
 private func stage(_ id: StageId) -> Json { (golden["stages"] as! Json)[id.rawValue] as! Json }
 
-private let roads = Dictionary(uniqueKeysWithValues: StageId.allCases.map { ($0, Road($0.definition.road)) })
+/// The stages of the browser version.
+private let goldenStages: [StageId] = [.snow, .sand, .tarmac]
+private let roads = Dictionary(uniqueKeysWithValues: goldenStages.map { ($0, Road($0.definition.road)) })
 
 private var worst: [String: Double] = [:]
 
@@ -57,7 +59,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testRoad() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let (road, wanted) = (roads[id]!, stage(id))
       check("finishArc", [road.finishArc], [wanted["finishArc"] as! Double], within: 2e-6)
       check("bends", road.bends.flatMap { [$0.start, $0.end, $0.middle, $0.sign, $0.radius] }, table(wanted["bends"]).flatMap { $0 }, within: 2e-6)
@@ -85,7 +87,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testAutopilotFinishesOnTheRoad() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let (road, wanted) = (roads[id]!, stage(id))
       let vehicle = Vehicle(road: road, stage: id.definition)
       let seconds = table(wanted["autopilot"])
@@ -108,7 +110,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testHalfCourses() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let course = Course(stage: id, length: .half)
       let wanted = (golden["halves"] as! Json)[id.rawValue] as! Json
       let road = Road(course.road)
@@ -134,7 +136,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testHoldingBeforeTheStart() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let vehicle = Vehicle(road: roads[id]!, stage: id.definition)
       for (tenth, wanted) in table(stage(id)["held"]).enumerated() {
         for _ in 0..<10 { vehicle.hold(1.0 / 60, Controls(throttle: 0.6, steer: 0.3)) }
@@ -144,7 +146,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testGhostTrail() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let (road, wanted) = (roads[id]!, stage(id)["ghost"] as! Json)
       let vehicle = Vehicle(road: road, stage: id.definition)
       var recorder = Recorder(vehicle.state)
@@ -172,7 +174,7 @@ final class GoldenTests: XCTestCase {
       Controls(throttle: 1), Controls(throttle: 1, steer: 0.6), Controls(throttle: 0.5, steer: 1, handbrake: 1), Controls(throttle: 1, steer: -0.5),
       Controls(brake: 1), Controls(brake: 1, steer: 0.3), Controls(throttle: 1, steer: -1), Controls(steer: 1, handbrake: 1),
     ]
-    for id in StageId.allCases {
+    for id in goldenStages {
       let road = roads[id]!
       let vehicle = Vehicle(road: road, stage: id.definition)
       vehicle.placeOnRoad(300)
@@ -189,7 +191,7 @@ final class GoldenTests: XCTestCase {
   }
 
   func testCatchingABrakeSlide() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let road = roads[id]!
       let vehicle = Vehicle(road: road, stage: id.definition)
       for _ in 0..<480 { vehicle.update(1.0 / 60, driveAlongRoad(road, vehicle.state), []) }
@@ -280,7 +282,7 @@ final class SceneGoldenTests: XCTestCase {
 
   func testCockpitAndGhostCar() {
     let origin = Vector3(3, 4, 5)
-    for id in StageId.allCases {
+    for id in goldenStages {
       let road = roads[id]!
       let vehicle = Vehicle(road: road, stage: id.definition)
       vehicle.placeOnRoad(300)
@@ -357,13 +359,14 @@ final class SceneGoldenTests: XCTestCase {
     XCTAssertEqual(best.total, total)
     XCTAssertEqual(Double(best.trail.count), best.total * 12, accuracy: 2)
     XCTAssertNil(results.best(Course(stage: .tarmac, length: .full)))
+    XCTAssertNil(results.best(Course(stage: .tarmac, length: .half, isNight: true)))
     let next = Race(course, stage, results)
     XCTAssertNotNil(next.ghostPose)
     XCTAssertEqual(next.gap ?? 1, 0, accuracy: 0.1)
   }
 
   func testChunks() throws {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let road = roads[id]!
       let plants = try createPlants(road, id)
       let scenery = try Scenery(road, id)
@@ -386,7 +389,7 @@ final class SceneGoldenTests: XCTestCase {
   }
 
   func testSprayWithSeededRandom() {
-    for id in StageId.allCases {
+    for id in goldenStages {
       let road = roads[id]!
       let vehicle = Vehicle(road: road, stage: id.definition)
       let spray = Spray(sunDirection: SIMD3(0, 1, 0), look: id.definition.spray, random: randomFrom(7))
@@ -410,7 +413,7 @@ final class SceneGoldenTests: XCTestCase {
 
   func testCamerasRigSkyAndTracks() throws {
     let origin = Vector3(3, 4, 5)
-    for id in StageId.allCases {
+    for id in goldenStages {
       let (road, wanted) = (roads[id]!, stage(id))
       for (name, view) in [("chase", CameraView.chase), ("far", .far), ("bonnet", .bonnet), ("driver", .driver), ("trackside", .trackside), ("orbit", .orbit)] {
         let vehicle = Vehicle(road: road, stage: id.definition)

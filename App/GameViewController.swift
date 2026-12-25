@@ -5,18 +5,30 @@ import PowerstageGame
 import PowerstageRender
 import QuartzCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 private let framesInFlight = 2
 
+#if os(macOS)
+final class MetalView: NSView {
+  let metalLayer = CAMetalLayer()
+
+  override func makeBackingLayer() -> CALayer { metalLayer }
+}
+#else
 final class MetalView: UIView {
   override class var layerClass: AnyClass { CAMetalLayer.self }
   var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 }
+#endif
 
 /// Launch arguments for tests: -stage snow|sand|tarmac, -height 1080, -autopilot YES, -hold YES, -view driver, -z metres, -bench YES, -fixed YES (no resolution scaling), -nohud YES, -seconds n.
 final class GameViewController: GCEventViewController {
-  private let metalView = MetalView()
+  private let metalView = MetalView(frame: .zero)
   private let hud = Hud()
   private let inFlight = DispatchSemaphore(value: framesInFlight)
   private let stats = FrameStats()
@@ -28,25 +40,46 @@ final class GameViewController: GCEventViewController {
   private var lastTick = 0.0
   private var resolution = ResolutionScale()
   private var height = 1080
+  private var needsSync = true
 
-  override func loadView() { view = metalView }
+  override func loadView() {
+    #if os(macOS)
+    metalView.wantsLayer = true
+    #endif
+    view = metalView
+  }
 
   override func viewDidLoad() {
     super.viewDidLoad()
     controllerUserInteractionEnabled = false
+    #if !os(macOS)
     UIApplication.shared.isIdleTimerDisabled = true
+    #endif
     let seconds = options.double(forKey: "seconds")
     if seconds > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { exit(0) } }
 
+    #if os(macOS)
+    let hudController = NSHostingController(rootView: HudView(hud: hud))
+    hudController.sizingOptions = []
+    hudController.view.autoresizingMask = [.width, .height]
+    NotificationCenter.default.addObserver(self, selector: #selector(pause), name: NSWindow.didResignKeyNotification, object: nil)
+    #else
     let hudController = UIHostingController(rootView: HudView(hud: hud))
-    addChild(hudController)
-    hudController.view.frame = view.bounds
     hudController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     hudController.view.backgroundColor = .clear
+    NotificationCenter.default.addObserver(self, selector: #selector(pause), name: UIApplication.willResignActiveNotification, object: nil)
+    #endif
+    addChild(hudController)
+    hudController.view.frame = view.bounds
     view.addSubview(hudController.view)
+    #if !os(macOS)
     hudController.didMove(toParent: self)
+    #endif
     hudController.view.isHidden = options.bool(forKey: "nohud")
-    NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.pause() }
+    if !isTest {
+      NotificationCenter.default.addObserver(self, selector: #selector(cloudChanged), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: nil)
+      NSUbiquitousKeyValueStore.default.synchronize()
+    }
 
     if options.integer(forKey: "height") > 0 { height = options.integer(forKey: "height") }
     let layer = metalView.metalLayer
@@ -66,7 +99,11 @@ final class GameViewController: GCEventViewController {
 
   private var isTest: Bool { ["autopilot", "hold", "bench"].contains { options.bool(forKey: $0) } }
 
-  private func pause() {
+  @objc private func cloudChanged() {
+    DispatchQueue.main.async { self.needsSync = true }
+  }
+
+  @objc private func pause() {
     if !isTest { game?.pause() }
   }
 
@@ -77,7 +114,7 @@ final class GameViewController: GCEventViewController {
     let defaults = isTest ? UserDefaults(suiteName: "test")! : .standard
     if isTest { defaults.removePersistentDomain(forName: "test") }
     let results = isTest ? Results(defaults: defaults, folder: FileManager.default.temporaryDirectory) : Results()
-    return (renderer, Game(renderer: renderer, hud: hud, aspect: 16.0 / 9, settings: Settings(defaults: defaults), results: results, isTest: isTest, hasSoundAndRumble: !isTest))
+    return (renderer, Game(renderer: renderer, hud: hud, aspect: 16.0 / 9, settings: Settings(defaults: defaults), results: results, isTest: isTest, hasSoundAndRumble: !isTest, store: isTest ? nil : NSUbiquitousKeyValueStore.default))
   }
 
   private func open(_ result: Result<(Renderer, Game), Error>) {
@@ -112,7 +149,11 @@ final class GameViewController: GCEventViewController {
   }
 
   private func run() {
+    #if os(macOS)
+    let link = metalView.displayLink(target: self, selector: #selector(tick))
+    #else
     let link = CADisplayLink(target: self, selector: #selector(tick))
+    #endif
     link.add(to: .main, forMode: .common)
     self.link = link
   }
@@ -153,10 +194,34 @@ final class GameViewController: GCEventViewController {
     let delta = min(0.05, max(0.001, now - lastTick))
     lastTick = now
     guard let renderer, let game else { return }
+    #if os(macOS)
+    guard metalView.window?.isKeyWindow == true else {
+      if hud.mode == .driving { pause() }
+      return
+    }
+    #endif
+    if needsSync, game.syncCareer() { needsSync = false }
     let controls = readInput(game, now: now)
     // The last frame stays up while paused.
-    guard hud.mode != .paused, let stage = game.stage, let commands = renderer.queue.makeCommandBuffer() else { return }
+    guard hud.mode != .paused, let stage = game.stage, let scene = game.shownScene, let camera = game.shownCamera, let commands = renderer.queue.makeCommandBuffer() else { return }
     inFlight.wait()
+    #if !os(tvOS)
+    let size = metalView.bounds.size
+    guard size.width > 0, size.height > 0 else {
+      inFlight.signal()
+      return
+    }
+    let aspect = Double(size.width / size.height)
+    stage.chase.camera.aspect = aspect
+    let drawableSize = CGSize(width: Int(Double(height) * aspect), height: height)
+    if metalView.metalLayer.drawableSize != drawableSize { metalView.metalLayer.drawableSize = drawableSize }
+    do {
+      try renderer.resize(height: Int(Double(height) * ResolutionScale.steps[resolution.step]), aspect: aspect)
+    } catch {
+      inFlight.signal()
+      return fail(error)
+    }
+    #endif
     let gpuWait = CACurrentMediaTime() - now
     var waited = gpuWait
     game.step(delta, controls: controls, lines: renderer.lines)
@@ -164,7 +229,7 @@ final class GameViewController: GCEventViewController {
 
     var drawable: CAMetalDrawable?
     do {
-      try renderer.render(scene: stage.scene, camera: stage.chase.camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) {
+      try renderer.render(scene: scene, camera: camera, film: game.film(delta: delta), time: stage.world.time, commands: commands) {
         let asked = CACurrentMediaTime()
         drawable = metalView.metalLayer.nextDrawable()
         waited += CACurrentMediaTime() - asked
@@ -182,7 +247,7 @@ final class GameViewController: GCEventViewController {
     commands.commit()
     stats.recordFrame(startedAt: now, scriptSeconds: CACurrentMediaTime() - now - waited)
     if !options.bool(forKey: "fixed"), resolution.update(waited: gpuWait, interval: link.targetTimestamp - link.timestamp) {
-      try? renderer.resize(height: Int(Double(height) * ResolutionScale.steps[resolution.step]))
+      try? renderer.resize(height: Int(Double(height) * ResolutionScale.steps[resolution.step]), aspect: stage.chase.camera.aspect)
     }
     guard let summary = stats.takeSummary() else { return }
     let counts = renderer.counts
@@ -195,8 +260,10 @@ final class GameViewController: GCEventViewController {
     if hud.hasPad && !canDrive { pause() }
     if hud.hasPad != canDrive { hud.hasPad = canDrive }
     for action in input.poll(reading, now: now, isMenu: hud.mode != .driving) { game.press(action) }
+    #if os(tvOS)
     // On the title screen the system gets the menu button, which must lead out of the app there.
     controllerUserInteractionEnabled = hud.isAtTop
+    #endif
 
     if options.bool(forKey: "hold") { return Controls(handbrake: 1) }
     return isTest ? nil : input.controls(reading)

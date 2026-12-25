@@ -2,6 +2,8 @@ name: PowerstageTV
 options:
   bundleIdPrefix: dev.gustaf.powerstage
   deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
     tvOS: "17.0"
 packages:
   PowerstageCore:
@@ -11,7 +13,6 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5"
-    TARGETED_DEVICE_FAMILY: "3"
     DEVELOPMENT_TEAM: 82K3YC8HVF
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_APPICON_NAME: ""
@@ -22,21 +23,39 @@ schemes:
         Powerstage: all
     run:
       config: Release
-targets:
-  Powerstage:
+  PowerstagePad:
+    build:
+      targets:
+        PowerstagePad: all
+    run:
+      config: Release
+  PowerstageMac:
+    build:
+      targets:
+        PowerstageMac: all
+    run:
+      config: Release
+targetTemplates:
+  Game:
     type: application
-    platform: tvOS
-    sources: [App]
+    sources:
+      - path: App
+        excludes: ["*.plist", "*.entitlements"]
     dependencies:
       - package: PowerstageCore
       - package: PowerstageRender
         product: PowerstageGame
+targets:
+  Powerstage:
+    templates: [Game]
+    platform: tvOS
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "3"
         PRODUCT_BUNDLE_IDENTIFIER: dev.gustaf.powerstage.tv
     info:
       path: App/Info.plist
-      properties:
+      properties: &mobile
         CFBundleDisplayName: Powerstage
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -46,5 +65,37 @@ targets:
               - UISceneConfigurationName: Default
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
         GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+  PowerstagePad:
+    templates: [Game]
+    platform: iOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        PRODUCT_BUNDLE_IDENTIFIER: dev.gustaf.powerstage.ipad
+    info:
+      path: App/PadInfo.plist
+      properties:
+        <<: *mobile
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIStatusBarHidden: true
+  PowerstageMac:
+    templates: [Game]
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.gustaf.powerstage.mac
+        ARCHS: arm64
+    info:
+      path: App/MacInfo.plist
+      properties:
+        CFBundleDisplayName: Powerstage
+        NSPrincipalClass: NSApplication
         GCSupportedGameControllers:
           - ProfileName: ExtendedGamepad

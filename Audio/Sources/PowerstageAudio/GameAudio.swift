@@ -91,6 +91,25 @@ private final class Output {
   }
 }
 
+/// Renders engines one at a time and keeps them, because the render thread may still read an old one.
+private final class Workshop {
+  private let synth: Synth
+  private let queue = DispatchQueue(label: "powerstage.engine", qos: .userInitiated)
+  private var parts: [CarId: [Int: EngineParts]] = [:]
+
+  init(_ synth: Synth) { self.synth = synth }
+
+  func fit(_ car: CarId, exhaustLevel: Int) {
+    queue.async { [self] in
+      let started = CACurrentMediaTime()
+      let engine = parts[car]?[exhaustLevel] ?? EngineParts(car, exhaustLevel: exhaustLevel)
+      parts[car, default: [:]][exhaustLevel] = engine
+      synth.install(engine)
+      NSLog("GAME engine sound of %@ ready in %.0f ms", car.rawValue, (CACurrentMediaTime() - started) * 1000)
+    }
+  }
+}
+
 /// audio.ts. Everything but its creation belongs to one thread, the one that steps the game.
 public final class GameAudio {
   public enum BeepKind { case count, go }
@@ -103,19 +122,28 @@ public final class GameAudio {
   private var isMuted: Bool
   private var isRunning = false
   private var lastCalled = 0
+  private var car: CarId
+  private var exhaustLevel = 0
+  private let workshop: Workshop
 
   /// Makes no sound yet, but takes a while: create it where the game loads.
-  public init(isMuted: Bool) {
-    self.isMuted = isMuted
+  public init(isMuted: Bool, car: CarId = .yaris) {
+    (self.isMuted, self.car) = (isMuted, car)
     synth = Synth(volume: isMuted ? 0 : VOLUME)
     output = Output(synth)
-    DispatchQueue.global(qos: .userInitiated).async { [synth] in
-      let started = CACurrentMediaTime()
-      synth.install(EngineParts())
-      NSLog("GAME engine sound rendered in %.0f ms", (CACurrentMediaTime() - started) * 1000)
-    }
+    workshop = Workshop(synth)
+    mix.voice = EngineVoice(car)
+    workshop.fit(car, exhaustLevel: 0)
     let british = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-GB" }
     voice = british.first { $0.name.contains("Daniel") } ?? british.first
+  }
+
+  /// Changes the engine in the background, in well under a second. Call it in the menus.
+  public func change(to next: CarId, exhaustLevel nextLevel: Int = 0) {
+    if next == car, nextLevel == exhaustLevel { return }
+    (car, exhaustLevel) = (next, nextLevel)
+    mix.voice = EngineVoice(next, exhaustLevel: nextLevel)
+    workshop.fit(next, exhaustLevel: nextLevel)
   }
 
   /// Also resumes.

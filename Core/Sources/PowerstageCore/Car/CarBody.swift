@@ -9,6 +9,8 @@ public struct CarLayout {
   var chassisOffset = Vector3()
   /// Height and distance ahead of the bonnet camera.
   public var bonnetCamera = SIMD2(1.2, 0.98)
+  /// Middle of the left headlamp, where its beam starts at night. Without one it follows from the size.
+  var headlamp: Vector3?
 }
 
 struct Cabin {

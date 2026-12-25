@@ -25,11 +25,11 @@ final class Scenery {
   init(_ road: Road, _ stage: StageId) throws {
     self.road = road
     let boulders = BackgroundTask { try Boulders(stage) }
-    let birches = BackgroundTask { stage == .snow ? Birches() : nil }
+    let birches = BackgroundTask { stage.hasSnow || stage == .ouninpohja ? Birches(hasLeaves: !stage.hasSnow) : nil }
     let barriers = BackgroundTask { stage == .sand ? Barriers() : nil }
     let herd = BackgroundTask { Herd(stage) }
     let grain = paintRoughGrain()
-    let cottages = BackgroundTask { stage == .sand ? nil : Cottages(grain, hasSnow: stage == .snow) }
+    let cottages = BackgroundTask { stage == .sand ? nil : Cottages(grain, hasSnow: stage.hasSnow) }
     let paddock = BackgroundTask { Paddock(grain) }
     let arch = BackgroundTask { Arch(grain) }
     spectators = Spectators(grain, stage)

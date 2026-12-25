@@ -11,18 +11,19 @@ private let RAIL_PROFILE: Outline = [
 
 private let poleGeometry = createCylinder(top: 0.022, bottom: 0.022, height: 1.7, sides: 6)
 private let bandGeometry = createCylinder(top: 0.025, bottom: 0.025, height: 0.22, sides: 6)
-private func plain(_ hex: Int, roughness: Float, metalness: Float = 0) -> StandardMaterial {
+private func plain(_ hex: Int, roughness: Float, metalness: Float = 0, nightGlow: Float = 0) -> StandardMaterial {
   StandardMaterial {
     $0.color = Color(hex: hex)
     $0.roughness = roughness
     $0.metalness = metalness
+    $0.nightGlow = nightGlow
   }
 }
-private let loosePoles = (pole: plain(0xe23a12, roughness: 0.6), band: plain(0xf4f6f8, roughness: 0.35), girth: 1.0, height: 1.0)
-private let pavedPoles = (pole: plain(0xe9ebea, roughness: 0.5), band: plain(0x15171a, roughness: 0.5), girth: 2.4, height: 0.68)
+private let loosePoles = (pole: plain(0xe23a12, roughness: 0.6, nightGlow: 0.6), band: plain(0xf4f6f8, roughness: 0.35, nightGlow: 3), girth: 1.0, height: 1.0)
+private let pavedPoles = (pole: plain(0xe9ebea, roughness: 0.5, nightGlow: 2), band: plain(0x15171a, roughness: 0.5), girth: 2.4, height: 0.68)
 private let railGeometry = creaseNormals(extrude(RAIL_PROFILE, depth: 1, steps: 1, bevelSize: 0, bevelDepth: 0, bevelOffset: 0), 0.9)
 private let railPostGeometry = createBox(0.09, 1.5, 0.12)
-private let railMaterial = plain(0xa4abb0, roughness: 0.42, metalness: 0.55)
+private let railMaterial = plain(0xa4abb0, roughness: 0.42, metalness: 0.55, nightGlow: 0.25)
 private let boardGeometry = createPlane(width: 1.5, height: 0.75)
 private let postGeometry = createBox(0.07, 1.7, 0.07)
 private let postMaterial = plain(0x6d5840, roughness: 0.9)
@@ -33,6 +34,7 @@ private func paintSign(_ paint: (Canvas) -> Void) -> StandardMaterial {
   return StandardMaterial {
     $0.map = Texture(canvas.image, TextureOptions(isSrgb: true, anisotropy: 8))
     $0.roughness = 0.55
+    $0.nightGlow = 0.8
   }
 }
 

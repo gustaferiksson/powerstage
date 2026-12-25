@@ -1,22 +1,83 @@
 import Foundation
+import PowerstageCore
 import RenderAtomics
 
 // engine-sound.ts, and the engine numbers of audio.ts.
 
-private let VOICE = (
-  pipe: 2.6, resonance: 0.55, unevenness: 0.1, punch: 0.0019, rasp: 0.45, drive: 2.2, radiation: 0.95, brightness: 2600.0,
-  body: [(120.0, 1.2, 6.0), (300, 1.4, 5), (650, 1.6, 3)]
-)
+struct EngineVoice {
+  /// Metres of exhaust, and how much of the sound its end sends back.
+  var pipe = 2.6
+  var resonance = 0.55
+  var unevenness = 0.1
+  var punch = 0.0019
+  var rasp = 0.45
+  var drive = 2.2
+  var radiation = 0.95
+  var brightness = 2600.0
+  /// Hertz, width and decibels.
+  var body = [(120.0, 1.2, 6.0), (300, 1.4, 5), (650, 1.6, 3)]
+  /// In firing order. The lag is a share of the time between two cylinders.
+  var cylinders = [(level: 1.0, lag: 0.0), (0.66, 0.05), (0.92, -0.03), (0.55, 0.07)]
+  var loudness = 1.0
+  var turbo = 1.0
+  var gearWhine = 1.0
+  /// How much louder the exhaust part makes the engine, but not the bangs.
+  var openness = 1.0
+  /// Added to the chance of a backfire at high revs.
+  var extraPops = 0.0
+
+  init(_ car: CarId, exhaustLevel: Int = 0) {
+    turbo = car.hasTurbo ? 1 : 0
+    switch car {
+    case .golf:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (1.8, 0.42, 0.07, 0.0014, 0.85, 2.8, 3800)
+      body = [(170, 1.2, 4), (480, 1.5, 6), (1150, 1.5, 5)]
+      cylinders = [(1, 0), (0.86, 0.02), (0.95, -0.015), (0.8, 0.025)]
+      (loudness, gearWhine) = (0.88, 0.7)
+    case .volvo:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (3.2, 0.6, 0.08, 0.0025, 0.35, 2, 1900)
+      body = [(90, 1.2, 7), (230, 1.4, 6), (520, 1.6, 3)]
+      cylinders = [(1, 0), (0.8, 0.03), (0.95, -0.02), (0.72, 0.04)]
+      (loudness, turbo, gearWhine) = (1.05, 1.2, 0.5)
+    case .escort:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (1.45, 0.38, 0.09, 0.0012, 1, 3, 4400)
+      body = [(200, 1.2, 4), (620, 1.4, 6), (1450, 1.5, 6)]
+      cylinders = [(1, 0), (0.78, 0.035), (0.96, -0.02), (0.7, 0.04)]
+      (loudness, gearWhine) = (0.88, 0.6)
+    case .delta:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (2.3, 0.5, 0.09, 0.0017, 0.6, 2.5, 2900)
+      body = [(130, 1.2, 5), (380, 1.5, 6), (800, 1.6, 4)]
+      cylinders = [(1, 0), (0.75, 0.04), (0.9, -0.025), (0.68, 0.05)]
+      (loudness, turbo, gearWhine) = (0.97, 1.25, 0.8)
+    case .impreza:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (3, 0.58, 0.1, 0.0023, 0.4, 2.1, 2100)
+      body = [(85, 1.2, 7), (210, 1.4, 6), (560, 1.6, 3)]
+      cylinders = [(1, 0), (0.62, 0.24), (0.96, -0.02), (0.55, 0.2)]
+      (loudness, gearWhine) = (1.05, 0.8)
+    case .yaris: break
+    }
+
+    let level = Double(min(Component.maxLevel, max(0, exhaustLevel)))
+    openness = 1 + 0.05 * level
+    extraPops = 0.025 * level
+    rasp += 0.14 * level
+    drive *= 1 + 0.08 * level
+    brightness *= 1 + 0.08 * level
+  }
+
+  func popChance(rpm: Double) -> Double { BACKFIRE_CHANCE + (rpm > HIGH_REVS ? extraPops : 0) }
+}
+
 let ENGINE_VOLUME: Float = 1.5
 let SHIFT_CUT = 0.09
 let SHIFT_LOAD = 0.55
 
 private let ANCHORS = [1100.0, 1700, 2500, 3400, 4500, 5800, 7200, 8600]
 private let LOOP_SECONDS = 1.7
-private let CYLINDERS = [(level: 1.0, lag: 0.0), (0.66, 0.05), (0.92, -0.03), (0.55, 0.07)]
 private let SOUND_SPEED = 480.0
 private let LOOP_RATE = 32000.0
 private let BACKFIRE_CHANCE = 0.35
+private let HIGH_REVS = 6000.0
 private let BANG_SEEDS: [UInt32] = [11, 23, 47, 91]
 
 private struct Random {
@@ -70,21 +131,27 @@ private struct Pipe {
 
 private struct Exhaust {
   private let drive: Double
-  private let dulling = 1 - exp(-2 * .pi * VOICE.brightness / LOOP_RATE)
+  private let radiation: Double
+  private let dulling: Double
   private var header = Pipe(metres: 0.55, reflection: 0.45, damping: 0.55)
-  private var tail = Pipe(metres: VOICE.pipe, reflection: VOICE.resonance, damping: 0.35)
-  private var peaks = VOICE.body.map { Peak($0.0, $0.1, $0.2) }
+  private var tail: Pipe
+  private var peaks: [Peak]
   private var stages = (0.0, 0.0, 0.0)
   private var steady = 0.0
   private var before = 0.0
 
-  init(drive: Double) { self.drive = drive }
+  init(_ voice: EngineVoice, drive: Double) {
+    (self.drive, radiation) = (drive, voice.radiation)
+    dulling = 1 - exp(-2 * .pi * voice.brightness / LOOP_RATE)
+    tail = Pipe(metres: voice.pipe, reflection: voice.resonance, damping: 0.35)
+    peaks = voice.body.map { Peak($0.0, $0.1, $0.2) }
+  }
 
   mutating func next(_ x: Double) -> Double {
     let pressure = tail.next(header.next(x))
     steady += (pressure - steady) * 0.004
     let pushed = tanh((pressure - steady) * drive + 0.18) - tanh(0.18)
-    var sound = pushed - VOICE.radiation * before
+    var sound = pushed - radiation * before
     before = pushed
     for index in peaks.indices { sound = peaks[index].next(sound) }
     stages.0 += (sound - stages.0) * dulling
@@ -100,39 +167,39 @@ private func normalise(_ samples: [Float], _ target: Double) -> [Float] {
   return samples.map { Float((Double($0) - mean) * target / loudness) }
 }
 
-private func renderLoop(_ anchor: Double, isOnPower: Bool) -> (samples: [Float], cycles: Int) {
+private func renderLoop(_ voice: EngineVoice, _ anchor: Double, isOnPower: Bool) -> (samples: [Float], cycles: Int) {
   var random = Random(state: UInt32(anchor) + (isOnPower ? 1 : 0))
   let cycles = Int((LOOP_SECONDS * anchor / 120).rounded())
   let length = Int((Double(cycles) * 120 * LOOP_RATE / anchor).rounded())
-  let spacing = Double(length) / Double(cycles * CYLINDERS.count)
+  let spacing = Double(length) / Double(cycles * voice.cylinders.count)
   var pulses = [Float](repeating: 0, count: length)
   var hiss = 0.0
-  let unevenness = isOnPower ? VOICE.unevenness : VOICE.unevenness * 2.2
-  let (rise, decay, suction) = isOnPower ? (0.00022, VOICE.punch, 0.0045) : (0.0005, VOICE.punch * 0.7, 0.006)
+  let unevenness = isOnPower ? voice.unevenness : voice.unevenness * 2.2
+  let (rise, decay, suction) = isOnPower ? (0.00022, voice.punch, 0.0045) : (0.0005, voice.punch * 0.7, 0.006)
   let shape = (0..<Int(LOOP_RATE * 0.028)).map { step in
     let time = Double(step) / LOOP_RATE
     return (blast: exp(-time / decay) - exp(-time / rise), pull: 0.32 * (time / suction) * exp(1 - time / suction))
   }
 
-  for firing in 0..<cycles * CYLINDERS.count {
-    let (level, lag) = CYLINDERS[firing % CYLINDERS.count]
+  for firing in 0..<cycles * voice.cylinders.count {
+    let (level, lag) = voice.cylinders[firing % voice.cylinders.count]
     let strength = level * (1 + random.next() * unevenness)
     let from = Int(((Double(firing) + lag + random.next() * 0.012) * spacing + 0.5).rounded(.down))
     for (step, (blast, pull)) in shape.enumerated() {
       hiss += (random.next() - hiss) * 0.3
       let place = (from + step + length) % length
-      pulses[place] = Float(Double(pulses[place]) + strength * (blast * (1 + hiss * 2 * VOICE.rasp) - pull))
+      pulses[place] = Float(Double(pulses[place]) + strength * (blast * (1 + hiss * 2 * voice.rasp) - pull))
     }
   }
 
-  var exhaust = Exhaust(drive: isOnPower ? VOICE.drive : VOICE.drive * 0.45)
+  var exhaust = Exhaust(voice, drive: isOnPower ? voice.drive : voice.drive * 0.45)
   for pulse in pulses { _ = exhaust.next(Double(pulse)) }
   return (normalise(pulses.map { Float(exhaust.next(Double($0))) }, 0.2), cycles)
 }
 
-private func renderBang(_ seed: UInt32) -> [Float] {
+private func renderBang(_ voice: EngineVoice, _ seed: UInt32) -> [Float] {
   var random = Random(state: seed)
-  var exhaust = Exhaust(drive: 2)
+  var exhaust = Exhaust(voice, drive: 2)
   var dulled = 0.0
   let samples = (0..<Int(LOOP_RATE * 0.45)).map { step in
     let time = Double(step) / LOOP_RATE
@@ -140,7 +207,7 @@ private func renderBang(_ seed: UInt32) -> [Float] {
     dulled += (exhaust.next(burst) - dulled) * 0.12
     return Float(dulled)
   }
-  return normalise(samples, 0.2)
+  return normalise(samples, 0.2 / voice.openness)
 }
 
 /// Samples that live as long as the app, with the first one repeated at the end for reading between two.
@@ -168,16 +235,20 @@ struct EngineParts {
   fileprivate let loops: UnsafeMutablePointer<Recording>
   fileprivate let bangs: UnsafeMutablePointer<Recording>
 
-  init() {
+  let loudness: Float
+
+  init(_ car: CarId = .yaris, exhaustLevel: Int = 0) {
+    let voice = EngineVoice(car, exhaustLevel: exhaustLevel)
+    loudness = Float(voice.loudness * voice.openness)
     let (loops, bangs) = (UnsafeMutablePointer<Recording>.allocate(capacity: ANCHORS.count * 2), UnsafeMutablePointer<Recording>.allocate(capacity: BANG_SEEDS.count))
     DispatchQueue.concurrentPerform(iterations: ANCHORS.count * 2 + BANG_SEEDS.count) { index in
       if index < ANCHORS.count * 2 {
-        let (samples, cycles) = renderLoop(ANCHORS[index / 2], isOnPower: index % 2 == 0)
+        let (samples, cycles) = renderLoop(voice, ANCHORS[index / 2], isOnPower: index % 2 == 0)
         (loops + index).initialize(to: Recording(samples, cycles: cycles, endsWith: samples[0]))
         return
       }
       let bang = index - ANCHORS.count * 2
-      (bangs + bang).initialize(to: Recording(renderBang(BANG_SEEDS[bang]), cycles: 1, endsWith: 0))
+      (bangs + bang).initialize(to: Recording(renderBang(voice, BANG_SEEDS[bang]), cycles: 1, endsWith: 0))
     }
     (self.loops, self.bangs) = (loops, bangs)
   }
@@ -203,8 +274,8 @@ struct Backfire {
   var count = 0
   var delays = SIMD2<Double>(), strengths = SIMD2<Float>(), rates = SIMD2<Double>(), recordings = SIMD2<Int32>()
 
-  init(random: () -> Double) {
-    count = random() < BACKFIRE_CHANCE ? 1 + Int(random() * Double(MOST_BANGS)) : 0
+  init(chance: Double, random: () -> Double) {
+    count = random() < chance ? 1 + Int(random() * Double(MOST_BANGS)) : 0
     for bang in 0..<count {
       delays[bang] = 0.06 + Double(bang) * 0.09 + random() * 0.06
       strengths[bang] = Float(0.1 + random() * 0.12)
@@ -297,6 +368,6 @@ struct EnginePlayer {
       }
       index += 1
     }
-    return sound * ENGINE_VOLUME
+    return sound * ENGINE_VOLUME * parts.loudness
   }
 }

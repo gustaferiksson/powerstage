@@ -15,6 +15,7 @@ private func bounded(_ value: Double, _ most: Double) -> Double { value.isFinite
 
 /// update of audio.ts: what the car does becomes what the synth aims for.
 struct SoundMix {
+  var voice = EngineVoice(.yaris)
   private var boost = 0.0
   private var isOnPower = false
   private var lastImpact = 0.0
@@ -36,7 +37,7 @@ struct SoundMix {
     if throttle > 0.6 { isOnPower = true }
     if isLifting { isOnPower = false }
     if isLifting && rpm > 4800 {
-      synth.send(.lift(boost: Float(boost), Backfire(random: random)))
+      synth.send(.lift(boost: Float(boost), blowOff: Float(voice.turbo), Backfire(chance: voice.popChance(rpm: rpm), random: random)))
     }
 
     if frame.gear > lastGear && throttle > 0.5 { cutUntil = now + SHIFT_CUT }
@@ -57,9 +58,9 @@ struct SoundMix {
 
     synth.send(.targets(Targets(
       rpm: Float(rpm * wobble), loopGains: loopGains(rpm: rpm, load: load),
-      whine: Float(180 + speed * 42), whineGain: Float(bounded(speed / 25, 1) * (0.005 + 0.006 * throttle)),
-      whistle: Float(2200 + 5200 * boost), whistleGain: Float(0.006 * boost * boost),
-      turbo: Float(1800 + 4000 * boost), turboGain: Float(0.07 * boost),
+      whine: Float(180 + speed * 42), whineGain: Float(bounded(speed / 25, 1) * (0.005 + 0.006 * throttle) * voice.gearWhine),
+      whistle: Float(2200 + 5200 * boost), whistleGain: Float(0.006 * boost * boost * voice.turbo),
+      turbo: Float(1800 + 4000 * boost), turboGain: Float(0.07 * boost * voice.turbo),
       squeal: Float(720 + speed * 5 + slip * 160), squealGain: Float(0.09 * screech),
       roll: Float(frame.isOffRoad ? 260 + speed * 4 : 600 + speed * 22),
       rollGain: Float(contact * (frame.isOffRoad ? 0.55 : 0.2) * (1 + 1.2 * slip)),

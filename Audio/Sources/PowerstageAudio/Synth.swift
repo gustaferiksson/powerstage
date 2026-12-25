@@ -12,7 +12,7 @@ struct Targets {
 
 enum Message {
   case targets(Targets)
-  case lift(boost: Float, Backfire)
+  case lift(boost: Float, blowOff: Float, Backfire)
   case impact(strength: Float)
   case beep(frequency: Float, seconds: Double)
 }
@@ -91,6 +91,7 @@ private struct Voices {
   private var frame = 0
 
   private var engine: EnginePlayer?
+  private var engines: UInt32 = 0
   private var whineAt = Ramp(200), whineGain = Ramp(0), whistleAt = Ramp(2200), whistleGain = Ramp(0)
   private var squealAt = Ramp(800), squealGain = Ramp(0)
   private var output: Ramp
@@ -137,9 +138,9 @@ private struct Voices {
     func at(_ seconds: Double) -> Int { frame + Int((seconds * SAMPLE_RATE).rounded(.up)) }
     switch message {
     case .targets(let targets): aim(targets)
-    case .lift(let boost, let backfire):
+    case .lift(let boost, let loudness, let backfire):
       blowOff.cancel()
-      var level = 0.32 * (0.4 + boost)
+      var level = 0.32 * (0.4 + boost) * loudness
       var pulse = 0
       while pulse < BLOW_OFF_PULSES {
         let start = Double(pulse) * 0.048
@@ -167,8 +168,10 @@ private struct Voices {
   }
 
   private mutating func control() {
-    if engine == nil, loadAcquire(cells.hasEngine) == 1 {
-      engine = cells.engine.pointee
+    let installed = loadAcquire(cells.installed)
+    if installed != engines {
+      engines = installed
+      engine = cells.engines[Int(installed) % 2]
       engine?.start(frame)
     }
     let written = loadAcquire(cells.written)
@@ -212,9 +215,9 @@ private struct Cells {
   let written: UnsafeMutablePointer<UInt32>
   let read: UnsafeMutablePointer<UInt32>
   let volume: UnsafeMutablePointer<UInt32>
-  let hasEngine: UnsafeMutablePointer<UInt32>
-  /// Written once, before hasEngine is.
-  let engine = UnsafeMutablePointer<EnginePlayer>.allocate(capacity: 1)
+  /// How many engines there have been. The newest is in the place of its number, odd or even, and is written first.
+  let installed: UnsafeMutablePointer<UInt32>
+  let engines = UnsafeMutablePointer<EnginePlayer>.allocate(capacity: 2)
 }
 
 /// createGraph of audio.ts. One thread sends, one thread renders, and neither waits for the other. Lives as long as the app, so nothing is freed.
@@ -229,7 +232,7 @@ final class Synth {
       cell.initialize(to: value)
       return cell
     }
-    cells = Cells(written: cell(0), read: cell(0), volume: cell(volume.bitPattern), hasEngine: cell(0))
+    cells = Cells(written: cell(0), read: cell(0), volume: cell(volume.bitPattern), installed: cell(0))
     voices.initialize(to: Voices(cells: cells, queue: queue, volume: volume, random: random))
   }
 
@@ -241,10 +244,11 @@ final class Synth {
     storeRelease(cells.written, written &+ 1)
   }
 
-  /// Once, from any thread. The engine is silent until then.
+  /// From one thread at a time, with long enough between for the render thread to pick up the last one. The engine is silent until the first.
   func install(_ parts: EngineParts) {
-    cells.engine.initialize(to: EnginePlayer(parts))
-    storeRelease(cells.hasEngine, 1)
+    let next = loadAcquire(cells.installed) &+ 1
+    (cells.engines + Int(next) % 2).initialize(to: EnginePlayer(parts))
+    storeRelease(cells.installed, next)
   }
 
   func setVolume(_ volume: Float) { storeRelease(cells.volume, volume.bitPattern) }

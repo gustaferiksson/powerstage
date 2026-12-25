@@ -16,7 +16,7 @@ Measure in metres from the point on the road midway between the axles: x to the 
 - `Livery.swift`: one texture with the car from the left, right, front, rear and top. Paint, panel gaps, grilles and window frames are drawn here. `cut` makes holes: windows and wheel arches.
 - `Lamps.swift`: lamp glass that follows the body, round lamps with their rings, and the paint for them.
 - `Fittings.swift`: door mirrors, mud flaps, roll cage, wing blade, honeycomb mesh, arch liners and cabin linings.
-- `Wheels.swift`: `WheelLook` sets rim size, width, number and shape of the spokes, crossed spokes, colour and tyre text.
+- `Wheels.swift`: `WheelLook` sets rim size, width, number and shape of the spokes, crossed or dished spokes, hub, brake position, lip colour, bolts, colour and tyre text.
 - `ClassicCabin.swift`: dash, doors, pillars and headlining around the driver, taken from the hulls. `Cabin` in `CarBody.swift` places the eye, and the steering wheel, hands, levers and dials follow it.
 
 ## Look at it

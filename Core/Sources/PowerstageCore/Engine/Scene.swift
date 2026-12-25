@@ -116,9 +116,20 @@ public struct ShadowSettings {
   public var far: Float
   public var bias: Float
   public var normalBias: Float
+  public var spread: Float
 
-  public init(size: Int, radius: Float, far: Float, bias: Float, normalBias: Float) {
-    (self.size, self.radius, self.far, self.bias, self.normalBias) = (size, radius, far, bias, normalBias)
+  public init(size: Int, radius: Float, far: Float, bias: Float, normalBias: Float, spread: Float = 1) {
+    (self.size, self.radius, self.far, self.bias, self.normalBias, self.spread) = (size, radius, far, bias, normalBias, spread)
+  }
+}
+
+public struct PointLight {
+  public var position: SIMD3<Float>
+  public var color: Color
+  public var radius: Float
+
+  public init(position: SIMD3<Float>, color: Color, radius: Float) {
+    (self.position, self.color, self.radius) = (position, color, radius)
   }
 }
 
@@ -141,17 +152,21 @@ public final class Sky {
   public var ambient: Color
   public var fog: Fog
   public var sun: Sun
+  /// Nil by day. At night the scene is drawn with the shaders that know these lights.
+  public var lights: CarLights?
 
-  public init(panorama: Texture, rotation: Float, intensity: Float, ambient: Color, fog: Fog, sun: Sun) {
+  public init(panorama: Texture, rotation: Float, intensity: Float, ambient: Color, fog: Fog, sun: Sun, lights: CarLights? = nil) {
     self.panorama = panorama
     self.rotation = rotation
     self.intensity = intensity
     self.ambient = ambient
     self.fog = fog
     self.sun = sun
+    self.lights = lights
   }
 }
 
 public final class Scene: Node {
   public var sky: Sky?
+  public var lights: [PointLight] = []
 }

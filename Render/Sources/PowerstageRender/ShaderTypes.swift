@@ -1,3 +1,4 @@
+import PowerstageCore
 import simd
 
 // These mirror the structs of the same names in Shaders/, byte for byte.
@@ -13,6 +14,8 @@ struct FrameUniforms {
   var ambientColor = SIMD4<Float>()
   var fogColor = SIMD4<Float>()
   var fogSunTint = SIMD4<Float>()
+  var lightPosition: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero)
+  var lightColor: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>) = (.zero, .zero, .zero, .zero, .zero, .zero)
   var fogDensity: Float = 0
   var environmentIntensity: Float = 1
   var shadowNormalBias: Float = 0
@@ -21,6 +24,28 @@ struct FrameUniforms {
   var panoramaRotation: Float = 0
   var pixelScale: Float = 900
   var time: Float = 0
+  var lightCount: Int32 = 0
+}
+
+/// The lights of the car in view space, bound only for the shaders of the night.
+struct NightUniforms {
+  var left: SIMD4<Float>
+  var right: SIMD4<Float>
+  var forward: SIMD4<Float>
+  var side: SIMD4<Float>
+  var up: SIMD4<Float>
+  /// The strength is the fourth component.
+  var tail: SIMD4<Float>
+
+  init(_ lights: CarLights, view: simd_float4x4) {
+    left = view * SIMD4(lights.lamps[0], 1)
+    right = view * SIMD4(lights.lamps[1], 1)
+    forward = view * SIMD4(lights.forward, 0)
+    side = view * SIMD4(lights.side, 0)
+    up = view * SIMD4(lights.up, 0)
+    tail = view * SIMD4(lights.tail, 1)
+    tail.w = 0.25 + lights.braking * 1.75
+  }
 }
 
 struct MaterialUniforms {

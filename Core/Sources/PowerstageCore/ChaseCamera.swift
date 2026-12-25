@@ -1,6 +1,6 @@
 import Foundation
 
-public enum CameraView: CaseIterable { case chase, far, bonnet, driver, trackside, orbit }
+public enum CameraView: CaseIterable { case chase, far, bonnet, driver, trackside, orbit, replay }
 
 public final class ChaseCamera {
   public let camera = PerspectiveCamera(near: 0.12, far: 6000)
@@ -9,6 +9,7 @@ public final class ChaseCamera {
   public var bonnet = SIMD2(1.2, 0.98)
   private let road: Road
   private var head = DriverHead()
+  private var director = ReplayCamera()
   private var trackside = Vector3()
   private var tracksideArc = -Double.infinity
   private var heading = 0.0
@@ -90,6 +91,9 @@ public final class ChaseCamera {
       keepAboveGround(0.55, origin)
       camera.lookAt(car.x, car.y + 0.62, car.z)
       camera.fov = 42
+
+    case .replay:
+      director.update(camera, road, state: state, delta: delta, origin: origin)
     }
 
     camera.viewShift = view == .orbit ? SIMD2(camera.aspect > 1.2 ? -0.17 : 0, 0.1) : SIMD2(0, 0)

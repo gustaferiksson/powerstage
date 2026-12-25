@@ -16,8 +16,21 @@ struct WheelLook {
   var spoke: Outline = [[-0.013, 0.05], [0.013, 0.05], [0.009, 0.12], [0.014, 0.212], [-0.014, 0.212], [-0.009, 0.12]]
   /// How far the spokes lie outside the middle of the wheel, and how thick they are.
   var spokeFace = (x: 0.088, depth: 0.024)
+  /// How much further in a spoke lies at the middle of the wheel than at the rim.
+  var dish = 0.0
+  /// Raised edges on each spoke, drawn like `spoke`.
+  var ribs: [Outline] = []
   /// Radians each spoke leans to both sides, for a cross-spoke or mesh rim. 0 is a plain spoke.
   var crossing = 0.0
+  /// The rim from the outer edge inwards and the hub from its middle, as [out from the axle, outside the middle of the wheel].
+  var barrel: Outline = [[0.222, 0.128], [0.228, 0.118], [0.214, 0.1], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]]
+  var hub: Outline = [[0, 0.112], [0.028, 0.11], [0.034, 0.1], [0.062, 0.096], [0.068, 0.07], [0.068, -0.05]]
+  /// A polished lip in a colour of its own: the first points of the barrel. The bolts and the brake disc share its metal.
+  var lip: (color: Int, points: Int)?
+  /// Rings of wheel nuts or rim bolts. `out` and `x` are measured like the barrel.
+  var bolts: [(count: Int, out: Double, x: Double, size: Double)] = []
+  /// Where the brake disc sits and how wide the caliper is. It must stay inside the spokes.
+  var brake = (x: 0.03, width: 0.07)
   var color = 0x17181b
   var roughness: Float = 0.42
   var metalness: Float = 0.5
@@ -61,19 +74,44 @@ private func buildTyre(_ look: WheelLook) -> Geometry {
 
 private func buildRim(_ look: WheelLook) -> Geometry {
   let (scale, wide) = (look.rimRadius / DRAWN.rim, look.width / DRAWN.width)
-  let barrel: Outline = [[0.222, 0.128], [0.228, 0.118], [0.214, 0.1], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]]
+  let barrel = look.barrel.dropFirst(look.lip.map { $0.points - 1 } ?? 0)
+  func panel(_ drawn: Outline, turn index: Int, lean: Double, x: Double, width: Double) -> Geometry {
+    let outline = drawn.map { point -> SIMD2<Double> in
+      let turn = lean * (point.y - 0.13) / 0.08
+      return SIMD2(point.x * cos(turn) - point.y * sin(turn), point.x * sin(turn) + point.y * cos(turn)) * scale
+    }
+    let geometry = createSidePanel(outline, x: x, width: width, bevel: 0.004)
+    if look.dish != 0 {
+      let position = geometry.position.array
+      for corner in stride(from: 0, to: position.count, by: 3) {
+        geometry.position.array[corner] -= Float(look.dish * wide) * (1 - position[corner + 1] / Float(look.rimRadius))
+      }
+    }
+    return geometry.rotateX(Double(index) / Double(look.spokes) * .pi * 2)
+  }
   let leans = look.crossing == 0 ? [0] : [look.crossing, -look.crossing]
   let spokes = (0..<look.spokes).flatMap { index in
-    leans.map { lean in
-      let outline = look.spoke.map { point -> SIMD2<Double> in
-        let turn = lean * (point.y - 0.13) / 0.08
-        return SIMD2(point.x * cos(turn) - point.y * sin(turn), point.x * sin(turn) + point.y * cos(turn)) * scale
-      }
-      return createSidePanel(outline, x: look.spokeFace.x * wide, width: look.spokeFace.depth, bevel: 0.004).rotateX(Double(index) / Double(look.spokes) * .pi * 2)
+    leans.flatMap { lean in
+      [panel(look.spoke, turn: index, lean: lean, x: look.spokeFace.x * wide, width: look.spokeFace.depth)]
+        + look.ribs.map { panel($0, turn: index, lean: lean, x: look.spokeFace.x * wide + look.spokeFace.depth / 2, width: 0.012) }
     }
   }
-  let hub: Outline = [[0, 0.112], [0.028, 0.11], [0.034, 0.1], [0.062, 0.096], [0.068, 0.07], [0.068, -0.05]]
-  return mergeGeometries([createRevolved(barrel.reversed().map { SIMD2($0.x * scale, $0.y * wide) }, 64), createRevolved(hub.map { SIMD2($0.x * scale, $0.y * wide) }, 32)] + spokes)
+  return mergeGeometries([createRevolved(barrel.reversed().map { SIMD2($0.x * scale, $0.y * wide) }, 64), createRevolved(look.hub.map { SIMD2($0.x * scale, $0.y * wide) }, 32)] + spokes)
+}
+
+/// Everything in bare metal: the brake disc, and the lip and bolts of a rim that has them.
+private func buildMetal(_ look: WheelLook) -> Geometry {
+  let (scale, wide) = (look.rimRadius / DRAWN.rim, look.width / DRAWN.width)
+  let lip = look.lip.map { createRevolved(look.barrel.prefix($0.points).reversed().map { SIMD2($0.x * scale, $0.y * wide) }, 64) }
+  let bolts = look.bolts.flatMap { ring in
+    (0..<ring.count).map { index in
+      createCylinder(top: ring.size, bottom: ring.size, height: 0.014, sides: 6).rotateX(.pi / 2).rotateY(.pi / 2)
+        .translate(ring.x * wide, ring.out * scale, 0).rotateX((Double(index) + 0.5) / Double(ring.count) * .pi * 2)
+    }
+  }
+  let disc = createCylinder(top: 0.165 * scale, bottom: 0.165 * scale, height: 0.024, sides: 48).rotateX(.pi / 2).rotateY(.pi / 2).translate(look.brake.x, 0, 0)
+  if lip == nil && bolts.isEmpty { return disc }
+  return mergeGeometries([disc] + (lip.map { [creaseNormals($0, 0.6)] } ?? []) + bolts)
 }
 
 struct WheelParts {
@@ -93,9 +131,10 @@ func createWheels(_ look: WheelLook) -> (Double) -> WheelParts {
     $0.isDoubleSided = true
   }
   let steel = StandardMaterial {
-    $0.color = Color(hex: 0x8d8a86)
+    $0.color = Color(hex: look.lip?.color ?? 0x8d8a86)
     $0.roughness = 0.35
     $0.metalness = 0.9
+    $0.isDoubleSided = look.lip != nil
   }
   let caliper = StandardMaterial {
     $0.color = Color(hex: look.caliper)
@@ -112,13 +151,13 @@ func createWheels(_ look: WheelLook) -> (Double) -> WheelParts {
   let scale = look.rimRadius / DRAWN.rim
   let tyre = buildTyre(look)
   let rim = buildRim(look)
-  let disc = createCylinder(top: 0.165 * scale, bottom: 0.165 * scale, height: 0.024, sides: 48).rotateX(.pi / 2).rotateY(.pi / 2).translate(0.03, 0, 0)
-  let grip = createSidePanel(smoothOutline([[-0.05, 0.09], [0.05, 0.09], [0.075, 0.17], [-0.075, 0.17]], 6).map { $0 * scale }, x: 0.032, width: 0.07, bevel: 0.008)
+  let metal = buildMetal(look)
+  let grip = createSidePanel(smoothOutline([[-0.05, 0.09], [0.05, 0.09], [0.075, 0.17], [-0.075, 0.17]], 6).map { $0 * scale }, x: look.brake.x + 0.002, width: look.brake.width, bevel: 0.008)
   let lettering = createPlane(width: (look.radius + 0.005) * 2, height: (look.radius + 0.005) * 2).rotateY(.pi / 2).translate(look.width / 2 + 0.003, 0, 0)
 
   return { side in
     let face = { (geometry: Geometry) in side > 0 ? geometry : mergeGeometries([geometry]).rotateY(.pi) }
-    let spinning = [Mesh(tyre, rubber), Mesh(face(rim), alloy), Mesh(face(disc), steel), Mesh(face(lettering), label)]
+    let spinning = [Mesh(tyre, rubber), Mesh(face(rim), alloy), Mesh(face(metal), steel), Mesh(face(lettering), label)]
     let fixed = [Mesh(face(grip), caliper)]
     for mesh in spinning + fixed {
       mesh.receiveShadow = true

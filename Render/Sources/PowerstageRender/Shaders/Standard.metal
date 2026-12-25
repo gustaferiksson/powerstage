@@ -341,6 +341,9 @@ fragment half4 standardFragment(
   constant Draw &draw [[buffer(2)]],
   texturecube<half> environment [[texture(0)]],
   depth2d<float> shadowMap [[texture(1)]]
+#ifdef NIGHT
+  , constant Night &night [[buffer(3)]]
+#endif
 #ifdef USE_MAP
   , texture2d<half> map [[texture(2)]], sampler mapSampler [[sampler(2)]]
 #endif
@@ -416,6 +419,14 @@ fragment half4 standardFragment(
   half middling = groundColor.sample(smoothSampler, ground / 6.1, bias(2.0)).r / 0.19h;
   half broad = groundColor.sample(smoothSampler, ground / 23.0, bias(4.0)).r / 0.19h;
   float ragged = middling - 1.0;
+#ifdef GRAVEL
+  trodden = half(1.0 - smoothstep(3.2, 4.0, away + ragged * 0.7));
+  half streaks = groundColor.sample(smoothSampler, float2(roadOffset / 1.9, roadAlong / 40.0)).r / 0.19h;
+  float worn = smoothstep(0.75, 0.2, abs(away - 0.95)) * 0.75;
+  half3 roadway = half3(0.36, 0.315, 0.25) * mix(half3(1.0), fine, 0.75h) * mix(1.0h, broad, 0.4h) * mix(1.0h, streaks, 0.45h);
+  roadway *= mix(half3(1.0), half3(0.74, 0.68, 0.6), half(worn));
+  float grassFrom = 4.4;
+#else
   trodden = half(1.0 - smoothstep(3.66, 3.72, away + ragged * 0.16));
 
   float side = roadOffset < 0.0 ? -1.0 : 1.0;
@@ -426,23 +437,25 @@ fragment half4 standardFragment(
   float mended = step(0.72, fract(dice.x * 7.0));
   float patched = mended * smoothstep(0.0, blur, min(inset.x, inset.y));
   float seam = mended * smoothstep(0.02 + blur, 0.01, abs(min(inset.x, inset.y))) * min(1.0, 0.04 / blur);
-  half3 asphalt = half3(0.128, 0.13, 0.134) * mix(half3(1.0), fine, 0.7h) * mix(1.0h, broad, 0.45h) * mix(1.0h, middling, 0.15h);
-  asphalt *= half(mix(1.0, 0.7, patched) * mix(1.0, 0.5, seam));
+  half3 roadway = half3(0.128, 0.13, 0.134) * mix(half3(1.0), fine, 0.7h) * mix(1.0h, broad, 0.45h) * mix(1.0h, middling, 0.15h);
+  roadway *= half(mix(1.0, 0.7, patched) * mix(1.0, 0.5, seam));
 
   float dash = step(floorMod(roadAlong, 9.0), 3.0);
   float2 stripes = saturate((float2(0.06, 0.055) - abs(float2(away - 3.4, roadOffset))) / blur + 0.5) * min(1.0, 0.11 / blur);
   float paint = max(stripes.x, stripes.y * dash * (1.0 - patched)) * smoothstep(0.35, 0.75, float(fine.g * 0.5h + middling * 0.5h)) * 0.88;
-  asphalt = mix(asphalt, half3(0.56, 0.56, 0.53), half(paint));
+  roadway = mix(roadway, half3(0.56, 0.56, 0.53), half(paint));
   float dirt = smoothstep(2.7, 3.8, away + ragged * 1.3);
-  asphalt = mix(asphalt, half3(0.2, 0.17, 0.125) * fine, half(dirt * 0.42));
+  roadway = mix(roadway, half3(0.2, 0.17, 0.125) * fine, half(dirt * 0.42));
+  float grassFrom = 3.85;
+#endif
 
   half3 blades = grassColor.sample(groundSampler, ground / 1.6).rgb;
   half3 tufts = grassColor.sample(smoothSampler, ground / 11.0).rgb;
   half meadow = grassColor.sample(smoothSampler, ground / 60.0).g / 0.155h;
   half3 grass = mix(blades, tufts, 0.4h) * mix(half3(0.6, 0.76, 0.66), half3(0.96, 0.9, 0.78), saturate(meadow * 1.5h - 1.0h));
   half3 gravel = half3(0.25, 0.22, 0.175) * mix(half3(1.0), fine, 1.2h);
-  half3 verge = mix(gravel, grass, half(smoothstep(3.85, 4.5, away + (float(tufts.g) / 0.155 - 1.0) * 0.7 + ragged)));
-  diffuseColor.rgb = mix(verge, asphalt, trodden);
+  half3 verge = mix(gravel, grass, half(smoothstep(grassFrom, grassFrom + 0.65, away + (float(tufts.g) / 0.155 - 1.0) * 0.7 + ragged)));
+  diffuseColor.rgb = mix(verge, roadway, trodden);
 #elif defined(FOLIAGE)
   half4 leaf = map.sample(leafSampler, mapUv);
   float2 texels = mapUv * 1024.0;
@@ -476,6 +489,9 @@ fragment half4 standardFragment(
   diffuseColor *= map.sample(mapSampler, mapUv);
 #endif
 
+#ifdef NIGHT
+  float shine = material.emissive.w;
+#endif
   float gloss = 0.0;
 #if defined(PAINT)
   if (!isFront) {
@@ -504,6 +520,11 @@ fragment half4 standardFragment(
   coat = mix(coat, float3(0.5, 0.27, 0.22), max(smoothstep(1.4, 1.44, shape.z), udder));
   float bone = smoothstep(1.37, 1.4, shape.y) * step(0.9, shape.z);
   float eye = smoothstep(0.03, 0.02, length(shape.yz - float2(1.24, 1.15)));
+#ifdef NIGHT
+  coat = mix(coat, float3(2.0, 2.4, 1.2), eye);
+  shine = eye;
+  eye = 0.0;
+#endif
   diffuseColor.rgb = half3(mix(mix(coat, float3(0.45, 0.4, 0.3), bone), float3(0.012), max(eye, smoothstep(0.1, 0.08, shape.y))));
 #elif defined(CAMEL)
   float3 fur = mix(float3(0.3, 0.17, 0.08), float3(0.47, 0.3, 0.16), mood.x) * (0.75 + 0.3 * smoothstep(0.4, 1.7, shape.y));
@@ -514,6 +535,11 @@ fragment half4 standardFragment(
   cloth = mix(cloth, float3(0.55, 0.36, 0.12), smoothstep(0.78, 0.8, bands) * 0.85);
   cloth = mix(cloth, float3(0.62, 0.56, 0.45), smoothstep(0.4, 0.42, bands) * smoothstep(0.5, 0.48, bands));
   float eye = smoothstep(0.03, 0.02, length(shape.yz - float2(2.045, 1.53)));
+#ifdef NIGHT
+  fur = mix(fur, float3(2.4, 1.9, 1.0), eye);
+  shine = eye;
+  eye = 0.0;
+#endif
   diffuseColor.rgb = half3(mix(mix(fur, cloth, rug * step(0.35, mood.z)), float3(0.01), eye));
 #elif defined(REINDEER)
   float3 coat = mix(float3(0.13, 0.09, 0.065), float3(0.24, 0.19, 0.15), mood.x);
@@ -522,6 +548,10 @@ fragment half4 standardFragment(
   float bone = smoothstep(1.52, 1.56, shape.y);
   float dark = max(max(smoothstep(1.06, 1.1, shape.z), smoothstep(0.08, 0.07, shape.y)), smoothstep(0.022, 0.014, length(shape.yz - float2(1.42, 0.86))));
   diffuseColor.rgb = half3(mix(mix(coat, float3(0.3, 0.21, 0.14), bone), float3(0.012), dark));
+#ifdef NIGHT
+  shine = smoothstep(0.03, 0.018, length(shape.yz - float2(1.42, 0.86)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, half3(1.6, 2.4, 2.0), half(shine));
+#endif
 #elif defined(VAN)
   float axle = min(length(shape.yz - float2(0.36, 1.62)), length(shape.yz - float2(0.36, -1.55)));
   float side = step(0.78, abs(shape.x));
@@ -547,6 +577,9 @@ fragment half4 standardFragment(
   float spokes = smoothstep(0.1, 0.2, abs(sin(atan2(hub.x, hub.y) * 2.5))) + smoothstep(0.08, 0.07, axle) + smoothstep(0.19, 0.2, axle);
   body = mix(body, mix(float3(0.014), float3(0.3) * min(1.0, spokes), smoothstep(0.225, 0.215, axle)), tyre);
   gloss = max(max(pane, lamp), 0.55 * (1.0 - trim) * (1.0 - tyre));
+#ifdef NIGHT
+  shine = max(lamp, tail * 3.0);
+#endif
   diffuseColor.rgb = half3(body);
 #endif
 #elif defined(CLOTHING)
@@ -596,6 +629,11 @@ fragment half4 standardFragment(
 
 #ifdef IS_UNLIT
   half3 outgoingLight = diffuseColor.rgb;
+#if defined(NIGHT) && defined(SMOKE)
+  outgoingLight *= half3(frame.sunColor.rgb) * 0.25h + half3(beamsAt(night, -toEye)) * 0.12h;
+#elif defined(NIGHT) && defined(COCKPIT_DISPLAY)
+  outgoingLight *= 0.55h;
+#endif
 #else
   float roughnessFactor = material.roughness;
 #ifdef USE_ROUGHNESS_MAP
@@ -679,6 +717,29 @@ fragment half4 standardFragment(
   half3 directDiffuse = sun * half(saturate(dot(normal, sunDirection)) / PI) * surface.diffuse * (1.0h - fresnel(surface.dielectric, vh));
   half3 compensation = 1.0h + surface.specular * (1.0h / (fab.x + fab.y) - 1.0h);
   half3 directSpecular = sun * fresnel(surface.specular, vh) * compensation * half(min(specularLobe(sunDirection, normal, view, surface.roughness), 1000.0));
+#ifdef USE_CLEARCOAT
+  float coatRoughness = min(max(material.clearcoatRoughness, 0.045) + curvature, 1.0);
+  half coatView = half(saturate(dot(smoothNormal, view)));
+  half2 coatFab = splitSum(half(coatRoughness), coatView);
+  half3 coat = sun * fresnel(0.04h, vh) * half(min(specularLobe(sunDirection, smoothNormal, view, coatRoughness), 1000.0));
+#endif
+  for (int index = 0; index < frame.lightCount; index++) {
+    float3 toLight = frame.lightPosition[index].xyz + toEye;
+    float dist2 = dot(toLight, toLight);
+    float falloff = saturate(1.0 - dist2 * frame.lightPosition[index].w);
+    falloff *= falloff;
+    float atten = falloff / (dist2 + 0.35);
+    if (atten <= 0.0001) continue;
+    float3 lightDir = toLight * rsqrt(max(dist2, 1e-6));
+    float3 lightHalf = normalize(lightDir + view);
+    half lvh = half(saturate(dot(view, lightHalf)));
+    half3 radiance = half3(frame.lightColor[index].rgb) * half(atten) * mix(0.28h, 1.0h, lit);
+    directDiffuse += radiance * half(saturate(dot(normal, lightDir)) / PI) * surface.diffuse * (1.0h - fresnel(surface.dielectric, lvh));
+    directSpecular += radiance * fresnel(surface.specular, lvh) * compensation * half(min(specularLobe(lightDir, normal, view, surface.roughness), 1000.0));
+#ifdef USE_CLEARCOAT
+    coat += radiance * fresnel(0.04h, lvh) * half(min(specularLobe(lightDir, smoothNormal, view, coatRoughness), 1000.0));
+#endif
+  }
 
   half3 dielectricScatter = scatter(fab, surface.dielectric);
   half3 skylight = environment.sample(environmentSampler, toWorld(frame, normal), level(6.0)).rgb * half(frame.environmentIntensity);
@@ -696,13 +757,21 @@ fragment half4 standardFragment(
 #ifdef USE_EMISSIVE_MAP
   glow *= emissiveMap.sample(emissiveSampler, mapUv).rgb;
 #endif
+#ifdef NIGHT
+  glow *= 5.0h;
+#endif
   half3 outgoingLight = directDiffuse + directSpecular + indirectDiffuse + indirectSpecular + glow;
 
+#if defined(NIGHT) && !defined(CABIN)
+  float3 beams = beamsAt(night, -toEye);
+  float3 toLamps = normalize((night.left.xyz + night.right.xyz) * 0.5 + toEye);
+  float3 toTail = normalize(night.tail.xyz + toEye);
+  // Part of the light comes in without an angle, or the far road would stay dark under lamps this low.
+  half3 thrown = half3(beams * saturate(dot(normal, toLamps) * 0.8 + 0.2) + min(beams, 9.0) * shine + tailLightAt(night, -toEye) * saturate(dot(normal, toTail) * 0.7 + 0.3));
+  outgoingLight += thrown * surface.diffuse / half(PI);
+#endif
+
 #ifdef USE_CLEARCOAT
-  float coatRoughness = min(max(material.clearcoatRoughness, 0.045) + curvature, 1.0);
-  half coatView = half(saturate(dot(smoothNormal, view)));
-  half2 coatFab = splitSum(half(coatRoughness), coatView);
-  half3 coat = sun * fresnel(0.04h, vh) * half(min(specularLobe(sunDirection, smoothNormal, view, coatRoughness), 1000.0));
   coat += reflectedSky(frame, environment, smoothNormal, view, coatRoughness) * (0.04h * coatFab.x + coatFab.y);
   outgoingLight = outgoingLight * (1.0h - half(material.clearcoat) * fresnel(0.04h, coatView)) + coat * half(material.clearcoat);
 #endif
@@ -713,9 +782,16 @@ fragment half4 standardFragment(
     float3 facet = normalize(hash3(floor(ground * 240.0)) - 0.5 + normal * 0.6);
     float glint = pow(max(dot(facet, halfway), 0.0), 260.0);
     outgoingLight += directDiffuse * half(glint * 22.0 * nearness) * (1.0h - trodden * 0.7h);
+#ifdef NIGHT
+    float spark = pow(max(dot(facet, normalize(toLamps + view)), 0.0), 260.0);
+    outgoingLight += half3(beams) * half(spark * 0.8 * nearness) * (1.0h - trodden * 0.7h);
+#endif
   }
 #elif defined(CABIN)
   outgoingLight = (directDiffuse + directSpecular) * softSunlight(frame, shadowMap, shadowCoord, in.position.xy) + (indirectDiffuse + indirectSpecular) * 0.75h;
+#ifdef NIGHT
+  outgoingLight += surface.diffuse * (half(shine) + half3(0.05, 0.035, 0.022));
+#endif
 #elif defined(GHOST)
   half brightness = dot(outgoingLight, half3(0.2126, 0.7152, 0.0722));
   outgoingLight = mix(outgoingLight, half3(0.23, 0.49, 0.89) * (0.3h + 0.7h * min(brightness, 1.4h)), 0.75h);

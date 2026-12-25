@@ -11,7 +11,7 @@ let GOLF_BODY = Hull(
   section: [[0, 0.035], [0.12, 0.012], [0.4, 0.002], [0.66, 0], [0.685, 0.007], [1, 0.03]],
   nose: [[0.2, 1.88], [0.4, 1.93], [0.58, 1.95], [0.76, 1.93]],
   tail: [[0.3, -1.84], [0.5, -1.88], [0.78, -1.885], [0.93, -1.85]],
-  bow: (0.045, 0.035), corner: (0.075, 0.08), edge: 0.022, opening: (-1.7...0.7, 0.84))
+  bow: (0.045, 0.035), corner: (0.075, 0.08), edge: 0.022, opening: (-1.7...0.7, 0.92))
 
 let GOLF_GLASSHOUSE = Hull(
   bottom: [[-1.9, 0.9], [-1.5, 0.92], [0.3, 0.925], [0.9, 0.915]],
@@ -35,12 +35,16 @@ func buildGolf() -> CarBody {
   let cabin = ClassicCabin(body: GOLF_BODY, glasshouse: GOLF_GLASSHOUSE, eye: eye, floor: 0.27, dash: (0.93, 0.38))
 
   return CarBody(
-    layout: CarLayout(size: (1.68, 3.98), bonnetCamera: [1.14, 0.75]),
+    layout: CarLayout(size: (1.68, 3.98), bonnetCamera: [1.14, 0.75], headlamp: Vector3(0.55, 0.667, 1.95)),
     paint: paint, meshes: [shell, windows] + lamps.meshes + createGolfFittings() + inside, hiddenInside: [windows] + inside,
     brakeLight: lamps.brakeLight,
     wheels: WheelLook(
       rimRadius: 0.194, width: 0.205, spokes: 14,
       spoke: [[-0.014, 0.05], [0.014, 0.05], [0.0095, 0.13], [0.0125, 0.212], [-0.0125, 0.212], [-0.0095, 0.13]],
+      spokeFace: (0.092, 0.022), dish: 0.034,
+      barrel: [[0.222, 0.128], [0.228, 0.118], [0.216, 0.112], [0.206, 0.09], [0.2, 0.04], [0.196, -0.11], [0.222, -0.128]],
+      hub: [[0, 0.09], [0.024, 0.089], [0.029, 0.083], [0.05, 0.081], [0.056, 0.072], [0.056, -0.05]],
+      lip: (0xd4d8dc, 4), brake: (-0.006, 0.045),
       color: 0xd4d6d8, roughness: 0.38, metalness: 0.25, caliper: 0x2a2c30, lettering: ["", ""]),
-    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * 0.92, 0.997, 0.548) }, mirrorSize: [0.138, 0.08], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
+    cabin: Cabin(eye: eye, mirrors: SIDES.map { Vector3($0 * GOLF_MIRROR.x, GOLF_MIRROR.y, GOLF_MIRROR.z - 0.002) }, mirrorSize: [0.135, 0.083], isClassic: true, buildTrim: cabin.buildTrim, buildCage: cabin.buildCage))
 }
