@@ -43,7 +43,7 @@ public struct Season: Sendable {
       ],
       wealth: 4.8, rivalPace: 1.005),
     Season(
-      number: 4, name: "World Series", cars: [.yaris],
+      number: 4, name: "World Series", cars: [.yaris, .quattro],
       rallies: [
         Rally(name: "Winter Crown Rally", courses: [full(.snow), night(full(.frost)), full(.vargasen)]),
         Rally(name: "Golden Sands Rally", courses: [half(.sand), night(full(.sand)), night(half(.sand)), full(.sand)]),
@@ -77,6 +77,7 @@ extension CarId {
     case .escort: 16000
     case .delta: 34000
     case .impreza: 39000
+    case .quattro: 56000
     case .yaris: 78000
     }
   }
@@ -87,6 +88,7 @@ extension CarId {
     case .golf: 1
     case .volvo, .escort: 2
     case .delta, .impreza: 4
+    case .quattro: 5.5
     case .yaris: 7
     }
   }

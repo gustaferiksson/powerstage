@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 
 // render-scene <png> <stage> <steps of 1/60 s on autopilot> [name=value ...]
 // z: start here. view: a camera. best: a file with "times;trail" as the browser version stores it. back: metres to fall behind at the end.
-// car: golf, volvo, escort, delta, impreza or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage, with livery=n: in that livery. screen=career, seasons, deals, daily or driver: that menu.
+// car: golf, volvo, escort, delta, impreza, quattro or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage, with livery=n: in that livery. screen=career, seasons, deals, daily or driver: that menu.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
 // day=n: the road of that day, days since 1970, instead of the stage.
 // spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
