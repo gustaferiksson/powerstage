@@ -4,11 +4,11 @@ import PowerstageCore
 
 public enum MenuItem: Hashable {
   case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
-  case career, rally, garage, retire, season(Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
+  case career, rally, garage, retire, seasons, season(Int), again(rally: Int, season: Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
   case daily, driveDaily, driver, deal(Int), livery(Int), title
 }
 
-enum MenuScreen { case title, career, garage, report, deals, daily, driver }
+enum MenuScreen { case title, career, garage, report, deals, daily, driver, seasons }
 
 struct StageCard: Equatable {
   let id: StageId
@@ -166,6 +166,7 @@ public final class Hud {
       case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + partRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
       case .report: [[.carryOn]]
+      case .seasons: seasonsMenu
       }
     case .paused: [[.resume], [.restart], [.leave], [.ghost, .sound]]
     case .finished: screen == .report ? [[.carryOn, .replay]] : [[.restart, .replay, .leave]]
@@ -176,8 +177,16 @@ public final class Hud {
   private var careerMenu: [[MenuItem]] {
     guard let career else { return [] }
     let seasons = career.startableSeasons
-    if !seasons.isEmpty { return [seasons.reversed().map { .season($0.number) }, [.garage]] }
-    return [[.rally], career.progress == nil ? [.garage] : [.garage, .retire]]
+    if !seasons.isEmpty { return [seasons.reversed().map { .season($0.number) }, [.garage, .seasons]] }
+    return [[.rally], career.progress == nil ? [.garage, .seasons] : [.garage, .retire]]
+  }
+
+  private var seasonsMenu: [[MenuItem]] {
+    let seasons = career?.unlockedSeasons ?? []
+    let rows = (0..<(seasons.map(\.rallies.count).max() ?? 0)).map { rally in
+      seasons.filter { $0.rallies.indices.contains(rally) }.map { MenuItem.again(rally: rally, season: $0.number) }
+    }
+    return [seasons.map { .season($0.number) }] + rows
   }
 
   /// False when there is no button that way.
@@ -242,7 +251,7 @@ public final class Hud {
     mode = next
     secondsInMode = 0
     selection = switch next {
-    case .title: screen == .title ? .career : screen == .garage ? career.map { .car($0.selected.setup.car) } : menu.first?.first
+    case .title: screen == .title ? .career : screen == .garage ? career.map { .car($0.selected.setup.car) } : screen == .seasons ? career.map { .season($0.season.number) } : menu.first?.first
     case .paused: .resume
     case .finished: screen == .report ? .carryOn : .restart
     case .loading, .driving, .replay: nil

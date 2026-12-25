@@ -71,7 +71,7 @@ struct CareerScreen: View {
 
   @ViewBuilder private func standings(_ career: Career) -> some View {
     VStack(spacing: 5 * u) {
-      if career.standings.isEmpty {
+      if career.standings.isEmpty, career.progress?.again == nil {
         ForEach(career.championship) { TableRow(position: $0.position, name: $0.name, value: "\($0.points) p", isPlayer: $0.isPlayer) }
       } else {
         ForEach(career.standings) { TableRow(position: $0.position, name: $0.name, value: $0.gap == 0 ? formatTime($0.total) : String(format: "+%.1f", $0.gap), isPlayer: $0.isPlayer) }
@@ -84,7 +84,7 @@ struct CareerScreen: View {
     if !seasons.isEmpty {
       HStack(spacing: 14 * u) {
         ForEach(seasons.reversed(), id: \.number) { season in
-          BigButton(hud: hud, item: .season(season.number), title: "Start season \(season.number)", isMain: season.number == seasons.count)
+          BigButton(hud: hud, item: .season(season.number), title: "\(career.driven(in: season.number).map { $0 < season.rallies.count } == true ? "Go on with" : "Start") season \(season.number)", isMain: season.number == seasons.count)
         }
       }
     } else {
@@ -92,6 +92,7 @@ struct CareerScreen: View {
     }
     HStack(spacing: 14 * u) {
       BigButton(hud: hud, item: .garage, title: career.progress == nil ? "Garage" : "Service")
+      if career.progress == nil { BigButton(hud: hud, item: .seasons, title: "Seasons and results") }
       if career.progress != nil { BigButton(hud: hud, item: .retire, title: hud.armed == .retire ? "Press again to retire" : "Retire") }
     }
   }
@@ -205,7 +206,10 @@ private struct RallySummary: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10 * u) {
       Text(rally.hasRetired ? "Retired from \(rally.name)" : "\(rally.name), place \(rally.position)").type(34)
-      if !rally.hasRetired {
+      if rally.isAgain {
+        if let previous = rally.previous { Text("Your best was place \(previous.position), \(formatTime(previous.total))").type(24, .demiBold) }
+        if rally.prize > 0 { Text("A better place pays \(formatMoney(rally.prize))").type(24, .demiBold).foregroundStyle(green) }
+      } else if !rally.hasRetired {
         Text("\(rally.points) \(rally.points == 1 ? "point" : "points") and \(formatMoney(rally.prize)) in prize money").type(24, .demiBold)
         if rally.stageWins > 0 { Text("\(rally.stageWins) stage \(rally.stageWins == 1 ? "win" : "wins"), \(formatMoney(rally.stageWinMoney))").type(24, .demiBold) }
       }

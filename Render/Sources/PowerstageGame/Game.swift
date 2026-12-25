@@ -409,7 +409,7 @@ public final class Game {
     case (.finished, _): leave()
     case (.replay, _): endReplay()
     case (.title, .garage): if hud.closePart() { show(career.selected.setup.car) } else { openCareer() }
-    case (.title, .report), (.title, .deals): openCareer()
+    case (.title, .report), (.title, .deals), (.title, .seasons): openCareer()
     case (.title, .career), (.title, .daily), (.title, .driver): openTitle()
     default: return
     }
@@ -523,6 +523,9 @@ public final class Game {
     case .livery(let livery): career.paint(livery)
     case .rally: driveRally()
     case .retire: if hud.confirmsTwice(item) { hud.showRetirement(career.retireRally()) }
+    case .seasons: openSeasons()
+    case .again(let rally, let season):
+      if career.enterAgain(rally, in: season) { startCareerStage() } else if season == career.season.number, rally == career.rallyIndex { driveRally() }
     case .season(let number):
       career.startSeason(number)
       openCareer()
@@ -549,6 +552,7 @@ public final class Game {
   }
 
   public func openDeals() { hud.open(.deals) }
+  public func openSeasons() { hud.open(.seasons) }
 
   private func choose(_ component: Component, _ level: Int) {
     let bought = career.boughtLevel(of: component)

@@ -37,9 +37,38 @@ extension OwnedCar {
   }
 }
 
+public struct RallyAgain: Codable, Equatable, Sendable {
+  let season: Int
+  let rally: Int
+  /// The car to go back to afterwards.
+  let home: CarId
+}
+
+/// The best finish in a rally.
+public struct RallyResult: Codable, Equatable, Sendable {
+  public let position: Int
+  public let times: [Double]
+  public let car: CarId
+
+  public var total: Double { times.reduce(0, +) }
+}
+
+/// Where a season stands that was left for another.
+struct SeasonProgress: Codable, Equatable {
+  var rally = 0
+  var points = [Int](repeating: 0, count: RIVALS.count + 1)
+  var seed = Int32.random(in: 1...1_000_000)
+
+  func isSound(in season: Season) -> Bool {
+    (0...season.rallies.count).contains(rally) && points.count == RIVALS.count + 1 && points.allSatisfy { (0...1000).contains($0) }
+  }
+}
+
 /// A rally under way. The player's times include penalties.
 public struct RallyProgress: Codable, Equatable, Sendable {
   public let car: CarId
+  /// Set when an old rally is driven again, outside the championship.
+  public internal(set) var again: RallyAgain?
   public internal(set) var times: [Double] = []
   /// Starts of the stage that comes next or is being driven.
   public internal(set) var attempts = 0
@@ -69,6 +98,9 @@ struct CareerState: Codable, Equatable {
   // Saves from before these have none, so they stay optional.
   var record: DriverRecord?
   var daily: DailyProgress?
+  /// By the name of the rally.
+  var results: [String: RallyResult]?
+  var shelved: [Int: SeasonProgress]?
 
   var isSound: Bool {
     guard (1...Season.all.count).contains(unlockedSeason), (1...unlockedSeason).contains(season),
@@ -76,6 +108,8 @@ struct CareerState: Codable, Equatable {
       points.count == RIVALS.count + 1, points.allSatisfy({ (0...1000).contains($0) }),
       Set(cars.map(\.setup.car)).count == cars.count, cars.contains(where: { $0.setup.car == selected }) else { return false }
     guard record?.isSound ?? true, daily?.isSound ?? true else { return false }
+    guard (results ?? [:]).values.allSatisfy({ (1...RIVALS.count + 1).contains($0.position) && $0.times.allSatisfy { $0 > 0 && $0 < 1e9 } }),
+      (shelved ?? [:]).allSatisfy({ (1...unlockedSeason).contains($0.key) && $0.value.isSound(in: Season.all[$0.key - 1]) }) else { return false }
     for car in cars {
       guard (0..<LIVERIES).contains(car.livery), car.bought.values.allSatisfy({ (0...Component.maxLevel).contains($0) }),
         car.setup.levels.allSatisfy({ (0...(car.bought[$0.key] ?? 0)).contains($0.value) }),
@@ -85,7 +119,10 @@ struct CareerState: Codable, Equatable {
     let rallies = Season.all[season - 1].rallies
     guard (0...rallies.count).contains(rally) else { return false }
     guard let progress else { return true }
-    return rally < rallies.count && progress.car == selected && progress.times.count < rallies[rally].courses.count
+    let again = progress.again
+    guard (1...unlockedSeason).contains(again?.season ?? season), cars.contains(where: { $0.setup.car == again?.home ?? selected }) else { return false }
+    let (driven, index) = (Season.all[(again?.season ?? season) - 1].rallies, again?.rally ?? rally)
+    return driven.indices.contains(index) && progress.car == selected && progress.times.count < driven[index].courses.count
       && progress.times.allSatisfy { $0 > 0 && $0 < 1e9 } && (0...1_000_000).contains(progress.attempts)
       && DamagePart.allCases.allSatisfy { (0...1e9).contains(progress.damage?[keyPath: $0.field] ?? 0) && (0...1).contains(progress.worn?[keyPath: $0.field] ?? 0) }
       && progress.deal.map { $0.goal.isSound && (0...1_000_000).contains($0.reward) } ?? true && (0...1_000_000).contains(progress.restarts ?? 0)
@@ -196,6 +233,9 @@ public struct RallyReport: Sendable {
   public let isDealMet: Bool
   /// Set after the last rally of the season.
   public let season: SeasonReport?
+  public var isAgain = false
+  /// The best finish before this one.
+  public var previous: RallyResult?
 }
 
 public struct SeasonReport: Sendable {
@@ -442,28 +482,38 @@ public final class Career {
 
   // MARK: Season
 
-  public var season: Season { Season.all[state.season - 1] }
+  /// The one that is driven now, which is another when an old rally is driven again.
+  public var season: Season { Season.all[(state.progress?.again?.season ?? state.season) - 1] }
   public var unlockedSeasons: [Season] { Array(Season.all.prefix(state.unlockedSeason)) }
-  public var isSeasonOver: Bool { state.rally == season.rallies.count }
+  public var isSeasonOver: Bool { state.rally == Season.all[state.season - 1].rallies.count }
   /// What can be started now. Without a car of the class and the money for one, an earlier season is the only way on.
   public var startableSeasons: [Season] {
     if isSeasonOver { return unlockedSeasons }
     return season.cars.contains { owns($0) || state.money >= $0.price } ? [] : unlockedSeasons.filter { $0.number < state.season }
   }
-  public var rallyIndex: Int { state.rally }
-  public var nextRally: Rally? { isSeasonOver ? nil : season.rallies[state.rally] }
+  public var rallyIndex: Int { state.progress?.again?.rally ?? state.rally }
+  public var nextRally: Rally? { season.rallies.indices.contains(rallyIndex) ? season.rallies[rallyIndex] : nil }
+  public func result(of rally: Rally) -> RallyResult? { state.results?[rally.name] }
+  /// How many rallies of a season are behind the player, nil when it is not under way.
+  public func driven(in number: Int) -> Int? { number == state.season ? state.rally : state.shelved?[number]?.rally }
+  public func isDone(_ rally: Int, in number: Int) -> Bool {
+    number < state.unlockedSeason || rally < driven(in: number) ?? 0 || result(of: Season.all[number - 1].rallies[rally]) != nil
+  }
   public var canEnter: Bool { nextRally != nil && season.cars.contains(state.selected) }
   /// A season that is won already pays less.
   public var payRate: Double { state.season < state.unlockedSeason ? REPLAY_SHARE : 1 }
 
-  /// From the first rally, with no points. The points of an unfinished season are lost.
+  /// Goes on where the season was left, or from the first rally when it is new or over. The season under way keeps its place.
   @discardableResult
   public func startSeason(_ number: Int) -> Bool {
-    guard (1...state.unlockedSeason).contains(number), state.progress == nil else { return false }
+    guard (1...state.unlockedSeason).contains(number), state.progress == nil, number != state.season || isSeasonOver else { return false }
     var next = state
+    var shelved = state.shelved ?? [:]
+    shelved[state.season] = SeasonProgress(rally: state.rally, points: state.points, seed: state.seed)
+    let kept = shelved.removeValue(forKey: number)
+    let place = kept.flatMap { $0.rally < Season.all[number - 1].rallies.count ? $0 : nil } ?? SeasonProgress()
     next.finished = state.finished ?? state.rally
-    (next.season, next.rally, next.points) = (number, 0, state.points.map { _ in 0 })
-    next.seed = Int32.random(in: 1...1_000_000)
+    (next.season, next.rally, next.points, next.seed, next.shelved) = (number, place.rally, place.points, place.seed, shelved)
     state = next
     return true
   }
@@ -480,7 +530,7 @@ public final class Career {
   /// Damage taken since the start of the rally, from 0 to 1.
   public var worn: Double { state.progress?.worn?.total ?? 0 }
   public var progress: RallyProgress? { state.progress }
-  public var nextCourse: Course? { state.progress.map { season.rallies[state.rally].courses[$0.stage] } }
+  public var nextCourse: Course? { state.progress.map { season.rallies[rallyIndex].courses[$0.stage] } }
   /// What the next start of the stage costs, in seconds.
   public var nextPenalty: Double { Double(state.progress?.attempts ?? 0) * RESTART_PENALTY }
 
@@ -491,6 +541,19 @@ public final class Career {
   public func enterRally(_ deal: Deal? = nil) -> Bool {
     guard canEnter, state.progress == nil else { return false }
     state.progress = RallyProgress(car: state.selected, deal: deal)
+    return true
+  }
+
+  /// Drives an old rally again. Only a better place than before pays, and the championship stays as it is.
+  @discardableResult
+  public func enterAgain(_ rally: Int, in number: Int) -> Bool {
+    guard state.progress == nil, (1...state.unlockedSeason).contains(number), Season.all[number - 1].rallies.indices.contains(rally), isDone(rally, in: number) else { return false }
+    let allowed = Season.all[number - 1].cars
+    guard let car = allowed.contains(state.selected) ? state.selected : allowed.first(where: owns) else { return false }
+    var next = state
+    next.progress = RallyProgress(car: car, again: RallyAgain(season: number, rally: rally, home: state.selected))
+    next.selected = car
+    state = next
     return true
   }
 
@@ -513,7 +576,7 @@ public final class Career {
   /// What every rival takes on the next stage.
   public var rivalTimes: [Double] {
     guard let progress = state.progress else { return [] }
-    return RIVALS.indices.map { rivalSeconds($0, season: season, rally: state.rally, stage: progress.stage, seed: state.seed) }
+    return RIVALS.indices.map { rivalSeconds($0, season: season, rally: rallyIndex, stage: progress.stage, seed: state.seed) }
   }
 
   /// Leaves or restarts a stage. The damage stays.
@@ -545,7 +608,7 @@ public final class Career {
     next.record = record
     next.record!.add(run, course, progress.car, damage: damage, isWin: position == 1)
     if position == 1 { next.record!.add(1, to: .stageWins) }
-    let isLast = progress.stage == season.rallies[state.rally].courses.count
+    let isLast = progress.stage == season.rallies[rallyIndex].courses.count
     let report = isLast ? close(&next, standings: standings, times: progress.times) : nil
     let news = settle(&next)
     state = next
@@ -566,7 +629,7 @@ public final class Career {
 
   private func standings(_ times: [Double]) -> [StandingRow] {
     if times.isEmpty { return [] }
-    let rivals = RIVALS.indices.map { rival in times.indices.map { rivalSeconds(rival, season: season, rally: state.rally, stage: $0, seed: state.seed) } }
+    let rivals = RIVALS.indices.map { rival in times.indices.map { rivalSeconds(rival, season: season, rally: rallyIndex, stage: $0, seed: state.seed) } }
     let totals = ([times] + rivals).map { $0.reduce(0, +) }
     let order = totals.indices.sorted { (totals[$0], $0) < (totals[$1], $1) }
     return order.enumerated().map { place, driver in
@@ -578,13 +641,28 @@ public final class Career {
 
   /// Nil times mean that the player has retired.
   private func close(_ next: inout CareerState, standings: [StandingRow], times: [Double]?) -> RallyReport {
-    let rally = season.rallies[state.rally]
+    let rally = season.rallies[rallyIndex]
     let all = times == nil ? self.standings(rally.courses.map { _ in 1e6 }) : standings
-    for row in all where times != nil || !row.isPlayer { next.points[row.id] += POINTS[row.position - 1] }
     let position = all.first { $0.isPlayer }!.position
+    let previous = result(of: rally)
+    if let times, (position, times.reduce(0, +)) < (previous?.position ?? .max, previous?.total ?? .infinity) {
+      next.results = next.results ?? [:]
+      next.results![rally.name] = RallyResult(position: position, times: times, car: state.selected)
+    }
     let wins = (times ?? []).indices.filter { stage in
-      RIVALS.indices.allSatisfy { rivalSeconds($0, season: season, rally: state.rally, stage: stage, seed: state.seed) > times![stage] }
+      RIVALS.indices.allSatisfy { rivalSeconds($0, season: season, rally: rallyIndex, stage: stage, seed: state.seed) > times![stage] }
     }.count
+    if let again = state.progress?.again {
+      // Without a result from before the rally counts as paid in full.
+      let prize = times == nil ? 0 : max(0, season.prize(position: position) - season.prize(position: previous?.position ?? 1))
+      next.money += prize
+      (next.selected, next.progress) = (again.home, nil)
+      return RallyReport(
+        name: rally.name, hasRetired: times == nil, position: position, standings: all, points: 0,
+        prize: prize, stageWins: wins, stageWinMoney: 0, deal: nil, isDealMet: false, season: nil, isAgain: true, previous: previous)
+    }
+
+    for row in all where times != nil || !row.isPlayer { next.points[row.id] += POINTS[row.position - 1] }
     let prize = times == nil ? 0 : Int(Double(season.prize(position: position)) * payRate)
     let winMoney = Int(Double(wins * season.stageWin) * payRate)
     let deal = next.progress?.deal

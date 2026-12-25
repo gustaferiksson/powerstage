@@ -157,6 +157,59 @@ final class CareerTests: XCTestCase {
     XCTAssertEqual(career.championship.map(\.points).reduce(0, +), POINTS.reduce(0, +))
   }
 
+  func testDrivingAnOldRallyAgainPaysOnlyForABetterPlace() throws {
+    var career = Career(defaults: defaults)
+    XCTAssertFalse(career.enterAgain(0, in: 1))
+    let first = try XCTUnwrap(driveRally(career, share: 1.05))
+    let rally = career.season.rallies[0]
+    XCTAssertGreaterThan(first.position, 1)
+    XCTAssertEqual(career.result(of: rally)?.position, first.position)
+
+    func again(share: Double) throws -> (report: RallyReport, paid: Int) {
+      let points = career.championship.map(\.points)
+      XCTAssertTrue(career.enterAgain(0, in: 1))
+      career = Career(defaults: defaults)
+      XCTAssertEqual(career.nextRally?.name, rally.name)
+      var (report, paid): (RallyReport?, Int) = (nil, 0)
+      for course in rally.courses {
+        let start = try XCTUnwrap(career.beginStage())
+        XCTAssertEqual(start.course, course)
+        let money = career.money
+        let stage = try XCTUnwrap(career.finishStage(seconds: expectedSeconds(course, start.car) * share, damage: CarDamage()))
+        paid += career.money - money
+        for case .trophy(_, _, let money) in stage.news { paid -= money }
+        report = stage.rally
+      }
+      XCTAssertEqual(career.championship.map(\.points), points)
+      XCTAssertEqual(career.rallyIndex, 1)
+      XCTAssertNil(career.progress)
+      return (try XCTUnwrap(report), paid)
+    }
+
+    let better = try again(share: 0.8)
+    XCTAssertEqual(better.report.position, 1)
+    XCTAssertEqual(better.paid, career.season.prize(position: 1) - career.season.prize(position: first.position))
+    XCTAssertEqual(try again(share: 0.8).paid, 0)
+    XCTAssertEqual(try again(share: 1.2).paid, 0)
+    XCTAssertEqual(career.result(of: rally)?.position, 1)
+  }
+
+  func testSeasonsKeepTheirPlace() throws {
+    let career = Career(defaults: defaults)
+    for _ in 0..<3 { driveRally(career, share: 0.8) }
+    XCTAssertEqual(career.unlockedSeasons.count, 2)
+    XCTAssertTrue(career.startSeason(1))
+    driveRally(career, share: 0.8)
+    let points = career.championship.map(\.points)
+    XCTAssertFalse(career.startSeason(1))
+    XCTAssertTrue(career.startSeason(2))
+    XCTAssertEqual([career.season.number, career.rallyIndex, career.championship[0].points], [2, 0, 0])
+    XCTAssertTrue(career.startSeason(1))
+    XCTAssertEqual(career.rallyIndex, 1)
+    XCTAssertEqual(career.championship.map(\.points), points)
+    XCTAssertEqual(Career(defaults: defaults).driven(in: 2), 0)
+  }
+
   func testStartingAgainCostsTimeAlsoAfterQuitting() throws {
     var career = Career(defaults: defaults)
     career.enterRally()
