@@ -13,6 +13,7 @@ extension CarId {
     case .escort: "Escort"
     case .delta: "Delta"
     case .impreza: "Impreza"
+    case .quattro: "Quattro"
     case .yaris: "GR Yaris"
     }
   }

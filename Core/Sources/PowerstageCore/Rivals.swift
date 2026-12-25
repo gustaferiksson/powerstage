@@ -49,6 +49,7 @@ private let CAR_PACE: [CarId: [Surface: Double]] = [
   .escort: [.snow: 1.188, .sand: 1.175, .tarmac: 1.186, .gravel: 1.183, .hairpins: 1.177, .frost: 1.171, .pasture: 1.175],
   .delta: [.snow: 1.129, .sand: 1.133, .tarmac: 1.146, .gravel: 1.141, .hairpins: 1.142, .frost: 1.136, .pasture: 1.141],
   .impreza: [.snow: 1.114, .sand: 1.119, .tarmac: 1.127, .gravel: 1.125, .hairpins: 1.125, .frost: 1.124, .pasture: 1.126],
+  .quattro: [.snow: 1.067, .sand: 1.067, .tarmac: 1.056, .gravel: 1.06, .hairpins: 1.064, .frost: 1.06, .pasture: 1.062],
   .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1, .hairpins: 1, .frost: 1, .pasture: 1],
 ]
 

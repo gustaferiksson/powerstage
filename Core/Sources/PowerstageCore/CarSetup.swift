@@ -238,6 +238,7 @@ extension CarId {
     case .golf, .volvo, .escort: 0.2
     case .delta: 0.5
     case .impreza: 0.7
+    case .quattro: 1.7
     case .yaris: 2.6
     }
     if self == .yaris {
@@ -309,6 +310,18 @@ extension CarId {
       (spec.driveSplit, spec.brakeSplit) = ((0.19, 0.31), (0.325, 0.175))
       (spec.spring, spec.damper) = (43000, 4700)
       (spec.grip, spec.rearGrip) = (0.875, 1.01)
+    case .quattro:
+      spec.setSize(mass: 1090, wheelbase: 2.22, halfTrack: 0.76, balance: 0.2, wheelRadius: 0.32)
+      (spec.power, spec.peakDrive, spec.engineBraking) = (250000, 10600, 2000)
+      spec.curve = PowerCurve(low: 0.74, middle: 0.98, high: 1.02)
+      (spec.turboShare, spec.lag) = (0.5, 1)
+      spec.gearSpeeds = [14.5, 24, 33.5, 44, 56]
+      (spec.shiftTime, spec.idleRpm, spec.maxRpm) = (0.12, 1900, 8200)
+      (spec.brakeForce, spec.brakingBite) = (13800, 0.33)
+      (spec.driveSplit, spec.brakeSplit) = ((0.25, 0.25), (0.325, 0.175))
+      (spec.spring, spec.damper) = (44000, 4700)
+      (spec.grip, spec.rearGrip, spec.steeringRate) = (0.93, 0.96, 1)
+      (spec.entryPush, spec.traction.lock) = (0.11, 0.7)
     case .yaris: break
     }
     return spec

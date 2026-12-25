@@ -54,6 +54,11 @@ struct EngineVoice {
       body = [(85, 1.2, 7), (210, 1.4, 6), (560, 1.6, 3)]
       cylinders = [(1, 0), (0.62, 0.24), (0.96, -0.02), (0.55, 0.2)]
       (loudness, gearWhine) = (1.05, 0.8)
+    case .quattro:
+      (pipe, resonance, unevenness, punch, rasp, drive, brightness) = (2, 0.5, 0.1, 0.0016, 0.75, 2.7, 3200)
+      body = [(150, 1.2, 5), (430, 1.5, 7), (980, 1.6, 5)]
+      cylinders = [(1, 0), (0.7, 0.06), (0.94, -0.03), (0.62, 0.08), (0.84, -0.02)]
+      (loudness, turbo, gearWhine) = (0.95, 1.5, 0.9)
     case .yaris: break
     }
 

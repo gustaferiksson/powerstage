@@ -45,6 +45,7 @@ private func buildBody(_ id: CarId, livery: Int) -> CarBody {
   case .escort: buildEscort(livery)
   case .delta: buildDelta(livery)
   case .impreza: buildImpreza(livery)
+  case .quattro: buildQuattro(livery)
   case .yaris: buildYaris(livery)
   }
 }

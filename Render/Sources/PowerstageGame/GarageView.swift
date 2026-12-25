@@ -29,7 +29,7 @@ struct GarageScreen: View {
   private func choices(_ career: Career) -> some View {
     VStack(alignment: .leading, spacing: 18 * u) {
       Purse(title: "Garage", career: career)
-      HStack(spacing: 10 * u) { ForEach(CarId.allCases, id: \.self) { carCard($0, career) } }
+      HStack(spacing: 8 * u) { ForEach(CarId.allCases, id: \.self) { carCard($0, career) } }
       HStack(alignment: .top, spacing: 16 * u) {
         ForEach(partColumns, id: \.0) { group, parts in
           VStack(alignment: .leading, spacing: 9 * u) {
@@ -63,11 +63,11 @@ struct GarageScreen: View {
     let isUsed = career.selected.setup.car == car
     return MenuButton(hud: hud, item: .car(car), color: isUsed ? .white : .white.opacity(0.1)) {
       VStack(alignment: .leading, spacing: 7 * u) {
-        Text(car.shortName).type(22)
+        Text(car.shortName).type(20)
         Text(isUsed ? "In use" : career.owns(car) ? "Owned" : formatMoney(car.price)).type(19, .demiBold)
       }
       .foregroundStyle(isUsed ? ink : career.owns(car) || career.money >= car.price ? .white : muted)
-      .padding(10 * u)
+      .padding(8 * u)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
