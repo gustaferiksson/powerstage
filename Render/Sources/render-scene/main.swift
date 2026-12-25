@@ -111,6 +111,7 @@ if !isGarage, let back = options["back"].flatMap(Double.init) {
   game.place(at: stage.road.stationNear(stage.vehicle.state.x, stage.vehicle.state.z) - back)
   game.step(delta, controls: nil, lines: height)
 }
+for _ in 0..<(options["slide"].flatMap(Int.init) ?? 0) { game.step(delta, controls: Controls(throttle: 0.6, steer: 1, handbrake: 1), lines: height) }
 for _ in 0..<(options["brake"].flatMap(Int.init) ?? 0) { game.step(delta, controls: Controls(brake: 0.8), lines: height) }
 if options["pause"] != nil { game.pause() }
 // The build queue runs in real time, the steps above do not.

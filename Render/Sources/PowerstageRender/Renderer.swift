@@ -464,7 +464,7 @@ public final class Renderer {
         offset += array.count * 4
       }
       frame.pixelScale = material.pixelScale
-      var look = PointLook(shade: SIMD4(material.shade, 0), sunlit: SIMD4(material.sunlit, 0), modelMatrix: cloud.matrixWorld)
+      var look = PointLook(shade: SIMD4(material.shade, 0), sunlit: SIMD4(material.sunlit, 0), modelMatrix: cloud.matrixWorld, toCabin: material.toCabin * frame.viewMatrix.inverse)
       encoder.setVertexBytes(&frame, length: MemoryLayout<FrameUniforms>.stride, index: 0)
       encoder.setVertexBytes(&look, length: MemoryLayout<PointLook>.stride, index: 1)
       encoder.setFragmentBytes(&look, length: MemoryLayout<PointLook>.stride, index: 1)

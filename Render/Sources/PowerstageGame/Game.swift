@@ -633,6 +633,7 @@ public final class Game {
 
     let pixelScale = Double(lines) / (2 * tan(camera.fov * .pi / 360))
     let halfWidth = stage.road.locate(state.x, state.z).row.halfWidth
+    for points in stage.spray.objects { points.material.toCabin = model.rig.toCabin }
     stage.spray.update(state: state, delta: delta, origin: origin, halfWidth: halfWidth, camera: camera.position, pixelScale: pixelScale)
     let gaze = camera.worldDirection
     stage.sky.followShadows(Vector3(state.x - origin.x + gaze.x * 45, state.y - origin.y, state.z - origin.z + gaze.z * 45))

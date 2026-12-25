@@ -98,6 +98,8 @@ public final class PointsMaterial {
   public var sunlit: Color
   public var puff: Texture
   public var pixelScale: Float = 900
+  /// From the world to a cube of -1 to 1 around the cabin, where nothing is drawn.
+  public var toCabin = simd_float4x4(columns: (.zero, .zero, .zero, SIMD4(9, 9, 9, 1)))
   public var gpu: AnyObject?
 
   public init(sunDirection: SIMD3<Float>, shade: Color, sunlit: Color, puff: Texture) {
