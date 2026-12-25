@@ -18,5 +18,4 @@ public final class Settings {
     car = defaults.string(forKey: "powerstage.car").flatMap(CarId.init) ?? .yaris
     hasGhost = defaults.string(forKey: "powerstage.ghost") != "off"
     hasSound = defaults.string(forKey: "powerstage.sound") != "off"
-  }
-}
+  }}

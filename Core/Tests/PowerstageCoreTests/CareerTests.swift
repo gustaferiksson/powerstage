@@ -58,6 +58,48 @@ final class CareerTests: XCTestCase {
     XCTAssertFalse(local.sync())
   }
 
+  func testResetReachesOtherDevices() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    let unsynced = Career(defaults: second)
+    driveRally(unsynced, share: 0.9)
+    local.reset()
+    XCTAssertEqual(local.money, 1500)
+    XCTAssertEqual(local.boughtLevel(of: .tyres), 0)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.money, 1500)
+    XCTAssertFalse(local.sync())
+    XCTAssertEqual(Career(defaults: second, store: cloud).money, 1500)
+    XCTAssertEqual(Career(defaults: defaults, store: cloud).money, 1500)
+  }
+
+  func testResetBeatsCloudProgressNotSeenYet() {
+    let local = Career(defaults: defaults, store: cloud)
+    local.upgrade(.tyres)
+    let other = Career(defaults: second, store: cloud)
+    driveRally(other, share: 0.9)
+    local.reset()
+    XCTAssertFalse(local.sync())
+    XCTAssertEqual(local.money, 1500)
+    XCTAssertTrue(other.sync())
+    XCTAssertEqual(other.money, 1500)
+    XCTAssertEqual(other.rallyIndex, 0)
+  }
+
+  func testResetClearsTimesAndGhosts() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let course = Course(stage: .snow, length: .full)
+    let results = Results(defaults: defaults, folder: folder)
+    results.save(course, .golf, RaceResult(total: 100, splits: [50], trail: []))
+    results.reset()
+    XCTAssertNil(results.best(course, .golf))
+    XCTAssertNil(Results(defaults: defaults, folder: folder).best(course, .golf))
+    XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+  }
+
   func testOfflineConflictKeepsFinishedRallyAndBacksUpLoser() {
     let local = Career(defaults: defaults, store: cloud)
     local.upgrade(.tyres)

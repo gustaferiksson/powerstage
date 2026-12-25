@@ -5,10 +5,10 @@ import PowerstageCore
 public enum MenuItem: Hashable {
   case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
   case career, rally, garage, retire, seasons, season(Int), again(rally: Int, season: Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
-  case daily, driveDaily, driver, deal(Int), livery(Int), title
+  case daily, driveDaily, driver, deal(Int), livery(Int), title, reset, resetAll
 }
 
-enum MenuScreen { case title, career, garage, report, deals, daily, driver, seasons }
+enum MenuScreen { case title, career, garage, report, deals, daily, driver, seasons, reset }
 
 struct StageCard: Equatable {
   let id: StageId
@@ -157,11 +157,12 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career, .daily, .driver]] + stageRows + [[.start], [.freeCar, .length, .night, .ghost, .sound]]
+      case .title: [[.career, .daily, .driver]] + stageRows + [[.start], [.freeCar, .length, .night, .ghost, .sound], [.reset]]
       case .career: careerMenu
       case .deals: career?.offers.indices.map { [.deal($0)] } ?? []
       case .daily: [[.driveDaily]]
       case .driver: [[.title]]
+      case .reset: [[.title, .resetAll]]
       case .garage where isPainting: [(0..<LIVERIES).map(MenuItem.livery)]
       case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
       case .garage: [CarId.allCases.map(MenuItem.car)] + partRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]

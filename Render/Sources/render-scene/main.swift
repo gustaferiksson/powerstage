@@ -92,6 +92,7 @@ if isGarage {
   case "daily": game.openDaily()
   case "driver": game.openDriver()
   case "seasons": game.openSeasons()
+  case "reset": game.openReset()
   default: game.openCareer()
   }
   // The road of the day is measured in the background.
