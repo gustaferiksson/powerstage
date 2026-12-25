@@ -17,11 +17,16 @@ public struct Car {
   let cabin: Cabin
   private let paint: StandardMaterial
   private let hiddenInside: [Mesh]
+  /// From the floor to the roof, as wide and long as the windows, measured from the road.
+  let cabinBox: (centre: Vector3, half: Vector3)
 
   fileprivate init(root: Node, body: Node, chassis: Node, wheels: [CarWheel], spec: CarSpec, parts: CarBody) {
     (self.root, self.body, self.chassis, self.wheels) = (root, body, chassis, wheels)
     (brakeLight, layout, wheelRadius, maxRpm, cabin) = (parts.brakeLight, parts.layout, spec.wheelRadius, spec.maxRpm, parts.cabin)
     (paint, hiddenInside) = (parts.paint, parts.hiddenInside)
+    let glass = parts.meshes[1].geometry.boundingBox
+    let low = Vector3(glass.min.x, 0.25, glass.min.z)
+    cabinBox = ((low + glass.max) / 2 + layout.chassisOffset, (glass.max - low) / 2)
   }
 
   /// The driver's eye, measured from the road.

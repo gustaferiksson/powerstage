@@ -32,7 +32,7 @@ struct Cabin {
 struct CarBody {
   let layout: CarLayout
   let paint: StandardMaterial
-  /// All of the body, the painted shell first.
+  /// All of the body, the painted shell first and the windows second.
   let meshes: [Mesh]
   /// Those that the cockpit replaces: glass, cage and cabin.
   let hiddenInside: [Mesh]

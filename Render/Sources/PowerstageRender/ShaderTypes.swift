@@ -76,6 +76,8 @@ struct PointLook {
   var shade: SIMD4<Float>
   var sunlit: SIMD4<Float>
   var modelMatrix: simd_float4x4
+  /// From view space.
+  var toCabin: simd_float4x4
 }
 
 struct FilterStep {
