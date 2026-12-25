@@ -188,7 +188,7 @@ final class HandlingTests: XCTestCase {
     }
   }
 
-  /// Every level of all six cars takes minutes in a debug build, so that is opt-in and the best parts of the Golf stand for them.
+  /// Every level of all cars takes minutes in a debug build, so that is opt-in and the best parts of the Golf stand for them.
   func testPartsHelpButCostSomething() {
     let isWhole = ProcessInfo.processInfo.environment["POWERSTAGE_PACE"] != nil
     for car in isWhole ? CarId.allCases : [.golf] {
@@ -276,7 +276,7 @@ final class HandlingTests: XCTestCase {
 private let SURFACES: [StageId] = [.snow, .sand, .tarmac]
 private let halves = SURFACES.map { Road(Course(stage: $0, length: .half).road) }
 
-/// The test driver knows the grip and the brakes of the car, and takes corners as fast as all six can.
+/// The test driver knows the grip and the brakes of the car, and takes corners as fast as all of them can.
 private func timeStages(_ setup: CarSetup, damage: CarDamage = CarDamage()) -> [Double] {
   zip(SURFACES, halves).map { id, road in
     let spec = setup.spec(damage: damage)

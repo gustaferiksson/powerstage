@@ -49,7 +49,7 @@ final class DailyTests: XCTestCase {
   func testAutopilotFinishesInEveryCar() {
     let runs = ProcessInfo.processInfo.environment["POWERSTAGE_DAYS"].flatMap(Int.init).map { days in
       (FIRST..<FIRST + days).flatMap { day in [CarId.yaris, .golf].map { (course: Course.daily(day), car: $0) } }
-    } ?? (0..<60).map { (course: Course.daily(FIRST + $0 / 2 * 11), car: CarId.allCases[$0 % 6]) }
+    } ?? (0..<60).map { (course: Course.daily(FIRST + $0 / 2 * 11), car: CarId.allCases[$0 % CarId.allCases.count]) }
     let results = concurrentMap(runs.count) { index in
       timeStage(Road(runs[index].course.road), runs[index].course.stage, CarSetup(runs[index].car).spec(), DriverPace(CarSetup(runs[index].car).spec(), on: runs[index].course.stage.definition))
     }
