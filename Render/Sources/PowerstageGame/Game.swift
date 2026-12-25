@@ -69,6 +69,7 @@ public final class Game {
   private let roads = Roads()
   private var drives: [Course: TestDrive] = [:]
   private var longestJump = 0.0
+  private var measuring: Set<Build> = []
   private var events: [Race.Event] = []
   private var controls = Controls()
   private var replay = Replay()
@@ -655,9 +656,25 @@ public final class Game {
     return FilmOptions(delta: Float(delta), speed: Float(blurred), exposure: exposure)
   }
 
+  /// Test drives the cars that the garage compares, in the background.
+  private func measureCars() {
+    guard let builds = hud.builds else { return }
+    for build in Set([builds.now, builds.next]) where hud.figures[build] == nil && !measuring.contains(build) {
+      measuring.insert(build)
+      DispatchQueue.global(qos: .userInitiated).async { [self] in
+        let figures = CarFigures(build.spec)
+        DispatchQueue.main.async { [self] in
+          hud.figures[build] = figures
+          measuring.remove(build)
+        }
+      }
+    }
+  }
+
   /// Shows the last step and what happened in it.
   public func refreshHud(delta: Double) {
     hud.pass(delta)
+    measureCars()
     guard let stage, let race else { return }
     for event in events { show(event, race: race, stage: stage) }
     events.removeAll()
@@ -678,6 +695,7 @@ public final class Game {
       hud.showCount(left)
       audio?.beep(left == 0 ? .go : .count)
     case .split(let kilometre, let seconds, let best): hud.showSplit(kilometre: kilometre, seconds: seconds, best: best)
+    case .launched(let strength): hud.showMessage(strength == 1 ? "Perfect launch" : strength > 0.5 ? "Good launch" : "Late launch")
     case .landed(let metres):
       if metres < NOTABLE_JUMP || metres <= longestJump { return }
       longestJump = metres

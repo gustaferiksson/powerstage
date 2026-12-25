@@ -43,7 +43,7 @@ func deals(for season: Season, rally: Int, seed: Int32, payRate: Double) -> [Dea
   let safe: [Goal] = [.lightDamage, .noRestarts]
   let fair: [Goal] = [.place(4), .place(3), .beat(3), .beat(4)]
   let bold: [Goal] = [.place(1), .beat(0), .beat(1), .stageWins(2)]
-  return [(safe, 0.1), (fair, 0.2), (bold, 0.4)].enumerated().map { index, offer in
+  return [(safe, 0.1), (fair, 0.2), (bold, 0.35)].enumerated().map { index, offer in
     Deal(
       sponsor: SPONSORS[(first + index * 3) % SPONSORS.count], goal: offer.0[Int(random() * Double(offer.0.count))],
       reward: Int(Double(season.prize(position: 1)) * offer.1 * payRate / 50) * 50)

@@ -343,7 +343,12 @@ private struct Announcements: View {
 
   var body: some View {
     if let count = hud.count, hud.mode == .driving {
-      Text(count.uppercased()).type(170, .heavyItalic).padding(.vertical, 12 * u).padding(.horizontal, 30 * u).frame(minWidth: 190 * u).panelled()
+      let isReady = hud.throttle > 0.7 && hud.brake > 0.3
+      VStack(spacing: 10 * u) {
+        Text(count.uppercased()).type(170, .heavyItalic)
+        if hud.isWaiting { Label(text: isReady ? "Let go of the brake on Go" : "Hold gas and brake for a launch start", color: isReady ? green : muted) }
+      }
+      .padding(.vertical, 12 * u).padding(.horizontal, 30 * u).frame(minWidth: 190 * u).panelled()
     }
     if let split = hud.split {
       HStack(spacing: 18 * u) {

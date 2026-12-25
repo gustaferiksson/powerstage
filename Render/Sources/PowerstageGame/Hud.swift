@@ -64,8 +64,9 @@ struct Delta: Equatable {
   }
 }
 
-/// The twelve parts of a car, as the garage lays them out.
-let componentRows = stride(from: 0, to: Component.allCases.count, by: 4).map { Array(Component.allCases[$0..<$0 + 4]) }
+/// The columns of parts in the garage, the longest first so that every row starts at the left.
+let partColumns = [ComponentGroup.engine, .chassis, .drivetrain].map { group in (group, Component.allCases.filter { $0.group == group }) }
+private let partRows = partColumns[0].1.indices.map { row in partColumns.compactMap { $0.1.indices.contains(row) ? $0.1[row] : nil } }
 
 func formatTime(_ seconds: Double) -> String {
   let tenths = Int(seconds * 10)
@@ -91,6 +92,8 @@ public final class Hud {
   private(set) var openPart: Component?
   /// True while the liveries of the selected car are open for choice in the garage.
   private(set) var isPainting = false
+  /// What the cars in the garage can do, as far as it is measured.
+  var figures: [Build: CarFigures] = [:]
   var daily: DailyCard?
   var isCareerStage = false
   var isDailyStage = false
@@ -123,6 +126,7 @@ public final class Hud {
   private(set) var brake = 0.0
 
   private(set) var count: String?
+  var isWaiting: Bool { count != nil && count != "Go" }
   private(set) var split: Split?
   private(set) var message: String?
   private(set) var cut = 0.0
@@ -160,7 +164,7 @@ public final class Hud {
       case .driver: [[.title]]
       case .garage where isPainting: [(0..<LIVERIES).map(MenuItem.livery)]
       case .garage where openPart != nil: [(0...Component.maxLevel).map { .level(openPart!, $0) }]
-      case .garage: [CarId.allCases.map(MenuItem.car)] + componentRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
+      case .garage: [CarId.allCases.map(MenuItem.car)] + partRows.map { $0.map(MenuItem.component) } + [DamagePart.allCases.map(MenuItem.repair)]
       case .report: [[.carryOn]]
       }
     case .paused: [[.resume], [.restart], [.leave], [.ghost, .sound]]
@@ -196,6 +200,21 @@ public final class Hud {
   }
 
   func open(_ part: Component, at level: Int) { (openPart, selection) = (part, .level(part, level)) }
+
+  /// The car in use, and what the selected button would make of it.
+  var builds: (now: Build, next: Build)? {
+    guard screen == .garage, let career else { return nil }
+    let now = Build(career.selected)
+    var next = now
+    switch selection {
+    case .car(let car): next = career.cars.first { $0.setup.car == car }.map(Build.init) ?? Build(car)
+    case .component(let part): next.setup[part] += 1
+    case .level(let part, let level): next.setup[part] = level
+    case .repair(let part): next.repair(part)
+    default: break
+    }
+    return (now, next)
+  }
 
   func openLiveries() {
     guard let car = career?.selected else { return }

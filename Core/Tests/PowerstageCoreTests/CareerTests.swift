@@ -35,8 +35,8 @@ final class CareerTests: XCTestCase {
 
   /// Drives the rally in `share` of the time that a good drive in a standard car takes.
   @discardableResult
-  private func driveRally(_ career: Career, share: Double, damage: CarDamage = CarDamage()) -> RallyReport? {
-    XCTAssertTrue(career.enterRally())
+  private func driveRally(_ career: Career, _ deal: Deal? = nil, share: Double, damage: CarDamage = CarDamage()) -> RallyReport? {
+    XCTAssertTrue(career.enterRally(deal))
     var report: StageReport?
     for _ in career.nextRally?.courses ?? [] {
       guard let start = career.beginStage() else { return nil }
@@ -316,7 +316,7 @@ final class CareerTests: XCTestCase {
     XCTAssertTrue(career.repair(.engine))
     XCTAssertTrue(career.buy(.volvo))
     let states = try log.saves.map { try JSONDecoder().decode(EditedSave.self, from: $0).state }
-    XCTAssertEqual(states.map(\.money), [19100, 4100])
+    XCTAssertEqual(states.map(\.money), [19100, 5100])
     XCTAssertEqual(states.first?.cars[0].damage.engine, 0)
     XCTAssertEqual(states.last?.selected, .volvo)
   }
@@ -345,14 +345,14 @@ final class CareerTests: XCTestCase {
         for (stage, course) in rally.courses.enumerated() {
           let times = RIVALS.indices.map { rivalSeconds($0, season: season, rally: index, stage: stage, seed: 5) / expectedSeconds(course, rivalCar($0, season)) }
           XCTAssertEqual(times, RIVALS.indices.map { rivalSeconds($0, season: season, rally: index, stage: stage, seed: 5) / expectedSeconds(course, rivalCar($0, season)) })
-          XCTAssertGreaterThan(times.min()!, season.rivalPace * 0.98)
-          XCTAssertLessThan(times.max()!, season.rivalPace * 1.075)
+          XCTAssertGreaterThan(times.min()!, season.rivalPace(in: index) * 0.98)
+          XCTAssertLessThan(times.max()!, season.rivalPace(in: index) * 1.075)
         }
       }
     }
   }
 
-  /// A player who starts 2 % off a good drive, gains 1.6 % for every ten levels, and spends what is left after saving for the next car.
+  /// A player who starts 1.5 % off a good drive, gains 3.2 % for every ten levels, and spends what is left after saving for the next car.
   private func seeded() throws -> Career {
     let saved = try XCTUnwrap(defaults.data(forKey: "powerstage.career").flatMap { String(data: $0, encoding: .utf8) })
     defaults.set(Data(saved.replacingOccurrences(of: #""seed":\d+"#, with: #""seed":5"#, options: .regularExpression).utf8), forKey: "powerstage.career")
@@ -370,7 +370,7 @@ final class CareerTests: XCTestCase {
       for index in season.rallies.indices {
         XCTAssertEqual(career.rallyIndex, index)
         let levels = Component.allCases.reduce(0) { $0 + career.selected.setup[$1] }
-        let report = try XCTUnwrap(driveRally(career, share: 1.02 - 0.0016 * Double(levels), damage: CarDamage(engine: 0.03, steering: 0.03, suspension: 0.04)))
+        let report = try XCTUnwrap(driveRally(career, career.offers.first, share: 1.015 - 0.0032 * Double(levels), damage: CarDamage(engine: 0.03, steering: 0.03, suspension: 0.04)))
         for part in DamagePart.allCases { career.repair(part) }
         let affordable = Component.allCases.filter { (career.price(of: $0) ?? .max) <= career.money }.count
         XCTAssertGreaterThan(affordable, 0, report.name)

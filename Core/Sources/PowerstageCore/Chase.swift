@@ -1,6 +1,6 @@
 private let PLACE_EVERY = 250.0
 
-/// The times to beat on a stage. All follow the test drive, each at its own pace, and the target is seen as a ghost.
+/// The times to beat on a stage. All follow the test drive, each at its own pace, and the target gives the gap on the screen.
 public struct Chase {
   public let name: String
   /// Seconds that the player starts behind.

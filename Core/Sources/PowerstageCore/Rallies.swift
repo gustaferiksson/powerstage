@@ -11,43 +11,46 @@ public struct Season: Sendable {
   public let rallies: [Rally]
   /// What the money of the first season is multiplied by.
   let wealth: Double
-  /// How much slower the best rival is than a good drive in a standard car of the class.
+  /// How much slower the best rival is than a good drive in a standard car of the class, in the first rally.
   let rivalPace: Double
+
+  /// The rivals improve their cars too.
+  func rivalPace(in rally: Int) -> Double { rivalPace * (1 - 0.007 * Double(rally)) }
 
   public static let all = [
     Season(
       number: 1, name: "Club Series", cars: [.golf],
       rallies: [
-        Rally(name: "Frostwood Rally", courses: [half(.snow), half(.vargasen), half(.tarmac)]),
-        Rally(name: "Copper Dunes Rally", courses: [half(.sand), half(.ouninpohja), full(.sand)]),
-        Rally(name: "High Pass Rally", courses: [half(.tarmac), night(full(.snow)), full(.tarmac)]),
+        Rally(name: "Frostwood Rally", courses: [half(.snow), half(.vargasen), night(half(.snow))]),
+        Rally(name: "Copper Dunes Rally", courses: [half(.sand), night(half(.sand)), full(.sand)]),
+        Rally(name: "High Pass Rally", courses: [half(.tarmac), night(half(.tarmac)), full(.tarmac)]),
       ],
-      wealth: 1, rivalPace: 1.01),
+      wealth: 1, rivalPace: 1.02),
     Season(
       number: 2, name: "National Series", cars: [.volvo, .escort],
       rallies: [
-        Rally(name: "Silver Birch Rally", courses: [half(.ouninpohja), night(half(.snow)), full(.ouninpohja)]),
-        Rally(name: "Serpentine Rally", courses: [half(.tarmac), half(.sand), full(.tarmac)]),
-        Rally(name: "Red Mesa Rally", courses: [half(.sand), half(.vargasen), night(full(.sand)), half(.tarmac)]),
+        Rally(name: "Silver Birch Rally", courses: [half(.ouninpohja), night(half(.ouninpohja)), full(.ouninpohja)]),
+        Rally(name: "Serpentine Rally", courses: [half(.tarmac), half(.turini), full(.tarmac)]),
+        Rally(name: "Red Mesa Rally", courses: [half(.sand), full(.sand), night(half(.sand)), night(full(.sand))]),
       ],
-      wealth: 2.6, rivalPace: 1.005),
+      wealth: 2.4, rivalPace: 1.01),
     Season(
       number: 3, name: "Continental Series", cars: [.delta, .impreza],
       rallies: [
-        Rally(name: "Northern Lights Rally", courses: [full(.vargasen), half(.ouninpohja), night(half(.snow)), full(.snow)]),
-        Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.snow), half(.turini)]),
-        Rally(name: "Thousand Dunes Rally", courses: [full(.sand), night(half(.tarmac)), half(.sand), full(.snow)]),
+        Rally(name: "Northern Lights Rally", courses: [full(.vargasen), half(.snow), night(half(.vargasen)), full(.snow)]),
+        Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.turini), night(half(.tarmac))]),
+        Rally(name: "Thousand Dunes Rally", courses: [full(.sand), night(half(.sand)), half(.sand), night(full(.sand))]),
       ],
-      wealth: 5.2, rivalPace: 0.995),
+      wealth: 4.8, rivalPace: 1.005),
     Season(
       number: 4, name: "World Series", cars: [.yaris],
       rallies: [
-        Rally(name: "Winter Crown Rally", courses: [full(.snow), night(full(.vargasen)), full(.tarmac)]),
-        Rally(name: "Golden Sands Rally", courses: [half(.sand), night(full(.sand)), half(.tarmac), full(.snow)]),
-        Rally(name: "Three Summits Rally", courses: [full(.tarmac), full(.ouninpohja), full(.snow), half(.turini)]),
-        Rally(name: "Powerstage Finale", courses: [full(.ouninpohja), full(.sand), night(full(.vargasen)), night(full(.turini))]),
+        Rally(name: "Winter Crown Rally", courses: [full(.snow), full(.vargasen), night(full(.vargasen))]),
+        Rally(name: "Golden Sands Rally", courses: [half(.sand), night(full(.sand)), night(half(.sand)), full(.sand)]),
+        Rally(name: "Three Summits Rally", courses: [full(.tarmac), half(.turini), night(full(.tarmac)), full(.turini)]),
+        Rally(name: "Powerstage Finale", courses: [full(.ouninpohja), half(.ouninpohja), night(half(.ouninpohja)), night(full(.ouninpohja))]),
       ],
-      wealth: 9, rivalPace: 0.985),
+      wealth: 8, rivalPace: 0.995),
   ]
 }
 
@@ -56,9 +59,9 @@ private func full(_ stage: StageId) -> Course { Course(stage: stage, length: .fu
 private func night(_ course: Course) -> Course { Course(stage: course.stage, length: course.length, isNight: true) }
 
 let POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
-private let RALLY_PRIZES = [9000.0, 7400, 6200, 5200, 4400, 3700, 3100, 2600]
-private let SEASON_PRIZES = [10000.0, 7000, 5000, 2500, 2000, 1600, 1300, 1000]
-private let STAGE_WIN = 500.0
+private let RALLY_PRIZES = [6000.0, 5000, 4200, 3500, 2900, 2400, 2000, 1600]
+private let SEASON_PRIZES = [9000.0, 7000, 5500, 2000, 1600, 1300, 1000, 800]
+private let STAGE_WIN = 250.0
 
 extension Season {
   public func prize(position: Int) -> Int { Int(RALLY_PRIZES[position - 1] * wealth) }
@@ -70,11 +73,11 @@ extension CarId {
   public var price: Int {
     switch self {
     case .golf: 0
-    case .volvo: 15000
-    case .escort: 17500
-    case .delta: 36000
-    case .impreza: 42000
-    case .yaris: 85000
+    case .volvo: 14000
+    case .escort: 16000
+    case .delta: 34000
+    case .impreza: 39000
+    case .yaris: 78000
     }
   }
 

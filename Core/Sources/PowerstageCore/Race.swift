@@ -2,6 +2,8 @@ import Foundation
 
 public let START_Z = 20.0
 private let COUNTDOWN = 5.0
+/// Seconds after the start in which the brake must be let go, for all of the launch and for any.
+private let LAUNCH = (perfect: 0.15, latest: 0.6)
 private let CAMERA_SETTLE = 5.0
 private let HARMLESS = (crash: 4.0, landing: 6.0)
 private let HIT_PAUSE = 0.5
@@ -11,6 +13,7 @@ private let LONGEST_CUT = 50.0
 public final class Race {
   public enum Event {
     case count(Int)
+    case launched(strength: Double)
     case split(kilometre: Int, seconds: Double, best: Double?)
     case landed(metres: Double)
     case stranded
@@ -28,10 +31,12 @@ public final class Race {
   public let car: CarId
   private let stage: Stage
   private let results: Results?
+  /// The best run of the player. A rival is only a time to compare with.
   private let ghost: Ghost?
   public private(set) var chase: Chase?
   public private(set) var figures = RunFigures()
   private var takeoff: (x: Double, z: Double)?
+  private var isReadyToLaunch = false
   private var recorder: Recorder
   private var splits: [Double] = []
   private var strandedFor = 0.0
@@ -47,13 +52,13 @@ public final class Race {
     stage.chase.update(state: stage.vehicle.state, delta: CAMERA_SETTLE, origin: stage.origin, view: .chase)
     let trail = results?.best(course, car)?.trail ?? []
     self.chase = trail.isEmpty || chase?.rivals.isEmpty == false ? chase : nil
-    ghost = self.chase?.ghost ?? (trail.isEmpty ? nil : Ghost(trail, stage.road))
+    ghost = trail.isEmpty ? nil : Ghost(trail, stage.road)
     recorder = Recorder(stage.vehicle.state)
   }
 
   public var isWaiting: Bool { countdown > 0 }
-  public var ghostPose: GhostPose? { ghost?.poseAt(time + (chase?.penalty ?? 0)) }
-  public var gap: Double? { ghost.map { time + (chase?.penalty ?? 0) - $0.timeAtArc(row.arc) } }
+  public var ghostPose: GhostPose? { ghost?.poseAt(time) }
+  public var gap: Double? { (chase?.ghost ?? ghost).map { time + (chase?.penalty ?? 0) - $0.timeAtArc(row.arc) } }
 
   /// Back on the road at the same place.
   public func recover() {
@@ -70,11 +75,12 @@ public final class Race {
   public func update(_ delta: Double, _ controls: Controls) -> Event? {
     let vehicle = stage.vehicle
     if isWaiting { return waitForGo(delta, controls) }
+    let strength = isReadyToLaunch ? launch(controls) : nil
     let wasAirborne = vehicle.state.isAirborne
     vehicle.update(delta, controls, stage.world.treesNear(stage.road.stationNear(vehicle.state.x, vehicle.state.z)))
     let metres = isFinished ? nil : watchJump()
     if !isFinished { takeDamage(delta, isLanding: wasAirborne && !vehicle.state.isAirborne) }
-    return isFinished ? nil : trackProgress(delta) ?? metres.map(Event.landed)
+    return isFinished ? nil : trackProgress(delta) ?? metres.map(Event.landed) ?? strength.map(Event.launched)
   }
 
   /// The length of a jump that has just ended.
@@ -94,10 +100,21 @@ public final class Race {
 
   private func waitForGo(_ delta: Double, _ controls: Controls) -> Event? {
     stage.vehicle.hold(delta, controls)
+    isReadyToLaunch = controls.throttle > 0.7 && controls.brake > 0.3
     let shown = ceil(countdown)
     countdown = max(0, countdown - delta)
     let left = ceil(countdown)
     return left == shown ? nil : .count(Int(left))
+  }
+
+  /// How good the start was, once the brake is let go.
+  private func launch(_ controls: Controls) -> Double? {
+    if controls.brake > 0.1 && time < LAUNCH.latest { return nil }
+    isReadyToLaunch = false
+    let strength = min(1, (LAUNCH.latest - time) / (LAUNCH.latest - LAUNCH.perfect))
+    if strength <= 0 || controls.throttle < 0.7 { return nil }
+    stage.vehicle.state.launch = strength
+    return strength
   }
 
   private func takeDamage(_ delta: Double, isLanding: Bool) {

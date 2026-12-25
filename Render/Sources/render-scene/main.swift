@@ -84,6 +84,8 @@ print("loaded in", Date().timeIntervalSince(started))
 let isGarage = options["garage"] == "yes"
 if isGarage {
   game.openGarage()
+  // The cars are measured in the background.
+  for _ in 0..<20 { game.refreshHud(delta: delta); RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 } else if let screen = options["screen"] {
   switch screen {
   case "deals": game.openDeals()
