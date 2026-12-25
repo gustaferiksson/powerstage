@@ -3,7 +3,7 @@ import Foundation
 public enum CameraView: CaseIterable { case chase, far, bonnet, driver, trackside, orbit, replay }
 
 public final class ChaseCamera {
-  public let camera = PerspectiveCamera(near: 0.12, far: 6000)
+  public let camera: PerspectiveCamera
   /// The driver's eye and the bonnet camera [height, distance ahead] of the car in use, measured from the road.
   public var eye = Vector3(DRIVER_X, 1.165, -0.09)
   public var bonnet = SIMD2(1.2, 0.98)
@@ -18,7 +18,10 @@ public final class ChaseCamera {
   private var clock = 0.0
   private var isFirst = true
 
-  public init(_ road: Road) { self.road = road }
+  public init(_ road: Road) {
+    self.road = road
+    camera = PerspectiveCamera(near: 0.12, far: road.ground == nil ? 6000 : 14000)
+  }
 
   private func keepAboveGround(_ clearance: Double, _ origin: Vector3) {
     let ground = road.heightAt(camera.position.x + origin.x, camera.position.z + origin.z) - origin.y

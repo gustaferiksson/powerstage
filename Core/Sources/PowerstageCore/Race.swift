@@ -5,12 +5,15 @@ private let COUNTDOWN = 5.0
 private let CAMERA_SETTLE = 5.0
 private let HARMLESS = (crash: 4.0, landing: 6.0)
 private let HIT_PAUSE = 0.5
+/// On a mountain the next leg of the road is close by. Further ahead than this at once is not driven but cut.
+private let LONGEST_CUT = 50.0
 
 public final class Race {
   public enum Event {
     case count(Int)
     case split(kilometre: Int, seconds: Double, best: Double?)
     case stranded
+    case shortcut
     case finished(seconds: Double, best: Double?)
   }
 
@@ -29,6 +32,7 @@ public final class Race {
   private var splits: [Double] = []
   private var strandedFor = 0.0
   private var sinceHit = 0.0
+  private var furthest = START_Z
 
   /// Without results there is no ghost and no best time is saved, as in a career.
   public init(_ course: Course, _ stage: Stage, _ results: Results?, car: CarId = .yaris, hasCountdown: Bool = true) {
@@ -46,6 +50,9 @@ public final class Race {
   public var ghostPose: GhostPose? { ghost?.poseAt(time) }
   public var gap: Double? { ghost.map { time - $0.timeAtArc(row.arc) } }
 
+  /// For a car that is put down elsewhere without driving there.
+  public func skip(to station: Double) { furthest = max(furthest, station) }
+
   private var row: RoadRow { stage.road.locate(stage.vehicle.state.x, stage.vehicle.state.z).row }
 
   /// Moves the car as well as the clock.
@@ -53,7 +60,7 @@ public final class Race {
     let vehicle = stage.vehicle
     if isWaiting { return waitForGo(delta, controls) }
     let wasAirborne = vehicle.state.isAirborne
-    vehicle.update(delta, controls, stage.world.treesNear(vehicle.state.z))
+    vehicle.update(delta, controls, stage.world.treesNear(stage.road.stationNear(vehicle.state.x, vehicle.state.z)))
     if !isFinished { takeDamage(delta, isLanding: wasAirborne && !vehicle.state.isAirborne) }
     return isFinished ? nil : trackProgress(delta)
   }
@@ -81,6 +88,11 @@ public final class Race {
     let best = results?.best(course, car)
     time += delta
     recorder.record(time, state)
+    if stage.road.ground != nil, row.arc > furthest + LONGEST_CUT {
+      stage.vehicle.placeOnRoad(furthest)
+      return .shortcut
+    }
+    furthest = max(furthest, row.arc)
     distance = max(0, row.arc - START_Z)
 
     if row.arc >= stage.road.finishArc {

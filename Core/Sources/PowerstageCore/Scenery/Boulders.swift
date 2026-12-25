@@ -16,7 +16,7 @@ final class Boulders {
     material.variant = switch stage {
     case .snow, .vargasen: .frostedRock(snowLine: Float(SNOW_LINE))
     case .sand: .desertRock
-    case .tarmac, .ouninpohja: .mountainRock
+    case .tarmac, .ouninpohja, .turini: .mountainRock
     }
   }
 
@@ -36,7 +36,7 @@ final class Boulders {
       let spin = Quaternion(axis: Vector3(0, 1, 0), angle: random() * .pi * 2)
       position.y -= SNOW_LINE * scale.y
       matrices.append(Matrix4(position: position, rotation: spin, scale: scale))
-      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.startZ, radius: size * 0.42))
+      colliders.append(Collider(x: position.x + site.originX, z: position.z + site.originZ, radius: size * 0.42))
     }
     return [InstancedMesh(geometry, material, matrices: matrices)]
   }

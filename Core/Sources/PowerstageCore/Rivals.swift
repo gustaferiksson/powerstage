@@ -7,7 +7,7 @@ public struct Rival: Sendable {
   let best: Surface
 }
 
-enum Surface { case snow, sand, tarmac, gravel }
+enum Surface { case snow, sand, tarmac, gravel, hairpins }
 
 public let RIVALS = [
   Rival(name: "Aksel Nordvik", strength: 1, best: .snow),
@@ -31,6 +31,7 @@ extension StageId {
     case .tarmac: (.tarmac, full: 187.88, half: 94.95)
     case .vargasen: (.snow, full: 187.1, half: 105.63)
     case .ouninpohja: (.gravel, full: 240.17, half: 119.9)
+    case .turini: (.hairpins, full: 369.47, half: 204.27)
     }
   }
 }
@@ -41,12 +42,12 @@ private let NIGHT_PACE = 1.04
 
 /// Seconds of a standard car for every second of a standard Yaris, from the test driver.
 private let CAR_PACE: [CarId: [Surface: Double]] = [
-  .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139, .gravel: 1.15],
-  .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074, .gravel: 1.092],
-  .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08, .gravel: 1.101],
-  .delta: [.snow: 1.028, .sand: 1.037, .tarmac: 1.05, .gravel: 1.051],
-  .impreza: [.snow: 1.024, .sand: 1.028, .tarmac: 1.039, .gravel: 1.037],
-  .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1],
+  .golf: [.snow: 1.09, .sand: 1.096, .tarmac: 1.139, .gravel: 1.15, .hairpins: 1.077],
+  .volvo: [.snow: 1.068, .sand: 1.065, .tarmac: 1.074, .gravel: 1.092, .hairpins: 1.047],
+  .escort: [.snow: 1.071, .sand: 1.067, .tarmac: 1.08, .gravel: 1.101, .hairpins: 1.052],
+  .delta: [.snow: 1.028, .sand: 1.037, .tarmac: 1.05, .gravel: 1.051, .hairpins: 1.036],
+  .impreza: [.snow: 1.024, .sand: 1.028, .tarmac: 1.039, .gravel: 1.037, .hairpins: 1.03],
+  .yaris: [.snow: 1, .sand: 1, .tarmac: 1, .gravel: 1, .hairpins: 1],
 ]
 
 /// How long a good drive takes in a standard car.
@@ -68,7 +69,8 @@ func rivalSeconds(_ index: Int, season: Season, rally: Int, stage: Int, seed: In
   let (rival, course) = (RIVALS[index], season.rallies[rally].courses[stage])
   let random = randomFrom(Int(seed) + season.number * 7919 + rally * 613 + stage * 97 + index * 13)
   let luck = 1 + (random() + random() - 1) * VARIATION
-  let home = rival.best == course.stage.pace.surface ? 1 - BEST_SURFACE : 1
+  let surface = course.stage.pace.surface == .hairpins ? .tarmac : course.stage.pace.surface
+  let home = rival.best == surface ? 1 - BEST_SURFACE : 1
   return expectedSeconds(course, rivalCar(index, season)) * season.rivalPace * rival.strength * luck * home
 }
 

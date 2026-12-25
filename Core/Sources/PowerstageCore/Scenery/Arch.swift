@@ -92,7 +92,7 @@ final class Arch {
     let row = site.road.at(gate.z)
     let arch = Mesh(geometry, gate.material)
     arch.name = "arch"
-    arch.position = Vector3(row.x - site.originX, row.elevation, gate.z - site.startZ)
+    arch.position = Vector3(row.x - site.originX, row.elevation, row.z - site.originZ)
     arch.rotation.y = row.heading
     return [arch]
   }

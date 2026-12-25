@@ -35,7 +35,7 @@ public struct Season: Sendable {
       number: 3, name: "Continental Series", cars: [.delta, .impreza],
       rallies: [
         Rally(name: "Northern Lights Rally", courses: [full(.vargasen), half(.ouninpohja), night(half(.snow)), full(.snow)]),
-        Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.snow), half(.tarmac)]),
+        Rally(name: "Eagle Pass Rally", courses: [full(.tarmac), half(.snow), half(.turini)]),
         Rally(name: "Thousand Dunes Rally", courses: [full(.sand), night(half(.tarmac)), half(.sand), full(.snow)]),
       ],
       wealth: 5.2, rivalPace: 0.995),
@@ -44,8 +44,8 @@ public struct Season: Sendable {
       rallies: [
         Rally(name: "Winter Crown Rally", courses: [full(.snow), night(full(.vargasen)), full(.tarmac)]),
         Rally(name: "Golden Sands Rally", courses: [half(.sand), night(full(.sand)), half(.tarmac), full(.snow)]),
-        Rally(name: "Three Summits Rally", courses: [full(.tarmac), full(.ouninpohja), full(.snow), half(.tarmac)]),
-        Rally(name: "Powerstage Finale", courses: [full(.ouninpohja), full(.sand), full(.tarmac), night(full(.vargasen))]),
+        Rally(name: "Three Summits Rally", courses: [full(.tarmac), full(.ouninpohja), full(.snow), half(.turini)]),
+        Rally(name: "Powerstage Finale", courses: [full(.ouninpohja), full(.sand), night(full(.vargasen)), night(full(.turini))]),
       ],
       wealth: 9, rivalPace: 0.985),
   ]

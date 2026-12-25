@@ -1,7 +1,7 @@
 import Foundation
 
 public struct PaceNote {
-  public enum Kind { case left, right, crest, jump, chicaneLeft, chicaneRight }
+  public enum Kind { case left, right, crest, jump, chicaneLeft, chicaneRight, hairpinLeft, hairpinRight }
 
   public let id: Int
   public let start: Double
@@ -15,6 +15,7 @@ private let LOOKAHEAD = 320.0
 private let CORNER_RADII = [21.0, 31, 44, 62, 95]
 private let FLAT_OUT_RADIUS = 400.0
 private let LONG_CORNER = 62.0
+private let HAIRPIN_TURN = 140.0 * .pi / 180
 private let CREST_STEP = 6.0
 private let CREST_BEND = 0.0055
 
@@ -35,7 +36,11 @@ public struct PaceNotes {
 
   public init(_ road: Road) {
     let corners = road.bends.filter { $0.radius < FLAT_OUT_RADIUS }.map { bend in
-      PaceNote(
+      let turned = road.at(road.zAtArc(bend.end)).heading - road.at(road.zAtArc(bend.start)).heading
+      if abs(turned) > HAIRPIN_TURN {
+        return PaceNote(id: 0, start: bend.start, end: bend.end, kind: bend.sign > 0 ? .hairpinLeft : .hairpinRight, severity: 0, isLong: false)
+      }
+      return PaceNote(
         id: 0, start: bend.start, end: bend.end, kind: bend.sign > 0 ? .left : .right,
         severity: 1 + CORNER_RADII.filter { bend.radius >= $0 }.count, isLong: bend.end - bend.start > LONG_CORNER
       )

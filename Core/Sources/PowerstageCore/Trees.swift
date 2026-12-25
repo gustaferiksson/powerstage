@@ -202,9 +202,10 @@ final class Forest: Plants {
   func createChunk(_ index: Int) -> Planting {
     let random = randomFrom(index * 7919 + 13)
     let startZ = Double(index) * CHUNK_LENGTH
-    let originX = road.at(startZ).x
+    let start = road.at(startZ)
+    let (originX, originZ) = (start.x, start.z)
     let group = Node()
-    group.position = Vector3(originX, 0, startZ)
+    group.position = Vector3(originX, 0, originZ)
     var colliders: [Collider] = []
     var near: [[Matrix4]] = species.map { _ in [] }
     var far = near
@@ -214,12 +215,15 @@ final class Forest: Plants {
       let side = random() < 0.5 ? -1.0 : 1.0
       let spread = random()
       let offset = side * (isNear ? 7.2 + spread * (NEAR_DISTANCE - 7.2) : NEAR_DISTANCE + spread * 270)
-      let z = startZ + random() * CHUNK_LENGTH
+      let station = startZ + random() * CHUNK_LENGTH
       let kind = Int(random() * Double(species.count))
       let size = random()
       let spin = random() * .pi * 2
-      let x = road.at(z).x + offset * 1.25
+      let row = road.at(station)
+      let (x, z) = road.ground == nil ? (row.x + offset * 1.25, station) : (row.x + offset * row.cos, row.z - offset * row.sin)
       let place = road.locate(x, z)
+      // Between two legs of a mountain road each tree belongs to the nearest one.
+      if road.ground != nil && Int(floor(place.row.station / CHUNK_LENGTH)) != index { continue }
       if place.distance < place.row.halfWidth + 3.5 || road.isOpenGround(place) { continue }
       if road.forestDensity(place, x, z) < random() * 0.6 { continue }
 
@@ -229,7 +233,7 @@ final class Forest: Plants {
       let lean = Quaternion(axis: Vector3(cos(spin * 3), 0, sin(spin * 3)), angle: random() * 0.05)
       let rotation = Quaternion(axis: Vector3(0, 1, 0), angle: spin).premultiplied(by: lean)
       let matrix = Matrix4(
-        position: Vector3(x - originX, road.heightFrom(place, x, z, 1) - 0.25, z - startZ),
+        position: Vector3(x - originX, road.heightFrom(place, x, z, 1) - 0.25, z - originZ),
         rotation: rotation,
         scale: Vector3(girth, height, girth)
       )

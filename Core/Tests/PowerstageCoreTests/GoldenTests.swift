@@ -344,7 +344,7 @@ final class SceneGoldenTests: XCTestCase {
       case .finished(let seconds, let best):
         XCTAssertNil(best)
         total = seconds
-      case .stranded: XCTFail("stranded")
+      case .stranded, .shortcut: XCTFail("stranded")
       case nil: break
       }
       stage.rebase()

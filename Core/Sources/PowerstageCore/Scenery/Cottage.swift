@@ -237,7 +237,7 @@ final class Cottages {
 
   private func findPlot(_ site: Site) -> Plot? {
     let random = randomFrom(site.index * 6007 + 101)
-    let isFarmland = site.road.farmlandAt(site.road.locate(site.originX, site.startZ + 20)) > 0.5
+    let isFarmland = site.road.farmlandAt(site.road.locate(site.originX, site.originZ + 20)) > 0.5
     if random() > (isFarmland ? 0.8 : 0.22) { return nil }
     for _ in 0..<14 {
       let side = random() < 0.5 ? -1.0 : 1.0
@@ -270,7 +270,7 @@ final class Cottages {
     for along in [-2.4, 0, 2.4] {
       colliders.append(Collider(
         x: site.originX + cottage.position.x + cos(cottage.rotation.y) * along,
-        z: site.startZ + cottage.position.z - sin(cottage.rotation.y) * along,
+        z: site.originZ + cottage.position.z - sin(cottage.rotation.y) * along,
         radius: 2.9
       ))
     }

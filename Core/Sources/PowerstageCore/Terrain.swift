@@ -3,7 +3,7 @@ import Foundation
 let CHUNK_LENGTH = 40.0
 private let ROWS = 50
 private let ROW_STEP = CHUNK_LENGTH / Double(ROWS)
-private let UV_PERIOD = 120.0
+let UV_PERIOD = 120.0
 private let MAX_OFFSET = 430.0
 private let PLAIN_ROAD = 1.6
 

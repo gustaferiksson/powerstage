@@ -100,7 +100,7 @@ public final class Vehicle {
 
   /// Another car, or the same with other parts. It takes the place of the old one, standing still.
   public func change(to spec: CarSpec) {
-    let place = road.locate(state.x, state.z).row.z
+    let place = road.locate(state.x, state.z).row.station
     self.spec = spec
     state = VehicleState(spec)
     placeOnRoad(place)
@@ -111,7 +111,7 @@ public final class Vehicle {
 
   public func placeOnRoad(_ z: Double) {
     let row = road.at(z)
-    (state.x, state.z, state.y) = (row.x, z, road.heightAt(row.x, z, BANK_FIRMNESS) + 0.05)
+    (state.x, state.z, state.y) = (row.x, row.z, road.heightAt(row.x, row.z, BANK_FIRMNESS) + 0.05)
     (state.yaw, state.pitch, state.roll) = (row.heading, 0, 0)
     (state.velocityX, state.velocityY, state.velocityZ) = (0, 0, 0)
     (state.yawRate, state.pitchRate, state.rollRate) = (0, 0, 0)
@@ -120,7 +120,7 @@ public final class Vehicle {
     (state.boost, state.shiftKick) = (0, 0)
   }
 
-  private func integrate(_ controls: Controls, _ halfWidth: Double) {
+  private func integrate(_ controls: Controls, _ row: RoadRow) {
     let (assists, tyres) = (spec.assists, spec.traction)
     let sin = Foundation.sin(state.yaw)
     let cos = Foundation.cos(state.yaw)
@@ -226,7 +226,7 @@ public final class Vehicle {
       contacts += 1
 
       let away = abs(state.offset)
-      let hold = (wheel.isFront ? frontHold : rearHold) * (away > halfWidth + 0.8 ? surface.loose : surface.road) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit)
+      let hold = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? surface.loose : surface.road * (1 - row.ice)) * spec.grip * grade * (driveSplit > 0 ? 1 + tyres.bonus * controls.throttle : 1) * (1 - kicked * 2 * driveSplit)
       let grip = hold * load * (isReversing ? 1 : 1 + bite * controls.brake)
       let slip = atan2(sliding, abs(rolling) + 0.9)
       let cornering = -grip * Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip))
@@ -402,7 +402,7 @@ public final class Vehicle {
     while leftover >= STEP {
       let place = road.locate(state.x, state.z)
       state.offset = place.offset
-      integrate(controls, place.row.halfWidth)
+      integrate(controls, place.row)
       leftover -= STEP
     }
     collide(trees)

@@ -151,7 +151,7 @@ final class Paddock {
     let feathers = gates.flatMap { arc in [-1.0, 1].compactMap { side in placed(arc, side * 1.9, side > 0 ? 0 : .pi) } }
 
     for (matrices, radius) in [(tents, 2.2), (vans, 1.5)] {
-      colliders += matrices.map { Collider(x: $0.columns.3.x + site.originX, z: $0.columns.3.z + site.startZ, radius: radius) }
+      colliders += matrices.map { Collider(x: $0.columns.3.x + site.originX, z: $0.columns.3.z + site.originZ, radius: radius) }
     }
     let vanColors = vans.indices.map { van -> Color in
       let choice = (van + site.index) % VAN_COLORS.count

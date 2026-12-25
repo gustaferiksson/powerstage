@@ -6,23 +6,25 @@ struct Site {
   let startZ: Double
   let endZ: Double
   let originX: Double
+  let originZ: Double
 
   init(_ road: Road, _ index: Int) {
     self.road = road
     self.index = index
     startZ = Double(index) * CHUNK_LENGTH
     endZ = startZ + CHUNK_LENGTH
-    originX = road.at(startZ).x
+    let start = road.at(startZ)
+    (originX, originZ) = (start.x, start.z)
   }
 
   func placeAt(_ z: Double, _ offset: Double) -> Vector3 {
     let place = road.place(road.at(z).arc, offset)
-    return Vector3(place.x - originX, road.heightAt(place.x, place.z), place.z - startZ)
+    return Vector3(place.x - originX, road.heightAt(place.x, place.z), place.z - originZ)
   }
 
   func settleAt(_ z: Double, _ offset: Double, _ yaw: Double) -> Matrix4 {
     let middle = placeAt(z, offset)
-    let (x, z) = (middle.x + originX, middle.z + startZ)
+    let (x, z) = (middle.x + originX, middle.z + originZ)
     let slopeX = road.heightAt(x + 1.6, z) - road.heightAt(x - 1.6, z)
     let slopeZ = road.heightAt(x, z + 1.6) - road.heightAt(x, z - 1.6)
     let up = Vector3(0, 1, 0)
@@ -30,8 +32,15 @@ struct Site {
     return Matrix4(position: middle, rotation: Quaternion(axis: up, angle: yaw).premultiplied(by: tilt), scale: .one)
   }
 
+  /// Whether people can stand beside the road there. Only a mountain road has places where they cannot.
+  func isLevel(_ z: Double, _ side: Double) -> Bool {
+    if road.ground == nil { return true }
+    let row = road.at(z)
+    return !road.isRailed(row.arc, side) && abs(placeAt(z, side * (row.halfWidth + 5)).y - row.elevation) < 1.6
+  }
+
   func clearance(_ point: Vector3) -> Double {
-    let place = road.locate(point.x + originX, point.z + startZ)
+    let place = road.locate(point.x + originX, point.z + originZ)
     return road.isOpenGround(place) ? 0 : place.distance - place.row.halfWidth
   }
 

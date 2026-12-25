@@ -1,6 +1,6 @@
 # Powerstage
 
-A rally game for Apple TV in Swift and Metal, played with a game controller. The career starts in a Golf GTI and goes through four seasons to a Toyota GR Yaris Rally1, with a Volvo 240 Turbo, Ford Escort, Lancia Delta and Subaru Impreza to buy on the way and engine, gearbox, dampers and more to upgrade. The stages are a snowy forest, a sandy desert, a tarmac mountain pass, and two built from map data: Colin's Crest in Sweden and Ouninpohja in Finland. All of them can be driven by day or by night.
+A rally game for Apple TV in Swift and Metal, played with a game controller. The career starts in a Golf GTI and goes through four seasons to a Toyota GR Yaris Rally1, with a Volvo 240 Turbo, Ford Escort, Lancia Delta and Subaru Impreza to buy on the way and engine, gearbox, dampers and more to upgrade. The stages are a snowy forest, a sandy desert, a tarmac mountain pass, and three built from map data: Colin's Crest in Sweden, Ouninpohja in Finland and Col de Turini in France. All of them can be driven by day or by night.
 
 Open `PowerstageTV.xcodeproj` in Xcode, set your own team and run it on the Apple TV. The schemes `PowerstagePad` and `PowerstageMac` build the same game for iPad and Mac, also played with a controller.
 
@@ -32,5 +32,7 @@ Skies, snow, sand, bark and foliage textures and the boulders are CC0 from [Poly
 Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The road tables in `Core/Sources/PowerstageCore/Routes` are available under the same license.
 
 Ouninpohja heights: contains data from the National Land Survey of Finland, elevation model 2 m, 2018, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Col de Turini heights: IGN, [RGE ALTI®](https://geoservices.ign.fr/rgealti), updated 1 October 2026, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
 
 Vargåsen heights: Copernicus DEM GLO-90, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Served by [Open-Meteo](https://open-meteo.com).

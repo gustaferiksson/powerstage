@@ -13,6 +13,8 @@ public enum ShaderVariant {
   case tarmacGround(color: Texture, normal: Texture, grassColor: Texture, grassNormal: Texture)
   /// The tarmac shader with a loose road.
   case gravelGround(color: Texture, normal: Texture, grassColor: Texture, grassNormal: Texture)
+  /// The tarmac shader in the mountains: the vertex colour holds snow, ice on the road and forest.
+  case passGround(color: Texture, normal: Texture, grassColor: Texture, grassNormal: Texture)
   // GLSL: trees.ts (premultiplied map), birches.ts (straight map)
   case foliage(mipBoost: Float)
   // GLSL: car.ts, which throws the back faces away when seen from inside

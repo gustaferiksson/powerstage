@@ -43,6 +43,7 @@ public struct SkyLook {
   let fog: Fog
   var azimuth = 0.32
   var night: NightLook?
+  var hasLowHills = false
 }
 
 public struct SprayLook {
@@ -214,15 +215,55 @@ public struct StageDefinition {
     steering: Steering(speed: 8.5, rate: 7, recovery: 1, lock: 1.15),
     handbrake: HandbrakeFeel(strength: 1, widest: .infinity),
     sides: Sides(hold: 2200, stopping: 1000, friction: 0.17, plough: 600, drag: 115, thud: 0.3),
-    sky: tarmac.sky,
+    sky: SkyLook(
+      image: "green-sky.jpg", sunElevation: 36.2, sunAzimuthInPanorama: 0.6274, intensity: 3.3,
+      ambient: tarmac.sky.ambient, sun: tarmac.sky.sun, fog: tarmac.sky.fog, hasLowHills: true
+    ),
     spray: SprayLook(shade: Color(0.5, 0.43, 0.34), sunlit: Color(0.62, 0.54, 0.43), floating: 0.16, rolling: 0.55, bank: 1, clouds: 0.36, fromSlip: 0),
     tracks: TrackLook(color: Color(0.17, 0.115, 0.07), opacity: 0.3, fromSlip: 0),
     isPaved: false
   )
+
+  static let turini = StageDefinition(
+    name: "Col de Turini",
+    place: "French Alps",
+    road: RoadPlan(
+      bends: [], jumps: [], chicanes: [], widths: [],
+      rails: (valley: 0, hillside: 0),
+      relief: Relief(climb: 0, bank: 0.1, cornerCut: 0, rolling: 0.12, hills: 0, dunes: 0, hillside: 0),
+      woodland: 0.35,
+      mapped: MappedRoad(
+        survey: .turini,
+        jumps: [],
+        widths: [(0, 7670, 3.35)],
+        fields: [],
+        crowds: [6705, 6745, 6787, 6828],
+        half: (3640, 7390),
+        mountain: Mountain(
+          landscape: .turini,
+          stretch: (300, 7390),
+          ice: [(5905, 5945, 0.35), (6225, 6285, 0.4), (6440, 6475, 0.4), (6595, 6640, 0.45), (6880, 6925, 0.45), (7060, 7105, 0.4), (7215, 7250, 0.35)],
+          clearings: [(310, 12), (3650, 12), (6775, 14), (7400, 12)]
+        )
+      )
+    ),
+    grip: tarmac.grip,
+    steering: tarmac.steering,
+    handbrake: tarmac.handbrake,
+    sides: tarmac.sides,
+    sky: SkyLook(
+      image: "green-sky.jpg", sunElevation: 34, sunAzimuthInPanorama: 0.6274, intensity: 3.1,
+      ambient: Color(0.075, 0.095, 0.125), sun: Color(6.3, 5.7, 4.7),
+      fog: Fog(color: Color(0.13, 0.2, 0.29), sunTint: Color(1.5, 1.4, 1.3), density: 0.00024), azimuth: -0.95
+    ),
+    spray: tarmac.spray,
+    tracks: tarmac.tracks,
+    isPaved: true
+  )
 }
 
 public enum StageId: String, CaseIterable, Sendable {
-  case snow, sand, tarmac, vargasen, ouninpohja
+  case snow, sand, tarmac, vargasen, ouninpohja, turini
 
   var hasSnow: Bool { self == .snow || self == .vargasen }
 
@@ -233,6 +274,7 @@ public enum StageId: String, CaseIterable, Sendable {
     case .tarmac: .tarmac
     case .vargasen: .vargasen
     case .ouninpohja: .ouninpohja
+    case .turini: .turini
     }
   }
 }
