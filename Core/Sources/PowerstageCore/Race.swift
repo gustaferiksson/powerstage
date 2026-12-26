@@ -66,6 +66,14 @@ public final class Race {
     takeoff = nil
   }
 
+  /// Puts the car back as it was earlier, on the move.
+  public func restore(_ state: VehicleState) {
+    stage.vehicle.show(state)
+    stage.world.fill(row.station)
+    stage.chase.update(state: state, delta: CAMERA_SETTLE, origin: stage.origin, view: .chase)
+    takeoff = nil
+  }
+
   /// For a car that is put down elsewhere without driving there.
   public func skip(to station: Double) { furthest = max(furthest, station) }
 

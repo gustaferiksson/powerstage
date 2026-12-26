@@ -60,8 +60,8 @@ public struct Wheel {
 
 extension Hold {
   /// The share of the grip at a slip angle: a rise to the peak and a slow fall behind it.
-  func share(_ slip: Double, isFront: Bool, edge: Double) -> Double {
-    let far = abs(slip) / (isFront ? peak.front : peak.rear)
+  func share(_ slip: Double, isFront: Bool, edge: Double, slipPeak: Double) -> Double {
+    let far = abs(slip) / ((isFront ? peak.front : peak.rear) * slipPeak)
     return jsSign(slip) * (far < 1 ? far * (2 - far) : 1 - (1 - sliding + edge) * smoothstep(1, 4, far))
   }
 }
@@ -139,6 +139,9 @@ public final class Vehicle {
     placeOnRoad(place)
   }
 
+  /// The same car with another handling, on the move.
+  public func adjust(to spec: CarSpec) { self.spec = spec }
+
   /// Puts the car as it was, for a replay.
   public func show(_ recorded: VehicleState) { state = recorded }
 
@@ -173,7 +176,7 @@ public final class Vehicle {
     let tug = -tyres.tug * controls.throttle * (state.wheels[0].load - state.wheels[1].load) / (state.wheels[0].load + state.wheels[1].load + 1)
     let wantedSteer = max(-0.62, min(0.62, controls.steer * steerLimit * (hold == nil ? steering.lock : 1) + countersteer + spec.steeringPull + tug))
     let frontPath = atan2(lateral + state.yawRate * spec.frontAxle, abs(forward) + 0.9)
-    let steerRoom = forward <= 0 || state.handbrake >= 0.05 ? .infinity : hold.map { $0.peak.front * (surface.keepsTraction ? 1.1 : LOOSE_STEER_ROOM) } ?? (isGripping ? GRIPPING_SLIP / surface.frontBite : .infinity)
+    let steerRoom = forward <= 0 || state.handbrake >= 0.05 ? .infinity : hold.map { $0.peak.front * spec.slipPeak * (surface.keepsTraction ? 1.1 : LOOSE_STEER_ROOM) } ?? (isGripping ? GRIPPING_SLIP / surface.frontBite : .infinity)
     let targetSteer = max(frontPath - steerRoom, min(frontPath + steerRoom, wantedSteer))
     let steerChange = targetSteer - state.steerAngle
     let steerStep = (hold == nil ? steering.rate : min(HANDS, steering.rate)) * spec.steeringRate * (steerChange * state.yawRate < 0 ? steering.recovery : 1) * STEP
@@ -269,7 +272,7 @@ public final class Vehicle {
       let sticking = (wheel.isFront ? frontHold : rearHold) * (away > row.halfWidth + 0.8 ? loose : onRoad * (1 - row.ice)) * spec.grip * grade * bonus * (1 - kicked * 2 * driveSplit) * (1 + (hold == nil ? LAUNCH.grip : REAL_LAUNCH_GRIP) * state.launch)
       let grip = sticking * load * (isReversing ? 1 : 1 + bite * controls.brake)
       let slip = atan2(sliding, abs(rolling) + 0.9)
-      let cornering = -grip * (hold.map { $0.share(slip, isFront: wheel.isFront, edge: spec.tyreEdge) } ?? Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)))
+      let cornering = -grip * (hold.map { $0.share(slip, isFront: wheel.isFront, edge: spec.tyreEdge, slipPeak: spec.slipPeak) } ?? Foundation.sin(1.42 * atan((wheel.isFront ? surface.frontBite : surface.rearBite) * slip)))
       let spare = max(grip * LEAST_TRACTION, max(0, grip * grip - cornering * cornering).squareRoot())
       let brakeLimit = braking > 0 && (wheel.isFront || hold != nil) ? grip * braked * (1 - (hold == nil ? TURNING_RESERVE : wheel.isFront ? REAL_TURNING_RESERVE.front : surface.keepsTraction ? REAL_TURNING_RESERVE.pavedRear : REAL_TURNING_RESERVE.rear) * abs(controls.steer)) : .infinity
       let strongest = isGripping ? spare + (grip - spare) * tyres.spending : brakeLimit
@@ -361,7 +364,7 @@ public final class Vehicle {
     state.velocityZ += (totalForward * cos - totalLeft * sin) / spec.mass * STEP
     state.velocityY += (totalUp / spec.mass - GRAVITY) * STEP
     state.yawRate += yawTorque / spec.yawInertia * STEP
-    state.yawRate *= 1 - 0.9 * STEP
+    state.yawRate *= 1 - spec.yawDamping * STEP
     state.pitchRate += pitchTorque / spec.pitchInertia * STEP
     state.rollRate += rollTorque / spec.rollInertia * STEP
     let tumbleDamping = 1.2 + (contacts == 0 ? AIR_DAMPING * spec.airCalm : 0)

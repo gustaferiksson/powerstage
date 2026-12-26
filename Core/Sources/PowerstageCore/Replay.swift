@@ -33,6 +33,14 @@ public struct Replay {
     }
   }
 
+  /// Forgets the last seconds and returns the car as it was before them.
+  public mutating func rewind(_ seconds: Double) -> VehicleState? {
+    let start = self.seconds - seconds
+    frames.removeLast(min(frames.count - 1, frames.reversed().prefix { $0.time > start }.count))
+    takeOff = nil
+    return frames.last?.state
+  }
+
   /// Long jumps are shown in slow motion.
   public func pace(at time: Double) -> Double { flights.contains { $0.contains(time) } ? SLOW_MOTION : 1 }
 

@@ -5,7 +5,7 @@ import PowerstageCore
 public enum MenuItem: Hashable {
   case stage(StageId), start, length, night, freeCar, ghost, sound, resume, restart, leave, replay
   case career, rally, garage, retire, seasons, season(Int), again(rally: Int, season: Int), car(CarId), component(Component), level(Component, Int), repair(DamagePart), carryOn
-  case daily, driveDaily, driver, deal(Int), livery(Int), title, reset, resetAll
+  case trial, daily, driveDaily, driver, deal(Int), livery(Int), title, reset, resetAll
 }
 
 enum MenuScreen { case title, career, garage, report, deals, daily, driver, seasons, reset }
@@ -46,6 +46,12 @@ struct DailyCard {
   let car: CarId
   var kilometres: Double?
   var times: [Medal: Double] = [:]
+}
+
+/// A drive to compare handlings, where everything changes without a menu.
+struct Trial {
+  var car = CarId.yaris
+  var handling = 0
 }
 
 struct Delta: Equatable {
@@ -97,6 +103,8 @@ public final class Hud {
   var daily: DailyCard?
   var isCareerStage = false
   var isDailyStage = false
+  var isTrial = false
+  var trial = Trial()
   /// Whose ghost it is.
   var gapName = "Ghost"
   var freeCar = CarId.yaris
@@ -157,7 +165,7 @@ public final class Hud {
     switch mode {
     case .title:
       switch screen {
-      case .title: [[.career, .daily, .driver]] + stageRows + [[.start], [.freeCar, .length, .night, .ghost, .sound], [.reset]]
+      case .title: [[.career, .daily, .driver, .trial]] + stageRows + [[.start], [.freeCar, .length, .night, .ghost, .sound], [.reset]]
       case .career: careerMenu
       case .deals: career?.offers.indices.map { [.deal($0)] } ?? []
       case .daily: [[.driveDaily]]

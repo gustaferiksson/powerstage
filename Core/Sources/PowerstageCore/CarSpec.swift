@@ -122,6 +122,10 @@ public struct CarSpec: Sendable {
   var slideEdge = 0.3
   var traction = Traction()
   var steeringRate = 1.0
+  /// The slip angles with the most grip, in shares of those of the surface. Below 1 the car answers sooner.
+  var slipPeak = 1.0
+  /// The share of its rotation that the car loses every second.
+  var yawDamping = 0.9
   var steeringPull = 0.0
   var assists = Assists()
 

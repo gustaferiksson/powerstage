@@ -9,6 +9,8 @@ public enum GameMode { case loading, title, driving, paused, finished, replay }
 private let exposure: Float = 0.68
 private let cabinSpeedBlur = 0.45
 private let NOTABLE_JUMP = 15.0
+/// Seconds that a test drive goes back for another try at a corner.
+private let REWIND = 6.0
 /// Half the browser's 4096: saves 3 ms a frame on an A12.
 private let shadowMapSize = 2048
 
@@ -29,7 +31,7 @@ private struct CarModel {
   }
 }
 
-private enum Drive { case free, career, daily }
+private enum Drive { case free, career, daily, trial }
 
 /// Roads that are made, for use on any thread.
 private final class Roads {
@@ -242,6 +244,43 @@ public final class Game {
     prepare(Course(stage: stage.id, length: settings.length, isNight: settings.isNight), car) { [self] course in run(course, car: car, spec: spec(of: car), .free) }
   }
 
+  public func openTrial() {
+    hud.trial.car = settings.car
+    startTrial(stage?.id ?? .snow)
+  }
+
+  private func startTrial(_ id: StageId) {
+    guard hud.hasPad || isTest else { return }
+    let car = hud.trial.car
+    prepare(Course(stage: id, length: .half), car) { [self] course in run(course, car: car, spec: trialSpec, .trial) }
+  }
+
+  private var trialSpec: CarSpec { HANDLINGS[hud.trial.handling].applied(to: spec(of: hud.trial.car)) }
+
+  private func changeTrial(_ action: Action) {
+    guard kind == .trial, hud.mode == .driving, let stage else { return }
+    let step = action == .previous || action == .left || action == .up ? -1 : 1
+    switch action {
+    case .previous, .next:
+      hud.trial.handling = (hud.trial.handling + step + HANDLINGS.count) % HANDLINGS.count
+      if !isSwapping { stage.vehicle.adjust(to: trialSpec) }
+    case .left, .right:
+      let cars = CarId.allCases
+      hud.trial.car = cars[(cars.firstIndex(of: hud.trial.car)! + step + cars.count) % cars.count]
+      show(hud.trial.car) { [self] in
+        guard kind == .trial, isRacing else { return }
+        self.stage?.vehicle.adjust(to: trialSpec)
+        (replay, hud.rpmLimit) = (Replay(), trialSpec.maxRpm)
+        audio?.change(to: hud.trial.car, exhaustLevel: exhaustLevel(of: hud.trial.car))
+      }
+    default:
+      let stages = StageId.allCases
+      startTrial(stages[(stages.firstIndex(of: stage.id)! + step + stages.count) % stages.count])
+    }
+  }
+
+  private func exhaustLevel(of car: CarId) -> Int { career.cars.first { $0.setup.car == car }?.setup[.exhaust] ?? 0 }
+
   private func startDaily() {
     guard hud.hasPad || isTest, let daily = hud.daily, daily.kilometres != nil else { return }
     prepare(daily.course, daily.car) { [self] course in run(course, car: daily.car, spec: CarSetup(daily.car).spec(), .daily) }
@@ -290,15 +329,15 @@ public final class Game {
     guard let stage else { return }
     stage.vehicle.change(to: spec)
     self.kind = kind
-    (hud.isCareerStage, hud.isDailyStage, hud.rpmLimit) = (kind == .career, kind == .daily, spec.maxRpm)
-    race = Race(course, stage, kind == .career ? nil : results, car: car, chase: chase(course, car, kind, penalty), hasCountdown: !isTest)
+    (hud.isCareerStage, hud.isDailyStage, hud.isTrial, hud.rpmLimit) = (kind == .career, kind == .daily, kind == .trial, spec.maxRpm)
+    race = Race(course, stage, kind == .career || kind == .trial ? nil : results, car: car, chase: chase(course, car, kind, penalty), hasCountdown: !isTest && kind != .trial)
     hud.gapName = race?.chase?.name ?? "Ghost"
     longestJump = career.record[.jump]
     events = []
     replay = Replay()
     hud.setMode(.driving)
     hud.beginRun()
-    audio?.change(to: car, exhaustLevel: career.cars.first { $0.setup.car == car }?.setup[.exhaust] ?? 0)
+    audio?.change(to: car, exhaustLevel: exhaustLevel(of: car))
     audio?.start()
     if !hud.hasPad && !isTest { return pause() }
     guard let race, race.isWaiting else { return }
@@ -307,7 +346,7 @@ public final class Game {
   }
 
   private func chase(_ course: Course, _ car: CarId, _ kind: Drive, _ penalty: Double) -> Chase? {
-    guard kind != .free, let drive = drives[course.byDay], let road = roads[course.byDay] else { return nil }
+    guard kind == .career || kind == .daily, let drive = drives[course.byDay], let road = roads[course.byDay] else { return nil }
     if kind == .daily { return Chase(drive, road, name: "Gold", target: expectedSeconds(course, car, drive: drive.seconds) * Medal.gold.share) }
     let (times, target) = (career.rivalTimes, career.target)
     return Chase(drive, road, name: String(RIVALS[target].name.split(separator: " ").last!), target: times[target], rivals: times, penalty: penalty)
@@ -327,7 +366,7 @@ public final class Game {
     race = nil
     place(at: START_Z)
     switch kind {
-    case .free: openTitle()
+    case .free, .trial: openTitle()
     case .career: openCareer()
     case .daily: openDaily()
     }
@@ -343,6 +382,7 @@ public final class Game {
     switch kind {
     case .free: start()
     case .daily: startDaily()
+    case .trial: startTrial(stage?.id ?? .snow)
     case .career:
       abandon()
       startCareerStage()
@@ -417,6 +457,7 @@ public final class Game {
 
   private func goBack() {
     switch (hud.mode, hud.screen) {
+    case (.driving, _): if kind == .trial, let state = replay.rewind(REWIND) { race?.restore(state) }
     case (.paused, _): resume()
     case (.finished, _): leave()
     case (.replay, _): endReplay()
@@ -464,7 +505,8 @@ public final class Game {
   public func press(_ action: Action) {
     if hud.mode == .loading { return }
     switch action {
-    case .up, .down, .left, .right: move(action)
+    case .previous, .next: changeTrial(action)
+    case .up, .down, .left, .right: hud.mode == .driving ? changeTrial(action) : move(action)
     case .confirm: confirm()
     case .back: goBack()
     case .pause: hud.mode == .paused ? resume() : hud.mode == .finished ? confirm() : pause()
@@ -528,6 +570,7 @@ public final class Game {
     case .title: openTitle()
     case .reset: openReset()
     case .resetAll: resetAll()
+    case .trial: openTrial()
     case .daily: openDaily()
     case .driveDaily: startDaily()
     case .driver: openDriver()
@@ -726,6 +769,7 @@ public final class Game {
         if let report = career.finishStage(seconds: seconds, damage: race.damage, race.figures) { hud.showReport(report) }
         return
       }
+      if kind == .trial { return startTrial(stage.id) }
       if isTest { return start() }
       let medal = medal(seconds, race.course, race.car, drive: kind == .daily ? drives[race.course.byDay]?.seconds : nil)
       if kind == .daily, let day = hud.daily?.day {
