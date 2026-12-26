@@ -11,6 +11,7 @@ func readPad() -> (reading: PadReading, canDrive: Bool) {
     }
     let buttons: [(PadButton, GCControllerButtonInput?)] = [
       (.a, pad.buttonA), (.b, pad.buttonB), (.x, pad.buttonX), (.y, pad.buttonY), (.menu, pad.buttonMenu), (.options, pad.buttonOptions),
+      (.leftShoulder, pad.leftShoulder), (.rightShoulder, pad.rightShoulder),
       (.up, pad.dpad.up), (.down, pad.dpad.down), (.left, pad.dpad.left), (.right, pad.dpad.right),
     ]
     let stick = SIMD2(pad.leftThumbstick.xAxis.value, pad.leftThumbstick.yAxis.value)

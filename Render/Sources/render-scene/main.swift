@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 // car: golf, volvo, escort, delta, impreza, quattro or yaris. studio=yes: a sheet of the car standing still, from five sides and from the driver's seat. garage=yes: show the rally service garage, with livery=n: in that livery. screen=career, seasons, deals, daily or driver: that menu.
 // eye, look: x,y,z of a free camera. race=yes: with countdown and finish screen. title=yes: do not start. pad=no: as without a controller. pause=yes. finish=yes: go to the finish first. hud=yes: draw the HUD on top.
 // day=n: the road of that day, days since 1970, instead of the stage.
+// trial=next,left,back: a test drive, with these buttons pressed a second apart. trial=no presses none.
 // spray=no: without snow and dust, which fall differently every time. night=yes: after dark. brake=n: brake for n steps at the end. profile=n: the median GPU time of each pass over n frames.
 let arguments = CommandLine.arguments
 guard arguments.count >= 4, let id = StageId(rawValue: arguments[2]), let steps = Int(arguments[3]), let device = MTLCreateSystemDefaultDevice() else {
@@ -74,11 +75,12 @@ hud.hasPad = options["pad"] != "no"
 let settings = Settings(defaults: defaults)
 let daily = options["day"].flatMap(Int.init).map(Course.daily)
 settings.isNight = daily?.isNight ?? (options["night"] != nil)
+if options["trial"] != nil { settings.length = .half }
 let game = Game(
   renderer: renderer, hud: hud, aspect: Double(width) / Double(height), settings: settings, results: Results(defaults: defaults, folder: folder),
   car: car, isTest: options["race"] == nil)
 if let daily { game.open(try game.build(daily)) } else { game.open(try game.build(id)) }
-guard let stage = game.stage else { fatalError("No stage") }
+guard var stage = game.stage else { fatalError("No stage") }
 print("loaded in", Date().timeIntervalSince(started))
 
 let isGarage = options["garage"] == "yes"
@@ -97,6 +99,18 @@ if isGarage {
   }
   // The road of the day is measured in the background.
   RunLoop.main.run(until: Date().addingTimeInterval(3))
+} else if let presses = options["trial"] {
+  let actions: [String: Action] = ["next": .next, "previous": .previous, "left": .left, "right": .right, "up": .up, "down": .down, "back": .back, "restart": .restart, "pause": .pause]
+  game.openTrial()
+  for press in [nil] + presses.split(separator: ",").compactMap({ actions[String($0)] }) {
+    if let press { game.press(press) }
+    // Cars and stages are built in the background.
+    RunLoop.main.run(until: Date().addingTimeInterval(1))
+    while hud.mode == .loading { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    for _ in 0..<60 { game.step(delta, controls: nil, lines: height); game.refreshHud(delta: delta) }
+    stage = game.stage!
+    print("trial", press.map(String.init(describing:)) ?? "start", stage.id, "at", Int(game.arc), "m", Int(stage.vehicle.state.forwardSpeed * 3.6), "km/h", Int(stage.vehicle.spec.mass), "kg", hud.mode)
+  }
 } else if options["title"] == nil {
   game.start()
 }

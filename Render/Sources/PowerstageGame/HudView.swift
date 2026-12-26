@@ -105,8 +105,33 @@ private struct DriveScreen: View {
         Announcements(hud: hud)
       }
       .frame(maxHeight: .infinity, alignment: .top)
+      if hud.isTrial { TrialPanel(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading) }
       Dash(hud: hud).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
+  }
+}
+
+private struct TrialPanel: View {
+  let hud: Hud
+
+  var body: some View {
+    let handling = HANDLINGS[hud.trial.handling]
+    VStack(alignment: .leading, spacing: 12 * u) {
+      HStack(spacing: 6 * u) {
+        ForEach(HANDLINGS.indices, id: \.self) { index in
+          let isPicked = index == hud.trial.handling
+          Text("\(index + 1)").type(24).foregroundStyle(isPicked ? ink : .white).frame(width: 40 * u, height: 40 * u)
+            .background(isPicked ? .white : .white.opacity(0.1), in: .rect(cornerRadius: 3 * u))
+        }
+      }
+      Text(handling.name.uppercased()).type(44, .heavyItalic)
+      Text(handling.effect).type(23, .demiBold)
+      Text("\(hud.trial.car.shortName), \(hud.stage.definition.name)").type(23, .demiBold).foregroundStyle(muted)
+      Legend(rows: [[("LB RB", "Handling"), ("← →", "Car"), ("↑ ↓", "Map"), ("B", "Back 6 s")]])
+    }
+    .padding(.vertical, 16 * u)
+    .padding(.horizontal, 20 * u)
+    .panelled()
   }
 }
 
@@ -522,6 +547,7 @@ private struct TitleScreen: View {
         BigButton(hud: hud, item: .career, title: "Career", isMain: true)
         BigButton(hud: hud, item: .daily, title: "Stage of the day")
         BigButton(hud: hud, item: .driver, title: "Trophies")
+        BigButton(hud: hud, item: .trial, title: "Test drive")
       }
       Text("Or drive one stage for a best time.").type(26, .demiBold)
       LazyVGrid(columns: Array(repeating: GridItem(spacing: 10 * u), count: Hud.stagesInRow), spacing: 10 * u) {
