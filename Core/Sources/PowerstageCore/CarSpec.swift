@@ -108,6 +108,10 @@ public struct CarSpec: Sendable {
   var isRealistic = false
   /// The grip of the rear tyres in shares of that of the front. Below 1 the tail comes round more easily.
   var rearGrip = 1.0
+  /// The extra grip of the rear tyres until the driver starts a slide, with the handbrake or with brake and throttle together.
+  var poise = 0.0
+  /// How firmly a slide that the driver started is kept from snapping straight.
+  var slideHold = 0.0
   /// The load in newtons that the tyres are made for. A lighter car than that grips better for its weight.
   var restLoad = 0.0
   /// The share of the front grip that the brakes can use.
@@ -122,8 +126,6 @@ public struct CarSpec: Sendable {
   var slideEdge = 0.3
   var traction = Traction()
   var steeringRate = 1.0
-  /// The slip angles with the most grip, in shares of those of the surface. Below 1 the car answers sooner.
-  var slipPeak = 1.0
   /// The share of its rotation that the car loses every second.
   var yawDamping = 0.9
   var steeringPull = 0.0

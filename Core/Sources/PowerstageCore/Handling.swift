@@ -15,33 +15,24 @@ public struct Handling: Sendable {
   }
 }
 
+/// The rear holds on until the driver starts a slide, and more so the faster the car goes.
+private func mixed(poise: Double = 0.15, slideHold: Double, yawDamping: Double, counter: Double = 0.5, pressed: Double = 1.5) -> @Sendable (inout CarSpec) -> Void {
+  {
+    ($0.poise, $0.slideHold, $0.yawDamping, $0.assists.counter) = (poise, slideHold, yawDamping, counter)
+    $0.downforce = ($0.downforce + 0.4) * pressed
+  }
+}
+
 public let HANDLINGS = [
+  Handling("Mix", "Holds like Planted, the handbrake slides like As now", mixed(slideHold: 4, yawDamping: 1.3)),
+  Handling("Soft", "Like Mix, but slides start and end slowly", mixed(slideHold: 9, yawDamping: 2, counter: 0.3)),
+  Handling("Long slides", "Like Mix, but slides are big and last", mixed(slideHold: 16, yawDamping: 0.9, counter: 0.3)),
+  Handling("Loose", "Like Mix, but a quick flick can start a slide too", mixed(poise: 0.03, slideHold: 6, yawDamping: 1.2)),
+  Handling("Fast grip", "Like Mix, with even more grip at speed", mixed(slideHold: 4, yawDamping: 1.3, pressed: 2.2)),
+  Handling("Firm", "Like Mix, but slides stay small", mixed(poise: 0.25, slideHold: 6, yawDamping: 3)),
   Handling("As now", "The handling in the career and free play") { _ in },
-  Handling("Planted", "The rear holds on, only the handbrake makes a slide") {
+  Handling("Planted", "The rear always holds on, slides end at once") {
     $0.rearGrip *= 1.25
     $0.assists.driftAngle = 0.15
-  },
-  Handling("Calm", "Slides stay small and end by themselves") {
-    $0.grip *= 1.1
-    $0.yawDamping = 2.5
-    ($0.assists.driftAngle, $0.assists.spinGuard, $0.assists.counter) = (0.12, 1, 0.8)
-  },
-  Handling("Sharp", "Turns in at once and lets go sooner") {
-    $0.slipPeak = 0.6
-    $0.steeringRate *= 1.3
-  },
-  Handling("More grip", "30 % more grip, but slides as easily as now") { $0.grip *= 1.3 },
-  Handling("Pressed down", "The faster you go, the harder it grips") { $0.downforce += 4 },
-  Handling("On rails", "Lots of grip, sharp and calm") {
-    $0.grip *= 1.45
-    $0.rearGrip *= 1.15
-    ($0.slipPeak, $0.yawDamping) = (0.7, 2)
-    ($0.assists.driftAngle, $0.assists.spinGuard) = (0.15, 1)
-  },
-  Handling("Big slides", "The old tyres, which slide a lot and pull you round") {
-    $0.isRealistic = false
-    ($0.downforce, $0.pitching) = (0, 0.55)
-    $0.assists = Assists()
-    $0.assists.brakeLoose = 0.4
   },
 ]
